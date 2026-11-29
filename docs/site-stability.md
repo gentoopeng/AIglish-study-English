@@ -5552,3 +5552,8 @@ Tests:
 
 - Follow-up to 10.219 at the owner's request: the sticky / edit / delete cluster (.vocab-card-tail) no longer sits beside 全単語帳で探す at the right end of the links row. The icons now sit at the row's left end and 全単語帳で探す keeps the right end via its own margin-left:auto, so the row reads balanced. No other layout changed.
 - Verified in the harness (iPhone user agent, seeded personal book): the three icons measure at the card's left padding edge, 全単語帳で探す at the right padding edge, all on one row; the sticky toggle and the inline edit form still work; no page errors.
+
+## 10.221.00.00 - Word-card buttons get their own row under the link chips
+
+- Follow-up to 10.219/10.220 at the owner's report: when a word has related-word chips, the chips wrap inside .vocab-word-links and the sticky / edit / delete buttons flowed after them, so their position shifted with the chip layout. The buttons and 全単語帳で探す now live in a .vocab-card-actions-row (flex:1 1 100%) appended after the chips: always one full-width row of its own, icons at the left end, search at the right, whatever the chips do.
+- Verified in the harness (iPhone user agent, seeded personal book): a card with 6 chips wrapping over multiple lines keeps its actions row below the last chip with icons at the left padding edge and 全単語帳で探す at the right padding edge on the same line; a card without links is unchanged; the sticky toggle and the inline edit form still work; no page errors.

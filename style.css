@@ -3569,11 +3569,13 @@ body.fc-wide-active .fc-swipe-hint{display:none !important;}
 .reader-sentence-edit-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:10px}
 .reader-sentence-edit-actions button{padding:9px 16px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:transparent;color:inherit;cursor:pointer}
 .reader-sentence-edit-actions button.primary{background:#38bdf8;border-color:#38bdf8;color:#082f49;font-weight:700}
-/* Word cards (10.219, balanced in 10.220): the sticky / edit / delete buttons moved into the
-   links row — at its left end, with 全単語帳で探す keeping the right end — so the word line
-   keeps the card's full width and long words wrap less.
+/* Word cards (10.219, balanced in 10.220, own row in 10.221): the sticky / edit / delete
+   buttons moved into the links area — on a full-width row of their own under any link chips,
+   icons at the left end and 全単語帳で探す at the right — so the word line keeps the card's
+   full width and long words wrap less, and chip wrapping never shifts the buttons.
    The number badge no longer carries a '#'. */
 .word-row-container .word-main-line{padding-right:0!important;}
+.vocab-card-actions-row{display:flex;align-items:center;gap:6px;flex:1 1 100%;width:100%;}
 .vocab-card-tail{display:inline-flex;align-items:center;gap:2px;}
 .vocab-card-tail .vocab-sticky-button{display:inline-grid;place-items:center;width:36px;height:36px;min-height:36px;padding:0;margin:0;border:0;border-radius:8px;background:transparent;box-shadow:none;color:var(--text-sub);cursor:pointer;flex-shrink:0;transition:color .16s ease;}
 .vocab-card-tail .vocab-sticky-button svg{width:18px;height:18px;stroke-width:2;}
