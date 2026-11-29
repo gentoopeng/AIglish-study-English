@@ -1351,7 +1351,13 @@ window.vocabCardMatchesFilter = function(w) {
   var n = parseInt(w.num);
   if (!isNaN(n) && (n < startRange || n > endRange)) return false;
   if (vocabFilter !== "all") {
-    if (!(w.meanings || []).some(function(m) { return m.status === vocabFilter; })) return false;
+    // vocabFilter is the JSON form set by the filter pills ([understanding, extras, noteScope]);
+    // older code compared a meaning's status against that whole string, which never matched.
+    var selectedStatuses = null;
+    try { var parsedFilter = JSON.parse(vocabFilter); if (Array.isArray(parsedFilter) && Array.isArray(parsedFilter[0])) selectedStatuses = parsedFilter[0]; } catch (filterError) { selectedStatuses = null; }
+    if (selectedStatuses) {
+      if (selectedStatuses.length && !(w.meanings || []).some(function(m) { return selectedStatuses.indexOf(m.status || "none") >= 0; })) return false;
+    } else if (!(w.meanings || []).some(function(m) { return m.status === vocabFilter; })) return false;
   }
   if (searchKeyword) {
     if (!String(w.word || "").toLowerCase().includes(searchKeyword) && !String(w.meaning || "").includes(searchKeyword) && !String(w.note || "").toLowerCase().includes(searchKeyword)) return false;
@@ -1403,14 +1409,9 @@ window.updateVocabCardUi = function(wordNum) {
   bodies.forEach(function(body) {
     var card = body.closest(".word-row-container");
     if (!card) return;
-    // List filters never dismiss the independent flashcard detail card.
-    if (card.closest("#vocabListContainer") && !window.vocabCardMatchesFilter(w)) {
-      card.style.transition = "opacity 0.35s ease, transform 0.35s ease";
-      card.style.opacity = "0";
-      card.style.transform = "scale(0.97)";
-      setTimeout(function() { if (!window.vocabCardMatchesFilter(w)) card.remove(); }, 350);
-      return;
-    }
+    // A rating never dismisses a listed card (10.222): with an understanding filter on,
+    // grading the last matching meaning used to fade the word out of the list. The list's
+    // own re-render (with its filter stickiness) decides which words are shown.
     card.setAttribute("style", window.getCardStyleByHistory(w));
     card.style.opacity = "";
     card.style.transform = "";
