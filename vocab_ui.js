@@ -1570,13 +1570,13 @@
             var uses = document.createElement('button'); uses.type = 'button'; uses.className = 'vocab-find-uses';
             uses.textContent = '全単語帳で探す'; uses.setAttribute('aria-label', '「' + w.word + '」が使われている単語を全単語帳から探す');
             uses.onclick = function(e) { e.stopPropagation(); window.openWordUses(w.word); };
-            // The sticky / edit / delete buttons ride at the right end of this row, just left of
-            // 全単語帳で探す, so the word line above keeps the card's full width (10.219).
+            // The sticky / edit / delete buttons sit at the left end of this row and
+            // 全単語帳で探す keeps the right end, so the row balances (10.220).
             var tail = document.createElement('span'); tail.className = 'vocab-card-tail';
             tail.append(pin);
             if (adminActionButtons) { var adminHost = document.createElement('span'); adminHost.innerHTML = adminActionButtons; tail.append(adminHost.firstChild); }
-            tail.append(uses);
             linksRow.append(tail);
+            linksRow.append(uses);
             var noteSection = cardBody.querySelector('.vocab-note-section') || history || null;
             cardBody.insertBefore(linksRow, noteSection && noteSection.parentNode === cardBody ? noteSection : history || null);
         }
