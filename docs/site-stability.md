@@ -5547,3 +5547,8 @@ Tests:
 - The number badge shows the plain number; the '#' is dropped.
 - The loading-quiz pin used to append into .vocab-word-markers; that span is no longer created, and the pin's built-in fallback (append to the row, float right) takes over.
 - Verified in the harness (iPhone user agent, seeded personal book): badge text is the bare number, no .vocab-word-markers in the card, the four tail buttons share one row in sticky / edit / delete / search order, the sticky toggle flips and persists through the re-render, the edit button opens the inline form, link chips coexist with the tail, and no page errors. Unit tests: only the pre-existing tests/flashcard-pos.test.cjs failure, as on 10.218.
+
+## 10.220.00.00 - Word-card links row: icons left, search right
+
+- Follow-up to 10.219 at the owner's request: the sticky / edit / delete cluster (.vocab-card-tail) no longer sits beside 全単語帳で探す at the right end of the links row. The icons now sit at the row's left end and 全単語帳で探す keeps the right end via its own margin-left:auto, so the row reads balanced. No other layout changed.
+- Verified in the harness (iPhone user agent, seeded personal book): the three icons measure at the card's left padding edge, 全単語帳で探す at the right padding edge, all on one row; the sticky toggle and the inline edit form still work; no page errors.
