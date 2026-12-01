@@ -50,3 +50,19 @@
 .sheet-hint { font-size: 11px; line-height: 1.7; color: var(--text-sub); margin: 8px 0 0; }
 .sheet-input { width: 100%; box-sizing: border-box; padding: 10px 12px; margin-bottom: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.18); background: rgba(7,11,25,0.6); color: #fff; font-size: 14px; }
 .sheet-textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.18); background: rgba(7,11,25,0.6); color: #fff; font-size: 13px; line-height: 1.7; resize: vertical; }
+.sheet-select { padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.15); background: rgba(7,11,25,0.6); color: #fff; font-size: 12px; font-weight: 700; }
+.sheet-quiz-score { padding: 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.04); font-size: 16px; font-weight: 800; color: #fff; text-align: center; margin-bottom: 6px; }
+.sheet-quiz-q { border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.03); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+.sheet-quiz-qh { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.sheet-quiz-no { font-size: 12px; font-weight: 800; color: var(--text-sub); letter-spacing: 1px; }
+.sheet-quiz-mark { font-size: 12px; font-weight: 800; }
+.sheet-quiz-mark.is-ok { color: var(--word-ok); }
+.sheet-quiz-mark.is-bad { color: var(--word-bad); }
+.sheet-quiz-context { font-size: 14px; line-height: 1.9; margin: 0 0 10px; }
+.sheet-quiz-opts { display: flex; flex-direction: column; gap: 6px; }
+.sheet-quiz-opt { text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14); background: rgba(7,11,25,0.6); color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.sheet-quiz-opt.picked { border-color: var(--cosmic-cyan); background: rgba(0,240,255,0.12); }
+.sheet-quiz-opt.correct { border-color: var(--word-ok); background: rgba(16,185,129,0.25); }
+.sheet-quiz-opt.wrong { border-color: var(--word-bad); background: rgba(239,68,68,0.25); }
+.sheet-quiz-foot { display: flex; gap: 8px; margin-top: 14px; }
+.sheet-quiz-grade { flex: 1; justify-content: center; padding: 12px; font-size: 13px; }

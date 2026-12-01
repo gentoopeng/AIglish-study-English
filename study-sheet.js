@@ -10,13 +10,24 @@ var SHEET_PROMPT = [
 "次の形だけを返してください。説明文やコードブロックは付けないでください。",
 "1行目：タイトル：〈内容を表す短いタイトル〉",
 "2行目以降：教材の本文を書き写し、テストに出そうな重要語を「」で囲む",
+"本文のあとに空行を1つ入れて、最後に【選択肢】の欄を付ける（形は下のとおり）。",
 "",
-"",
+"【本文のルール】",
 "・本文は要約せず、教材の文をそのまま、順番も変えずに書く。",
 "・「」で囲むのは、太字や赤字の語に限らず、そのページ全体から見てテストで問われそうな用語・人物・出来事・制度などの語。1つの語に1つの「」。年号そのものは「」に入れない。",
+"・教材が英語の場合は、助動詞、完了形、仮定法、関係詞、比較、熟語のキーになる語など、テストで問われそうな語を「」で囲む（the や is のような一般語は除く）。",
 "・本文にもともとある引用のかぎ括弧は『』に変える（「」は重要語専用）。",
 "・写真で読めない所は推測せず、その文ごと省く。",
-"・複数ページある場合はページ順につなげ、タイトルは全体で1つにする。"
+"・複数ページある場合はページ順につなげ、タイトルは全体で1つにする。",
+"",
+"【選択肢】の形",
+"【選択肢】",
+"語 :: 似た語1 / 似た語2 / 似た語3 / 似た語4 / 似た語5",
+"",
+"【選択肢のルール】",
+"・「」で囲んだ語のすべてに付ける。語は「」を付けずに書く。",
+"・似た語は、その語と間違えやすいものを5つ。意味が近い語、形が似ている語、同じ時代・分野の語などから選ぶ。正解の語そのものは入れない。",
+"・英語の場合は、文法的に入れ替えやすい形（助動詞なら can / could / must / should / would のような並び）や、つづり・意味の紛らわしい語にする。"
 ].join("\n");
 
 var uid = function () { return (typeof myId === "string" && myId)? myId: "GUEST-000";};
@@ -50,7 +61,25 @@ if (lines.length && /^タイトル\s*[：:]/.test(lines[0].trim())) {
 title = lines[0].replace(/^\s*タイトル\s*[：:]\s*/, "").trim();
 text = lines.slice(1).join("\n").trim();
 }
-return { title: title, text: text, masks: masksOf(text)};
+// 【選択肢】セクションを分離する（本文には残さない）
+var choices = {};
+var bodyLines = [], inChoices = false;
+text.split(/\r?\n/).forEach(function (line) {
+var t = line.trim();
+if (!inChoices && /^【?選択肢】?$/.test(t)) { inChoices = true; return;}
+if (inChoices) {
+var m = t.match(/^(.+?)\s*(?:::|：：|::|：|:)\s*(.+)$/);
+if (m) {
+var word = m[1].replace(/^[・\-*\s]+/, "").replace(/「|」/g, "").trim();
+var list = m[2].split(/\s*[/／]\s*/).map(function (s) { return s.trim();}).filter(function (s) { return s && s!== word;});
+if (word && list.length) choices[word] = Array.from(new Set(list)).slice(0, 8);
+}
+return;
+}
+bodyLines.push(line);
+});
+text = bodyLines.join("\n").trim();
+return { title: title, text: text, masks: masksOf(text), choices: choices};
 }
 
 // ---- 単語帳との照合（全ての単語帳・今開いている単語帳を優先） -------------------------
@@ -97,14 +126,44 @@ return (b.id === (typeof currentTextbook === "string"? currentTextbook: "")) - (
 });
 var lists = await Promise.all(books.map(function (b) { return wordsOf(b.id);}));
 var byWord = new Map();
+var byLower = new Map();
+var byStem = new Map();
 books.forEach(function (b, i) {
 lists[i].forEach(function (w) {
 var key = String(w.word || "").trim();
-if (key &&!byWord.has(key)) byWord.set(key, { book: b.id, bookName: b.name || b.id, num: String(w.num), word: w});
+if (!key) return;
+var entry = { book: b.id, bookName: b.name || b.id, num: String(w.num), word: w};
+if (!byWord.has(key)) byWord.set(key, entry);
+if (/[A-Za-z]/.test(key)) {
+var lower = key.toLowerCase();
+if (!byLower.has(lower)) byLower.set(lower, entry);
+var stem = window.stemWord? window.stemWord(lower): "";
+if (stem && stem.length >= 3 &&!byStem.has(stem)) byStem.set(stem, entry);
+}
 });
 });
-indexCache = { byWord: byWord};
+indexCache = { byWord: byWord, byLower: byLower, byStem: byStem};
 return indexCache;
+}
+// テキスト中の語 → 単語帳の項目。英語は小文字化・語幹・活用形の順に原形を探す。
+function lookupWord(index, word) {
+if (!index ||!word) return null;
+if (index.byWord.has(word)) return index.byWord.get(word);
+if (!/[A-Za-z]/.test(word)) return null;
+var w = word.toLowerCase();
+if (index.byLower.has(w)) return index.byLower.get(w);
+var stem = window.stemWord? window.stemWord(w): "";
+if (stem && index.byStem.has(stem)) return index.byStem.get(stem);
+var forms = [];
+if (/ies$/.test(w)) forms.push(w.slice(0, -3) + "y");
+if (/ied$/.test(w)) forms.push(w.slice(0, -3) + "y");
+if (/es$/.test(w)) forms.push(w.slice(0, -2));
+if (/s$/.test(w)) forms.push(w.slice(0, -1));
+if (/ed$/.test(w)) forms.push(w.slice(0, -1), w.slice(0, -2));
+if (/ing$/.test(w)) forms.push(w.slice(0, -3), w.slice(0, -3) + "e");
+if (/([bcdfgklmnprstvz])\1(ed|ing)$/.test(w)) forms.push(w.replace(/([bcdfgklmnprstvz])\1(ed|ing)$/, "$1"));
+for (var i = 0; i < forms.length; i++) if (forms[i].length >= 2 && index.byLower.has(forms[i])) return index.byLower.get(forms[i]);
+return null;
 }
 
 // ---- 評価を単語帳へ反映（その単語の全ての意味に付ける） --------------------------------
@@ -198,7 +257,9 @@ if (!r) return;
 var sheet = openSheetId? sheetById(openSheetId): null;
 if (openSheetId &&!sheet) openSheetId = null;
 var index = await buildIndex();
-if (sheet) renderDetail(r, sheet, index);
+if (quiz && (!sheet || quiz.sheetId!== sheet.id)) quiz = null;
+if (sheet && quiz) renderQuiz(r, sheet, index);
+else if (sheet) renderDetail(r, sheet, index);
 else renderList(r, index);
 refreshIcons();
 };
@@ -229,7 +290,7 @@ return;
 list.forEach(function (s) {
 var masks = masksOf(s.text);
 var matched = 0, seen = {};
-masks.forEach(function (w) { if (!seen[w]) { seen[w] = 1; if (index.byWord.has(w)) matched++;}});
+masks.forEach(function (w) { if (!seen[w]) { seen[w] = 1; if (lookupWord(index, w)) matched++;}});
 var wrap = el("div", "sheet-row-wrap");
 var row = el("button", "sheet-row");
 row.type = "button";
@@ -273,7 +334,7 @@ window.renderStudySheets();
 function openCreateDialog() {
 var modal = window.openLibraryDialog(
 "暗記シートを作成",
-'<p class="library-editor-hint">AIの出力をそのまま貼り付けてください。タイトルは自動で入りますが、ここで変えられます。</p>' +
+'<p class="library-editor-hint">AIの出力をそのまま貼り付けてください。タイトルは自動で入りますが、ここで変えられます。【選択肢】が含まれていれば、テスト形式で使われます。</p>' +
 '<input type="text" class="sheet-input" data-sheet-field="title" placeholder="タイトル">' +
 '<textarea class="sheet-textarea" data-sheet-field="body" rows="10" placeholder="タイトル：○○&#10;本文（重要語は「」で囲まれています）"></textarea>' +
 '<p class="library-editor-error" role="alert"></p>' +
@@ -297,6 +358,7 @@ var sheet = {
 id: "sheet_" + now.getTime().toString(36),
 title: titleInput.value.trim() || parsed.title || now.toLocaleDateString("ja-JP") + "のシート",
 text: parsed.text,
+choices: parsed.choices || {},
 createdAt: now.getTime(),
 open: []
 };
@@ -360,7 +422,10 @@ var btnShow = el("button", "sheet-btn", "全部出す");
 btnShow.type = "button";
 btnShow.onclick = function () { sheet.open = masks.map(function (_, i) { return i;}); saveSheets(); window.renderStudySheets();};
 var count = el("span", "sheet-count", openSet.size + " / " + masks.length + " 語を表示中");
-bar.append(btnHide, btnShow, count);
+var btnQuiz = el("button", "sheet-btn sheet-btn-primary", "テスト開始");
+btnQuiz.type = "button";
+btnQuiz.onclick = function () { startQuiz(sheet, index); window.renderStudySheets();};
+bar.append(btnHide, btnShow, btnQuiz, count);
 r.appendChild(bar);
 // 本文
 var body = el("div", "sheet-body");
@@ -374,7 +439,7 @@ addText(line.slice(last, m.index));
 last = m.index + m[0].length;
 var word = m[1].trim();
 var idx = occ++;
-var entry = index.byWord.get(word) || null;
+var entry = lookupWord(index, word);
 var mask = el("button", "sheet-mask" + (openSet.has(idx)? " open": "") + (entry? " matched": ""));
 mask.type = "button";
 if (openSet.has(idx) && entry) mask.classList.add(overallClass(entry.word));
@@ -435,13 +500,13 @@ r.appendChild(barEl);
 // 単語リスト
 var seen = {}, ordered = [];
 masks.forEach(function (w) { if (!seen[w]) { seen[w] = 1; ordered.push(w);}});
-var matchedWords = ordered.filter(function (w) { return index.byWord.has(w);});
-var missingWords = ordered.filter(function (w) { return!index.byWord.has(w);});
+var matchedWords = ordered.filter(function (w) { return!!lookupWord(index, w);});
+var missingWords = ordered.filter(function (w) { return!lookupWord(index, w);});
 if (matchedWords.length) {
 r.appendChild(el("h3", "sheet-sec-title", "単語帳にある語（" + matchedWords.length + "）"));
 var chips = el("div", "sheet-chips");
 matchedWords.forEach(function (w) {
-var entry = index.byWord.get(w);
+var entry = lookupWord(index, w);
 var chip = el("button", "sheet-chip " + overallClass(entry.word));
 chip.type = "button";
 chip.append(el("span", "sheet-chip-word", w), el("span", "sheet-chip-book", entry.bookName));
@@ -471,6 +536,127 @@ copyBtn.onclick = function () { copyText(missingWords.join("\n"), copyBtn);};
 var hint = el("p", "sheet-hint", "この一覧をAIに渡すと、この語だけの単語帳が作れます。単語帳ができると、次に開いたとき自動でリンクします。");
 r.append(copyBtn, hint);
 }
+}
+
+// ---- テスト形式（選択肢はAIの【選択肢】を優先、足りなければシート内・同じ単語帳から補う） ----
+var quiz = null;
+function quizCount() {
+var n = parseInt(localStorage.getItem("aiglish_sheet_quiz_count") || "4", 10);
+return (n >= 2 && n <= 6)? n: 4;
+}
+function shuffle(arr) {
+var a = arr.slice();
+for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t;}
+return a;
+}
+function buildOptions(sheet, index, word, entry, count, allWords) {
+var seen = {};
+function usable(v) { v = String(v || "").trim(); return v && v!== word &&!seen[v]? (seen[v] = 1, v): null; }
+var ai = shuffle(((sheet.choices || {})[word] || []).map(usable).filter(Boolean));
+var rest = [];
+function push(v) { var u = usable(v); if (u) rest.push(u); }
+shuffle(allWords).forEach(push);
+if (entry) index.byWord.forEach(function (e) { if (e.book === entry.book) push(e.word.word); });
+var distractors = ai.concat(shuffle(rest)).slice(0, Math.max(0, count - 1));
+return shuffle([word].concat(distractors));
+}
+function startQuiz(sheet, index) {
+var count = quizCount();
+var seen = {}, words = [];
+masksOf(sheet.text).forEach(function (w) { if (!seen[w]) { seen[w] = 1; words.push(w);} });
+var lines = String(sheet.text).split(/\r?\n/);
+var questions = words.map(function (w) {
+var line = lines.find(function (l) { return l.indexOf("「" + w + "」") >= 0;}) || "";
+var context = line.replace(/「([^」]+)」/g, "$1");
+var at = context.indexOf(w);
+if (at >= 0) context = context.slice(0, at) + "＿＿" + context.slice(at + w.length);
+var entry = lookupWord(index, w);
+return { word: w, entry: entry, context: context, options: buildOptions(sheet, index, w, entry, count, words), picked: null };
+});
+quiz = { sheetId: sheet.id, count: count, questions: questions, graded: false, score: 0 };
+}
+function gradeQuiz(sheet) {
+var score = 0;
+quiz.questions.forEach(function (q) {
+var correct = q.picked === q.word;
+if (correct) score++;
+if (q.entry) rateWord(q.entry, correct? "ok": "bad");
+});
+quiz.score = score;
+quiz.graded = true;
+}
+function renderQuiz(r, sheet, index) {
+r.innerHTML = "";
+var head = el("div", "sheet-detail-head");
+var back = el("button", "sheet-btn");
+back.type = "button";
+back.append(icon("chevron-left"), document.createTextNode(" やめる"));
+back.onclick = function () { quiz = null; window.renderStudySheets(); };
+var title = el("span", "sheet-title", "テスト：" + (sheet.title || "無題のシート"));
+head.append(back, title);
+r.appendChild(head);
+var bar = el("div", "sheet-toolbar");
+var label = el("span", "sheet-count", "選択肢の数");
+var sel = document.createElement("select");
+sel.className = "sheet-select";
+[2, 3, 4, 5, 6].forEach(function (n) {
+var o = document.createElement("option");
+o.value = String(n);
+o.textContent = n + "択";
+if (n === quiz.count) o.selected = true;
+sel.appendChild(o);
+});
+sel.onchange = function () {
+localStorage.setItem("aiglish_sheet_quiz_count", sel.value);
+startQuiz(sheet, index);
+window.renderStudySheets();
+};
+var prog = el("span", "sheet-count", quiz.questions.filter(function (q) { return q.picked;}).length + " / " + quiz.questions.length + " 問に回答");
+bar.append(label, sel, prog);
+r.appendChild(bar);
+if (quiz.graded) {
+var pct = quiz.questions.length? Math.round(quiz.score / quiz.questions.length * 100): 0;
+var banner = el("div", "sheet-quiz-score", "スコア " + quiz.score + " / " + quiz.questions.length + "（" + pct + "%）");
+var note = el("p", "sheet-hint", "単語帳にある語は、正解=⚪︎・不正解=✕として単語帳に反映しました。");
+r.append(banner, note);
+}
+quiz.questions.forEach(function (q, qi) {
+var card = el("div", "sheet-quiz-q");
+var qh = el("div", "sheet-quiz-qh");
+qh.append(el("span", "sheet-quiz-no", "Q" + (qi + 1)));
+if (quiz.graded) qh.append(el("span", "sheet-quiz-mark " + (q.picked === q.word? "is-ok": "is-bad"), q.picked === q.word? "○ 正解": (q.picked? "× 不正解": "× 未回答")));
+if (q.entry) qh.append(el("span", "sheet-chip-book", q.entry.bookName));
+card.appendChild(qh);
+card.appendChild(el("p", "sheet-quiz-context", q.context));
+var opts = el("div", "sheet-quiz-opts");
+q.options.forEach(function (opt) {
+var b = el("button", "sheet-quiz-opt", opt);
+b.type = "button";
+if (q.picked === opt) b.classList.add("picked");
+if (quiz.graded && opt === q.word) b.classList.add("correct");
+if (quiz.graded && q.picked === opt && opt!== q.word) b.classList.add("wrong");
+b.onclick = function () { if (!quiz.graded) { q.picked = opt; window.renderStudySheets(); } };
+opts.appendChild(b);
+});
+card.appendChild(opts);
+r.appendChild(card);
+});
+var foot = el("div", "sheet-quiz-foot");
+if (!quiz.graded) {
+var grade = el("button", "sheet-btn sheet-btn-primary sheet-quiz-grade", "採点する");
+grade.type = "button";
+grade.onclick = function () { gradeQuiz(sheet); window.renderStudySheets(); };
+foot.appendChild(grade);
+} else {
+var again = el("button", "sheet-btn", "もう一度");
+again.type = "button";
+again.onclick = function () { startQuiz(sheet, index); window.renderStudySheets(); };
+var done = el("button", "sheet-btn sheet-btn-primary", "シートに戻る");
+done.type = "button";
+done.onclick = function () { quiz = null; window.renderStudySheets(); };
+foot.append(again, done);
+}
+r.appendChild(foot);
 }
 
 function openInBook(entry) {
