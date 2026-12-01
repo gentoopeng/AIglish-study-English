@@ -1429,7 +1429,7 @@ function mergeReaderShelf(save,id){
     for(var dname of Object.keys(devOps)){
       var dop=devOps[dname];
       if(!dop||!dop.deleted||dname==='未分類'||local.folders.indexOf(dname)>=0)continue;
-      merged.shelf=merged.shelf.map(function(it){return it&&!it.bookId&&it.folder===dname?Object.assign({},it,{folder:'未分類'}):it;});
+      merged.shelf=merged.shelf.map(function(it){return it&&!it.bookId&&it.folder===dname?Object.assign({},it,{folder:'未分類',folderAt:Date.now()}):it;});
       merged.folders=merged.folders.filter(function(f){return f!==dname;});
       merged.ops[dname]={at:Date.now(),deleted:true};
     }
@@ -1475,7 +1475,7 @@ function mergeReaderMemory(state){
     for(var dname2 of Object.keys(devOps2)){
       var dop2=devOps2[dname2];
       if(!dop2||!dop2.deleted||dname2==='未分類'||local.folders.indexOf(dname2)>=0)continue;
-      result.shelf=result.shelf.map(function(it){return it&&!it.bookId&&it.folder===dname2?Object.assign({},it,{folder:'未分類'}):it;});
+      result.shelf=result.shelf.map(function(it){return it&&!it.bookId&&it.folder===dname2?Object.assign({},it,{folder:'未分類',folderAt:Date.now()}):it;});
       result.folders=result.folders.filter(function(f){return f!==dname2;});
       result.ops[dname2]={at:Date.now(),deleted:true};
     }

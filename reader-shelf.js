@@ -396,6 +396,7 @@
           if (folderOf(i) === name) {
             i.folder = next;
             i.updatedAt = Date.now();
+            i.folderAt = i.updatedAt;
           }
         });
         persist();
@@ -416,6 +417,7 @@
           if (folderOf(i) === name) {
             i.folder = "未分類";
             i.updatedAt = Date.now();
+            i.folderAt = i.updatedAt;
           }
         });
         persist();
@@ -571,7 +573,7 @@
             window.closeLibraryDialog();
             return window.showToast?.("すでに本棚にあります。", "ok");
           }
-          myBookshelf.push({ id: Date.now(), folder: "", title: entry.title || "無題", text: entry.text, aiAnalysisData: null });
+          myBookshelf.push({ id: Date.now(), folder: "", folderAt: Date.now(), title: entry.title || "無題", text: entry.text, aiAnalysisData: null });
           persist();
           window.closeLibraryDialog();
           window.showToast?.("「未分類」に入れました。", "ok");
@@ -664,7 +666,7 @@
     const modal = dialog("本棚から外れた長文", '<p class="library-editor-hint">起動のとき、バックアップと合わせた結果、本棚から外れた長文です。消した覚えがなければ戻してください（解析結果は付きません）。</p><div class="shelf-lost-list"></div><div class="library-editor-actions library-editor-actions-stack"></div>');
     const list = modal.querySelector(".shelf-lost-list"), actions = modal.querySelector(".library-editor-actions");
     const restore = (items) => {
-      for (const i of items) if (!myBookshelf.some((b) => b.text === i.text)) myBookshelf.push({ id: Date.now() + myBookshelf.length, folder: i.folder || "", title: i.title || "無題", text: i.text, aiAnalysisData: null });
+      for (const i of items) if (!myBookshelf.some((b) => b.text === i.text)) myBookshelf.push({ id: Date.now() + myBookshelf.length, folder: i.folder || "", folderAt: Date.now(), title: i.title || "無題", text: i.text, aiAnalysisData: null });
       persist();
     };
     const draw = () => {
@@ -771,6 +773,7 @@
           item.folder = place.folder;
         }
         item.updatedAt = Date.now();
+        item.folderAt = item.updatedAt;
         if (place.folder) folderOp(place.folder, false);
         persist();
         window.closeLibraryDialog();
@@ -829,6 +832,7 @@
       myBookshelf.push({
         id: Date.now(),
         folder: place.folder || "",
+        folderAt: Date.now(),
         ...(place.bookId ? { bookId: place.bookId } : {}),
         title: title || "無題",
         text,

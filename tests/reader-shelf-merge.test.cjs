@@ -97,6 +97,27 @@ test("folder covers: the newest wins, and a cover for a deleted folder goes", ()
   assert.notEqual(M.signature({ ...side([]), covers: {} }), M.signature({ ...side([]), covers: { "英語": { image: "data:x", at: 1 } } }));
 });
 
+test("place follows folderAt, content follows updatedAt (an edit made in a stale session cannot drag the folder back)", () => {
+  // The device filed the text into B at 3000. A session that started from an older copy
+  // (still folder A, folderAt 1000) edited the text at 4000: the edit is newer, the move is newer.
+  const device = side([item(1, "edited", { folder: "B", folderAt: 3000, updatedAt: 3000 })], [], ["未分類", "A", "B"]);
+  const stale = side([item(1, "edited", { folder: "A", folderAt: 1000, updatedAt: 4000 })], [], ["未分類", "A", "B"]);
+  for (const r of [M.merge(device, stale, now), M.merge(stale, device, now)]) {
+    assert.equal(r.shelf[0].folder, "B", "the later move keeps the place");
+    assert.equal(r.shelf[0].text, "edited", "the later edit keeps the content");
+    assert.equal(r.shelf[0].folderAt, 3000);
+  }
+  // A genuinely later move on the other side does move the place.
+  const moved = side([item(1, "edited", { folder: "A", folderAt: 5000, updatedAt: 5000 })], [], ["未分類", "A", "B"]);
+  assert.equal(M.merge(device, moved, now).shelf[0].folder, "A");
+  assert.equal(M.merge(moved, device, now).shelf[0].folder, "A");
+  // Items written before folderAt existed behave as before: updatedAt decides the place too.
+  const old1 = side([item(1, "x", { folder: "A", updatedAt: 1000 })], [], ["未分類", "A", "B"]);
+  const old2 = side([item(1, "x", { folder: "B", updatedAt: 2000 })], [], ["未分類", "A", "B"]);
+  assert.equal(M.merge(old1, old2, now).shelf[0].folder, "B");
+  assert.equal(M.merge(old2, old1, now).shelf[0].folder, "B");
+});
+
 test("a stamp tie: the filed copy wins over the unfiled one, whichever side is first", () => {
   const filedItem = item(9, "x", { folder: "共テ" });
   const unfiled = item(9, "x");
