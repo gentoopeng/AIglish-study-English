@@ -3,7 +3,9 @@
 //   side = { shelf: [items], folders: [names], deleted: [{ id, at }], ops: { name: { at, deleted } }, covers: { name: { image, at } }, meta: { v, ids } }
 //   - an item removed from the shelf leaves a tombstone ({ id, at }); a tombstone always wins for its id (saving the text again makes a
 //     new id), so clocks that differ between devices cannot bring a deleted text back;
-//   - items are joined by id; the same id on both sides: the later `updatedAt` (set on edit / move) wins;
+//   - items are joined by id; the same id on both sides: the later `updatedAt` (set on any edit) wins the
+//     content, and the later `folderAt` (set only when the place changes) wins the place — the two are kept
+//     apart so an edit made in a session that started from an older copy cannot drag the folder back with it;
 //   - a side is "new format" only when its meta lists exactly its shelf's ids: an older version of the app that changed the shelf
 //     does not write the meta (nor tombstones), and then the old rule (the newer copy as a whole) is the only safe one.
 (function (root) {
@@ -61,8 +63,22 @@
       // just because the unfiled copy happened to be the first side.
       const filed = (x) => place(x) !== "folder:";
       const win = b > a || (b === a && ((!analysed(held) && analysed(item)) || (!filed(held) && filed(item)))) ? item : held;
+      const other = win === item ? held : item;
       // (an analysis is never lost to a copy that has none, when the text is the same)
-      byId.set(key, win === held || analysed(win) || win.text !== (win === item ? held : item).text ? win : { ...win, aiAnalysisData: (win === item ? held : item).aiAnalysisData || win.aiAnalysisData });
+      let result = win === held || analysed(win) || win.text !== other.text ? win : { ...win, aiAnalysisData: other.aiAnalysisData || win.aiAnalysisData };
+      // The place has its own clock: `folderAt` is stamped only when a text is filed or moved,
+      // while `updatedAt` moves with every edit. A copy edited later in a session that started
+      // from an older shelf carries that older place with a fresh `updatedAt`; without this the
+      // edit would silently drag the folder back. (Copies from before `folderAt` fall back to
+      // `updatedAt`, exactly as the whole item was decided before.)
+      const placeStamp = (x) => Number(x.folderAt) || Number(x.updatedAt) || Number(x.id) || 0;
+      if (placeStamp(other) > placeStamp(result)) {
+        const placed = { ...result, folder: other.folder || "" };
+        if (other.bookId) placed.bookId = other.bookId; else delete placed.bookId;
+        if (other.folderAt) placed.folderAt = other.folderAt; else delete placed.folderAt;
+        result = placed;
+      }
+      byId.set(key, result);
     };
     for (const item of Array.isArray(first.shelf) ? first.shelf : []) add(item, true);
     for (const item of Array.isArray(second.shelf) ? second.shelf : []) add(item, false);
