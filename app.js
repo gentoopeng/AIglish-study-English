@@ -3551,10 +3551,16 @@ window.initReaderSubTabStructure = function() {
   btnB.id = 'readerTabBtnBookshelf';
   btnB.className = 'reader-subtab-btn';
   btnB.innerHTML = '<i data-lucide="library" size="14"></i> 本棚';
+  var btnC = document.createElement('button');
+  btnC.id = 'readerTabBtnSheet';
+  btnC.className = 'reader-subtab-btn';
+  btnC.innerHTML = '<i data-lucide="highlighter" size="14"></i> 暗記シート';
   btnA.onclick = function() { window.switchReaderSubTab('analysis', 'left'); };
   btnB.onclick = function() { window.switchReaderSubTab('bookshelf', 'right'); };
+  btnC.onclick = function() { window.switchReaderSubTab('sheet', 'right'); };
   bar.appendChild(btnA);
   bar.appendChild(btnB);
+  bar.appendChild(btnC);
   host.insertBefore(bar, host.firstChild);
 
   // セクションラップ（解析側：新規解析＋履歴ログ / 本棚側：本棚カード）
@@ -3568,6 +3574,11 @@ window.initReaderSubTabStructure = function() {
   if (historyCard && historyCard.parentNode) aSec.appendChild(historyCard);
   aSec.parentNode.insertBefore(bSec, aSec.nextSibling);
   if (shelfCard && shelfCard.parentNode) bSec.appendChild(shelfCard);
+  var sSec = document.createElement('div');
+  sSec.id = 'readerSheetSection';
+  sSec.style.display = 'none';
+  sSec.innerHTML = '<div id="studySheetRoot"></div>';
+  bSec.parentNode.insertBefore(sSec, bSec.nextSibling);
 
   window.initLucide();
 };
@@ -3576,11 +3587,14 @@ window.switchReaderSubTab = function(tabName, animDir) {
   animDir = animDir || 'none';
   var aSec = document.getElementById('readerAnalysisSection');
   var bSec = document.getElementById('readerBookshelfSection');
+  var sSec = document.getElementById('readerSheetSection');
   var btnA = document.getElementById('readerTabBtnAnalysis');
   var btnB = document.getElementById('readerTabBtnBookshelf');
+  var btnC = document.getElementById('readerTabBtnSheet');
   if (!aSec || !bSec) return;
   currentReaderSubTab = tabName;
-  [aSec, bSec].forEach(function(s) {
+  [aSec, bSec, sSec].forEach(function(s) {
+    if (!s) return;
     s.style.transition = 'none';
     s.style.transform = 'translateX(0)';
     s.style.opacity = '1';
@@ -3598,14 +3612,29 @@ window.switchReaderSubTab = function(tabName, animDir) {
     aSec.style.display = 'block';
     if (animClass) aSec.classList.add(animClass);
     bSec.style.display = 'none';
+    if (sSec) sSec.style.display = 'none';
     setActive(btnA, true);
     setActive(btnB, false);
+    setActive(btnC, false);
+  } else if (tabName === 'sheet') {
+    aSec.style.display = 'none';
+    bSec.style.display = 'none';
+    if (sSec) {
+      sSec.style.display = 'block';
+      if (animClass) sSec.classList.add(animClass);
+    }
+    setActive(btnA, false);
+    setActive(btnB, false);
+    setActive(btnC, true);
+    if (typeof window.renderStudySheets === 'function') window.renderStudySheets();
   } else {
     aSec.style.display = 'none';
     bSec.style.display = 'block';
     if (animClass) bSec.classList.add(animClass);
+    if (sSec) sSec.style.display = 'none';
     setActive(btnA, false);
     setActive(btnB, true);
+    setActive(btnC, false);
     if (typeof window.renderBookshelf === 'function') window.renderBookshelf();
   }
 };
@@ -3623,6 +3652,7 @@ window.switchReaderSubTab = function(tabName, animDir) {
       if (!document.getElementById('readerSubTabBar')) window.initReaderSubTabStructure();
       var readerView = document.getElementById('text-reader-view');
       if (readerView && readerView.style.display === 'block') { rDragging = false; return; }
+      if (currentReaderSubTab === 'sheet') { rDragging = false; return; }
       if (e.target.closest('button, select, input, textarea, a, .word-span, .grammar-span')) { rDragging = false; return; }
       rStartX = e.touches[0].clientX;
       rStartY = e.touches[0].clientY;
