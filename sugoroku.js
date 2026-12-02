@@ -716,7 +716,7 @@
     view.body.classList.toggle("is-hell", hell > 0);
     if (view.hellEl) {
       view.hellEl.hidden = !hell;
-      view.hellEl.textContent = hell ? "ヘルモード あと" + Math.ceil(hell / S.SIZE) + "周" : "";
+      view.hellEl.textContent = hell ? "ヘルモード あと" + hell + "マス" : "";
     }
     const key = hell > 0 ? "hell" : "";
     if (view.hellKinds === key) return;
