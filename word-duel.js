@@ -1528,89 +1528,11 @@
           (button.disabled =
             remain > 0 || session.reviewing || session.answering),
       );
-    const elapsed = Math.max(0, Date.now() - session.start),
-      banner = dialog.querySelector(".duel-event-banner"),
-      active = m.eventAt(session.seed, elapsed, session.rules),
-      preview = m.eventPreview(
-        session.seed,
-        elapsed,
-        session.rules,
-        session.duration,
-      ),
-      shown = active || preview;
-    if (banner) {
-      banner.hidden = !shown;
-      if (shown) {
-        const seconds = Math.max(
-            0,
-            Math.ceil(((active ? active.until : preview.start) - elapsed) / 1000),
-          ),
-          info = eventText(shown.type),
-          fill = active
-            ? Math.max(
-                0,
-                Math.min(
-                  1,
-                  (active.until - elapsed) / (session.rules.eventSeconds * 1000),
-                ),
-              )
-            : 0,
-          line = active ? eventLine(session, active, elapsed) : null,
-          // One glance: what the event does and how long is left. A personal line (whether this
-          // player is targeted, challenge progress) only when there is one.
-          parts = [
-            ["b", info.hint || info.name],
-            ["em", active ? seconds + "秒" : seconds + "秒後"],
-            ["span", line && line.text !== info.hint ? line.text : ""],
-            ["small", ""],
-          ];
-        banner.querySelector("span").dataset.kind = line?.kind || "";
-        for (const [tag, text] of parts) {
-          const node = banner.querySelector(tag);
-          if (node.textContent !== text) node.textContent = text;
-        }
-        banner.querySelector("i").style.transform = "scaleX(" + fill + ")";
-        banner.dataset.phase = active ? "active" : "preview";
-        banner.dataset.tone = info.tone;
-      }
-    }
-    if (session.rules?.events) {
-      const stage =
-        Math.floor(elapsed / m.eventEvery(session.rules)) +
-        ":" +
-        (elapsed % m.eventEvery(session.rules) < session.rules.eventSeconds * 1000);
-      if (session.eventStage !== stage) {
-        const ended = session.activeEvent;
-        session.eventStage = stage;
-        opponent();
-        if (ended && ended.until !== active?.until) {
-          session.activeEvent = null;
-          if (!active) showEventEnd(session, ended);
-        }
-        if (active) {
-          session.activeEvent = {
-            type: active.type,
-            until: active.until,
-            start: active.until - session.rules.eventSeconds * 1000,
-          };
-          const info = eventText(active.type),
-            line = rankEvents.includes(active.type)
-              ? eventLine(session, active, elapsed)
-              : null;
-          announce(
-            {
-              kicker: "イベント · " + session.rules.eventSeconds + "秒間",
-              title: line?.kind ? line.text : info.hint,
-              tone: info.tone,
-              effect: true,
-            },
-            3,
-            2400,
-          );
-          window.AppSounds?.play("open");
-        }
-      }
-    }
+    // The next-question button and the finish check run BEFORE the event/score
+    // rendering below: that rendering replays every player's answers and can
+    // throw on a record it cannot validate (e.g. one written by another app
+    // version), and a throw there must never leave the button stuck on its
+    // penalty countdown for the length of an event.
     const next = dialog.querySelector("[data-duel-next]");
     if (next && session.reviewing) {
       const wait = Math.max(
@@ -1621,6 +1543,94 @@
       next.textContent = wait ? "あと" + wait + "秒" : "次の問題";
     }
     if (remain <= -duration) finish();
+    if (session.finished) return;
+    try {
+      const elapsed = Math.max(0, Date.now() - session.start),
+        banner = dialog.querySelector(".duel-event-banner"),
+        active = m.eventAt(session.seed, elapsed, session.rules),
+        preview = m.eventPreview(
+          session.seed,
+          elapsed,
+          session.rules,
+          session.duration,
+        ),
+        shown = active || preview;
+      if (banner) {
+        banner.hidden = !shown;
+        if (shown) {
+          const seconds = Math.max(
+              0,
+              Math.ceil(((active ? active.until : preview.start) - elapsed) / 1000),
+            ),
+            info = eventText(shown.type),
+            fill = active
+              ? Math.max(
+                  0,
+                  Math.min(
+                    1,
+                    (active.until - elapsed) / (session.rules.eventSeconds * 1000),
+                  ),
+                )
+              : 0,
+            line = active ? eventLine(session, active, elapsed) : null,
+            // One glance: what the event does and how long is left. A personal line (whether this
+            // player is targeted, challenge progress) only when there is one.
+            parts = [
+              ["b", info.hint || info.name],
+              ["em", active ? seconds + "秒" : seconds + "秒後"],
+              ["span", line && line.text !== info.hint ? line.text : ""],
+              ["small", ""],
+            ];
+          banner.querySelector("span").dataset.kind = line?.kind || "";
+          for (const [tag, text] of parts) {
+            const node = banner.querySelector(tag);
+            if (node.textContent !== text) node.textContent = text;
+          }
+          banner.querySelector("i").style.transform = "scaleX(" + fill + ")";
+          banner.dataset.phase = active ? "active" : "preview";
+          banner.dataset.tone = info.tone;
+        }
+      }
+      if (session.rules?.events) {
+        const stage =
+          Math.floor(elapsed / m.eventEvery(session.rules)) +
+          ":" +
+          (elapsed % m.eventEvery(session.rules) < session.rules.eventSeconds * 1000);
+        if (session.eventStage !== stage) {
+          const ended = session.activeEvent;
+          session.eventStage = stage;
+          opponent();
+          if (ended && ended.until !== active?.until) {
+            session.activeEvent = null;
+            if (!active) showEventEnd(session, ended);
+          }
+          if (active) {
+            session.activeEvent = {
+              type: active.type,
+              until: active.until,
+              start: active.until - session.rules.eventSeconds * 1000,
+            };
+            const info = eventText(active.type),
+              line = rankEvents.includes(active.type)
+                ? eventLine(session, active, elapsed)
+                : null;
+            announce(
+              {
+                kicker: "イベント · " + session.rules.eventSeconds + "秒間",
+                title: line?.kind ? line.text : info.hint,
+                tone: info.tone,
+                effect: true,
+              },
+              3,
+              2400,
+            );
+            window.AppSounds?.play("open");
+          }
+        }
+      }
+    } catch {
+      // Event/score rendering is cosmetic; the controls above already ran.
+    }
   }
 
   async function publish(target, done = false, abandoned = false) {
