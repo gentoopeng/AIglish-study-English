@@ -38,6 +38,10 @@
             });
         }
         var candidates=[{text:meaning&&meaning.partOfSpeech||meaning&&meaning.pos,meta:true},{text:word&&word.partOfSpeech||word&&word.pos,meta:true},];
+        // Books pasted in the text format carry the word's part of speech in the sub
+        // (the photo prompt writes it there), not on the meanings: use
+        // it as a last resort, after the meaning's and the word's own fields.
+        if(word&&word.sub){var seg=String(word.sub).split('／').map(function(s){return s.trim();}).filter(function(s){return s.indexOf('品詞・')===0;})[0];if(seg)candidates.push({text:seg.slice(3),meta:true});}
         for(var i=0;i<candidates.length;i++){var found=detect(candidates[i].text,candidates[i].meta);if(found.length)return {short:found.map(function(label){return label.short;}).join('・'),name:found.map(function(label){return label.name;}).join('・')};}
         return null;
     };
