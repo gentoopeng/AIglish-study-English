@@ -724,6 +724,17 @@
         return '--flashcard-rim-color:rgb('+r+','+g+','+b+');background: radial-gradient(circle at center, rgba(' + r + ', ' + g + ', ' + b + ', 0.22) 0%, rgba(' + r + ', ' + g + ', ' + b + ', 0.12) 50%, rgba(' + r + ', ' + g + ', ' + b + ', 0) 100%);';
     };
 
+    // The card's current understanding status, resolved the same way as the rim
+    // colour above: the asked meaning first, then the word, then wordMemory.
+    window.flashcardWordStatus = function(wordData) {
+        var cleanKey = String(wordData.en||'').toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()\[\]\"']/g, "");
+        var vocabMatch = vocabList.find(function(v) { return wordData.num!=null?String(v.num)===String(wordData.num):v.word.toLowerCase()===cleanKey; });
+        var targetMeaning=vocabMatch&&wordData.meaningId!=null&&(vocabMatch.meanings||[]).find(function(m){return String(m.id)===String(wordData.meaningId);});
+        var status=targetMeaning?targetMeaning.status:(vocabMatch?(vocabMatch.status||(typeof window.wordOverallStatus==='function'?window.wordOverallStatus(vocabMatch):null)):null);
+        if(!status&&!vocabMatch){var memStatus=wordMemory[cleanKey];if(memStatus)status=memStatus;}
+        return (status==='ok'||status==='so'||status==='bad')?status:'none';
+    };
+
     // ================================================================
     // 7. 理解度更新（コア）
     // ================================================================
