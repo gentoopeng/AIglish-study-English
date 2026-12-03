@@ -37,6 +37,14 @@ html, body {
     min-height: 100vh;
 }
 
+/* Font choice (font-setting.js): <html data-font> swaps the UI font stack.
+   System fonts only, nothing to download. Form controls do not inherit the
+   body font by default, so they are listed too; elements that set a font on
+   purpose (the reader's English text, duel numerals) keep theirs. */
+html[data-font="maru"] { --app-font: "Tsukushi A Round Gothic", "Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro", "M PLUS Rounded 1c", "Hiragino Kaku Gothic ProN", -apple-system, BlinkMacSystemFont, sans-serif; }
+html[data-font="mincho"] { --app-font: "Hiragino Mincho ProN", "Hiragino Mincho Pro", "YuMincho", "Yu Mincho", "Noto Serif JP", "Hiragino Kaku Gothic ProN", serif; }
+html[data-font] body, html[data-font] button, html[data-font] input, html[data-font] select, html[data-font] textarea { font-family: var(--app-font); }
+
 body::after {
     content: ""; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
     background: linear-gradient(135deg, #0F172A 0%, #1E1B4B 50%, #0F172A 100%);
