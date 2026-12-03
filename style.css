@@ -1165,7 +1165,6 @@ body.in-game-active .container { padding-top: 16px !important; padding-bottom: 1
     cursor: pointer;
     z-index: 10;
     -webkit-tap-highlight-color: transparent;
-    animation: bubbleFloatAnim 4s ease-in-out infinite; 
 }
 
 /* ドラッグ中は待機アニメーションにtransformを奪わせず、指の位置を最優先する。 */
@@ -1287,7 +1286,6 @@ body.in-game-active .container { padding-top: 16px !important; padding-bottom: 1
     z-index: 5;
     background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.02) 50%, rgba(0, 240, 255, 0.04) 70%, rgba(192, 132, 252, 0.04) 90%, rgba(255, 255, 255, 0.1) 100%);
     box-shadow: inset 0 12px 20px rgba(255, 255, 255, 0.35), inset 8px 0 12px rgba(0, 240, 255, 0.15), inset -8px 0 12px rgba(192, 132, 252, 0.15), inset 0 -12px 20px rgba(255, 255, 255, 0.2), 0 6px 20px rgba(0, 0, 0, 0.45) !important;
-    animation: bubbleReshape 6s ease-in-out infinite alternate; 
 }
 
 @keyframes bubbleReshape {
@@ -1921,8 +1919,6 @@ html.ios-stable-rendering body .flash-warmup-dialog:not(.warmup-intro-playing)>.
 @media(prefers-reduced-motion:no-preference){
 html.ios-stable-rendering body .flashcard-inner-rotator{transition:transform .4s cubic-bezier(.25,1,.5,1)!important;}
 html.ios-stable-rendering body #flashcardGhost{transition:transform .8s cubic-bezier(.1,.8,.25,1),opacity .8s ease!important;}
-html.ios-stable-rendering body .flashcard-session-screen :is(#activeFlashcard,.warmup-card):not(.is-dragging):not(.is-settling):not(.warmup-start-card){animation:bubbleFloatAnim 4s ease-in-out infinite!important;}
-html.ios-stable-rendering body .flashcard-session-screen :is(#activeFlashcard,.warmup-card).flipped:not(.is-dragging):not(.is-settling){animation-play-state:paused!important;}
 html.ios-stable-rendering body .fc-vanish-ring{animation:fcVanishRing .48s ease-out forwards!important;}
 html.ios-stable-rendering body .fc-vanish-particle{animation:fcVanishParticle .52s cubic-bezier(.16,.72,.3,1) var(--fc-burst-delay) forwards!important;}
 html.ios-stable-rendering body .flashcard-post-ripple{animation:fcFireworkSparkle .8s cubic-bezier(.1,.8,.25,1) forwards!important;}
