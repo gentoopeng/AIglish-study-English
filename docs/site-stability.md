@@ -5615,3 +5615,9 @@ Tests:
 - Reproduced in the harness by fault injection (WordDuelModel.eventAt throwing): the button stayed disabled at あと3秒 indefinitely with an error every tick; after the fix the countdown runs down and the button enables on time with no page errors.
 - Fix (word-duel.js tick() only): the next-button update and the finish check now run BEFORE the event/score rendering, and that rendering is wrapped in try/catch (it is cosmetic; the scoreboard also refreshes from snapshots and answers). No scoring semantics changed; replay validation is untouched.
 - Verified: fault-injection harness PASS, normal duel flow harness (iPhone UA, 2 miss->next cycles) PASS, unit tests 517 pass + the pre-existing flashcard-pos failure.
+
+## 10.231.00.00 - Settings: UI font choice (standard / maru / mincho)
+
+- Owner request: フォント変えれるようにして欲しい. New フォント row in the settings dialog (under 触感), cycling 標準 -> まるみ -> 明朝 on each tap, following the haptics.js pattern (own file font-setting.js, window.AppFont, localStorage aiglish_font).
+- Application: a pre-paint script in index.html sets <html data-font> from localStorage before the first paint (same pattern as data-motion); style.css defines --app-font per choice (system fonts only: Tsukushi A Round Gothic / Hiragino Maru Gothic ProN for maru, Hiragino Mincho ProN / YuMincho / Noto Serif JP for mincho) and applies it to body + form controls (which do not inherit the body font). Elements with a deliberate font of their own (reader English text, duel numerals) are untouched.
+- Verified in the harness: the row cycles all three states with label/attribute/storage in sync, computed font-family of body and a button follow the choice, the choice survives a reload and is applied pre-paint, no page errors. Unit tests: 517 pass, only the pre-existing flashcard-pos failure.
