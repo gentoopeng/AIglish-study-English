@@ -625,6 +625,10 @@
         reveal.type = 'button';
         reveal.className = 'fc-wide-reveal';
         reveal.textContent = '答え';
+        // The reveal button wears the word's understanding colour (10.227), so a
+        // known word and a weak word read differently before the answer is out.
+        var revealStatus = (typeof window.flashcardWordStatus === 'function') ? window.flashcardWordStatus(wordData) : 'none';
+        if (revealStatus !== 'none') reveal.classList.add('fc-reveal-' + revealStatus);
         var a = document.createElement('div');
         a.className = 'fc-wide-a';
         a.hidden = true;

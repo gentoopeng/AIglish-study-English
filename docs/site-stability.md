@@ -5590,3 +5590,8 @@ Tests:
 
 - Owner request: the hell badge showed laps left, which reads as "あと1周" for the whole mode because hell is counted in squares moved (hellLaps 1 x board SIZE 100, counted down per square moved in sugoroku-model.js; a trip back does not extend it). The badge in sugoroku.js now shows the squares left directly. The usage guide's mention of the badge text follows; the start announcement and the help line ("1周の間") are unchanged.
 - Verified in the harness: a seeded guest sugoroku state with hell 37 renders the badge as 37 squares left, no page errors. Unit tests: 517 pass, only the pre-existing flashcard-pos failure.
+
+## 10.227.00.00 - The wide flashcard reveal button wears the word's understanding colour
+
+- Owner request: the big round reveal button in the wide flashcard layout was always the same cyan. It now takes the asked word's understanding colour. vocab_ui.js gains window.flashcardWordStatus (the asked meaning's status first, then the word's overall status, then wordMemory - the same resolution as the round card's rim fallback in getFlashcardStyleByHistory); renderFlashcardWide in game_core.js tags the button fc-reveal-ok/so/bad; style.css colours it with the --word-ok/so/bad palette in the button's existing gradient shape. Unrated words keep the cyan default. The round layout has no reveal button (its rim already reflects history/status) and is unchanged.
+- Verified in the harness: a seeded guest book with ok/so/bad/unrated words in the wide layout renders green/amber/red/default borders on the reveal button, no page errors. Unit tests: 517 pass, only the pre-existing flashcard-pos failure.
