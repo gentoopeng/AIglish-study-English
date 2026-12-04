@@ -68,16 +68,38 @@
     const year = normalizeYear(text);
     return year === "" ? null : { kind: "year", label: year + "年", value: Number(year), answer: year, unit: "年", prefix: "", ask: "何年" };
   }
+  // Counters and units a number at the start of a line can belong to without being a
+  // year: "2枚の薄い膜", "10代将軍", "100種類", "12月". A bare number followed by one of
+  // these is a quantity in the sentence, not a year the line was given.
+  const NOT_YEAR_NEXT = "枚代歳戸冊次つ個本人回種倍割円字行名匹台条項頁月日時分秒";
+  // Whether a matched year lead really is a year set for the line, as opposed to a
+  // number that merely starts the sentence. A year counts as set when it carries 年
+  // (but not 年間, a duration), is a span, is followed by a separator (a space, 、 or
+  // the end of the line — the forms a set year is written in, "57、…" included), or is
+  // a 3–4 digit number followed by something that is not a counter ("1947公布").
+  // Short numbers glued to a counter ("2枚", "6歳", "5戸") and bare 1–2 digit numbers
+  // glued to other text are quantities, not years.
+  function yearLeadOk(source, m, when) {
+    if (!when || when.kind !== "year" || when.range) return true;
+    const trail = m[5] || "";
+    if (trail.includes("年")) return source.charAt(m[0].length) !== "間";
+    const next = source.charAt(m[0].length - trail.length);
+    if (next === "" || next === "、" || /\s/.test(next)) return true;
+    const digits = (m[4] || "").replace(/[^0-9０-９]/g, "");
+    return digits.length >= 3 && !NOT_YEAR_NEXT.includes(next);
+  }
   // The "when" at the start of a line: the text around it and what it is, or null.
   function splitWhen(text) {
-    let m = WHEN_LEAD.exec(String(text || ""));
+    const source = String(text || "");
+    let m = WHEN_LEAD.exec(source);
     if (!m) return null;
     // What looked like a span but is not one ("1582-3"): the year alone, the rest stays in the line.
-    if (m[4] && !describe(m[4])) m = WHEN_SINGLE.exec(String(text || ""));
+    if (m[4] && !describe(m[4])) m = WHEN_SINGLE.exec(source);
     if (!m) return null;
     const raw = m[2] || m[4],
       when = describe(raw);
-    return when ? { lead: m[1], raw, rest: m[2] ? m[3] : m[5], length: m[0].length, when } : null;
+    if (!when || !yearLeadOk(source, m, when)) return null;
+    return { lead: m[1], raw, rest: m[2] ? m[3] : m[5], length: m[0].length, when };
   }
   // What a box for the "when" accepts: "1582", "１５８２年", "12世紀", "紀元前3世紀", "平安", "平安時代".
   // Returns the text as a line starts with it ("1582", "12世紀", "平安時代"), "" for nothing, or null
