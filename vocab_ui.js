@@ -1678,7 +1678,10 @@
             SharedVocabNotes.prepare(vocabList).then(function(){if(currentTextbook===book&&selectedExtras.has('note'))window.renderVocabList();}).catch(function(){if(currentTextbook===book){container.textContent='共有メモを読み込めませんでした。絞り込みを解除するか、接続後にもう一度お試しください。';}});return;
         }
         unitContents(container);
-        var bookOpened = vocabLastBook !== currentTextbook;
+        // Resume on a book opening: a different book than last rendered, or an
+        // explicit selection of this book (reopening the same book from the library
+        // list counts too — the in-memory page alone does not restore the scroll).
+        var bookOpened = vocabLastBook !== currentTextbook || window.__vocabResumeBook === currentTextbook;
         vocabLastBook = currentTextbook;
         var filterSignature=JSON.stringify([currentTextbook,startRange,endRange,searchKeyword,vocabFilter,selectedUnit]);
         if(filterSignature!==vocabStickySignature){vocabStickySignature=filterSignature;vocabStickyNums=new Set();}
@@ -1699,6 +1702,7 @@
         var signature=JSON.stringify([currentTextbook,startRange,endRange,searchKeyword,vocabFilter,selectedUnit]);
         if(signature!==vocabPageFilter){vocabPage=0;vocabPageFilter=signature;}
         vocabResumeScrollNum=null;
+        if(window.__vocabResumeBook === currentTextbook) window.__vocabResumeBook = null;
         if(bookOpened){
             var resumeKey=vocabResumeKey(),savedNum=null;
             try { savedNum = resumeKey ? localStorage.getItem(resumeKey) : null; } catch (e) {}

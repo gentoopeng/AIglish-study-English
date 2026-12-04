@@ -398,6 +398,7 @@ window.selectVocabLibraryBook = function(bookId) {
   var request={bookId:bookId,owner:owner};window.__vocabSelectionRequest=request;
   request.task=(async function(){
   currentTextbook = bookId;
+  window.__vocabResumeBook = bookId;
   if(window.LearningData)window.LearningData.begin(bookId);
   localStorage.setItem('core_v4_current_textbook_id', bookId);
   var selection = document.getElementById('vocabLibrarySelection');
