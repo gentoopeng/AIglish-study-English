@@ -1602,6 +1602,30 @@
     // (10.196): rating the last matching meaning must not make the row vanish.
     var vocabStickyNums=new Set(),vocabStickySignature="";
     const vocabPageSize=40;
+    // Resume where the reader left off: the topmost visible word's num is kept per
+    // book on this device, and opening a book again (another book in between, or the
+    // app relaunched) jumps back to the page holding that word and scrolls to it.
+    var vocabLastBook=null,vocabResumeScrollNum=null;
+    function vocabResumeKey(){ try { return 'aiglish_vocab_resume_' + (typeof myId !== 'undefined' && myId ? myId + '_' : '') + currentTextbook; } catch (e) { return null; } }
+    function saveVocabResume() {
+        var box = document.getElementById('vocabListContainer');
+        if (!box || !box.getClientRects().length) return;
+        var contents = document.getElementById('vocabBookContents');
+        if (contents && contents.hidden) return;
+        var cards = box.querySelectorAll('.word-row-container[data-word-num]');
+        if (!cards.length) return;
+        var pick = cards[cards.length - 1];
+        for (var i = 0; i < cards.length; i++) { if (cards[i].getBoundingClientRect().bottom > 120) { pick = cards[i]; break; } }
+        var key = vocabResumeKey();
+        if (key && pick) { try { localStorage.setItem(key, String(pick.dataset.wordNum)); } catch (e) {} }
+    }
+    var vocabResumeTicking=false;
+    window.addEventListener('scroll', function() {
+        if (vocabResumeTicking) return;
+        vocabResumeTicking = true;
+        requestAnimationFrame(function() { vocabResumeTicking = false; saveVocabResume(); });
+    }, { passive: true });
+    window.addEventListener('pagehide', saveVocabResume);
     // 暗記モード: hide every word or every meaning in the list behind a blur; a tap on one
     // reveals just that one (tap again to hide it). The choice is kept on this device.
     var vocabHideMode = 'off';
@@ -1654,6 +1678,8 @@
             SharedVocabNotes.prepare(vocabList).then(function(){if(currentTextbook===book&&selectedExtras.has('note'))window.renderVocabList();}).catch(function(){if(currentTextbook===book){container.textContent='共有メモを読み込めませんでした。絞り込みを解除するか、接続後にもう一度お試しください。';}});return;
         }
         unitContents(container);
+        var bookOpened = vocabLastBook !== currentTextbook;
+        vocabLastBook = currentTextbook;
         var filterSignature=JSON.stringify([currentTextbook,startRange,endRange,searchKeyword,vocabFilter,selectedUnit]);
         if(filterSignature!==vocabStickySignature){vocabStickySignature=filterSignature;vocabStickyNums=new Set();}
         var filtered = (window.VocabOrder ? window.VocabOrder.sort(vocabList) : vocabList).filter(function(w) {
@@ -1672,6 +1698,15 @@
         if (window.VocabReorder && window.VocabReorder.active()) { window.VocabReorder.render(container, filtered); return; }
         var signature=JSON.stringify([currentTextbook,startRange,endRange,searchKeyword,vocabFilter,selectedUnit]);
         if(signature!==vocabPageFilter){vocabPage=0;vocabPageFilter=signature;}
+        vocabResumeScrollNum=null;
+        if(bookOpened){
+            var resumeKey=vocabResumeKey(),savedNum=null;
+            try { savedNum = resumeKey ? localStorage.getItem(resumeKey) : null; } catch (e) {}
+            if(savedNum!=null){
+                var resumeIdx=filtered.findIndex(function(w){return String(w.num)===String(savedNum);});
+                if(resumeIdx>=0){vocabPage=Math.floor(resumeIdx/vocabPageSize);vocabResumeScrollNum=String(savedNum);}
+            }
+        }
         vocabPage=Math.min(vocabPage,Math.max(0,Math.ceil(filtered.length/vocabPageSize)-1));
         var fragment=document.createDocumentFragment();
         // Where words can be added, a small ＋ after each card puts a new word right there.
@@ -1698,6 +1733,13 @@
         container.appendChild(fragment);
         if(filtered.length>vocabPageSize)container.append(pageNavigation('下部'));
         window.initLucide();
+        if(vocabResumeScrollNum){
+            var resumeTarget=vocabResumeScrollNum;vocabResumeScrollNum=null;
+            requestAnimationFrame(function(){
+                var card=container.querySelector('.word-row-container[data-word-num="' + resumeTarget + '"]');
+                if(card)card.scrollIntoView({block:'start'});
+            });
+        }
     };
 
     console.log('📚 vocab_ui.js 読み込み完了');
