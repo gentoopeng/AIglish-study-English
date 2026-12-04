@@ -1097,6 +1097,8 @@ window.stripVocabProgressFromWords = function(words) {
     // Display number (when it differs from the identity number) and unit belong to the book itself.
     var shown=Number(w.no);if(Number.isSafeInteger(shown)&&shown>0&&shown!==Number(w.num))clean.no=shown;
     if(w.unit&&String(w.unit).trim())clean.unit=String(w.unit).replace(/\s+/g,' ').trim().slice(0,60);
+    // The word's importance (1-5 stars, set in the word editor) belongs to the book itself.
+    if(Number.isInteger(w.importance)&&w.importance>=1&&w.importance<=5)clean.importance=w.importance;
     // Links to other words of the book (同義語・反意語・関連), by the other word's number.
     // A link to a word of another book carries that book's id and the word's text (10.153); words that are not in any
     // book are kept apart as related (shown, not opened).
