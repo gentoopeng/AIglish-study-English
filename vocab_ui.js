@@ -1621,6 +1621,11 @@
     // app relaunched) jumps back to the page holding that word and scrolls to it.
     var vocabLastBook=null,vocabResumeScrollNum=null;
     function vocabResumeKey(){ try { return 'aiglish_vocab_resume_' + (typeof myId !== 'undefined' && myId ? myId + '_' : '') + currentTextbook; } catch (e) { return null; } }
+    // The position is measured only once scrolling settles (and on pagehide):
+    // reading card rects on every scroll frame made the phone paint the fixed
+    // tab bar late, and positions cached at render time drift from the real
+    // layout. A single measurement with live rects, after the scroll stops,
+    // is both cheap and exact.
     function saveVocabResume() {
         var box = document.getElementById('vocabListContainer');
         if (!box || !box.getClientRects().length) return;
@@ -1633,11 +1638,10 @@
         var key = vocabResumeKey();
         if (key && pick) { try { localStorage.setItem(key, String(pick.dataset.wordNum)); } catch (e) {} }
     }
-    var vocabResumeTicking=false;
+    var vocabResumeSettle=0;
     window.addEventListener('scroll', function() {
-        if (vocabResumeTicking) return;
-        vocabResumeTicking = true;
-        requestAnimationFrame(function() { vocabResumeTicking = false; saveVocabResume(); });
+        clearTimeout(vocabResumeSettle);
+        vocabResumeSettle = setTimeout(saveVocabResume, 180);
     }, { passive: true });
     window.addEventListener('pagehide', saveVocabResume);
     // 暗記モード: hide every word or every meaning in the list behind a blur; a tap on one
