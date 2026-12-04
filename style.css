@@ -45,6 +45,11 @@ html[data-font="maru"] { --app-font: "Tsukushi A Round Gothic", "Hiragino Maru G
 html[data-font="mincho"] { --app-font: "Hiragino Mincho ProN", "Hiragino Mincho Pro", "YuMincho", "Yu Mincho", "Noto Serif JP", "Hiragino Kaku Gothic ProN", serif; }
 html[data-font] body, html[data-font] button, html[data-font] input, html[data-font] select, html[data-font] textarea { font-family: var(--app-font); }
 
+/* Word importance (editor stars): the set level shows at the card's top right. */
+.vocab-importance { color: #FBBF24; font-size: 12px; letter-spacing: 2px; flex-shrink: 0; }
+.inline-importance-star { background: none; border: none; padding: 2px; font-size: 20px; line-height: 1; color: #64748B; cursor: pointer; }
+.inline-importance-star.is-on { color: #FBBF24; }
+
 body::after {
     content: ""; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
     background: linear-gradient(135deg, #0F172A 0%, #1E1B4B 50%, #0F172A 100%);
