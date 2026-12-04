@@ -1492,6 +1492,9 @@ window.loadCurrentTextbookData = async function(options) {
   if (typeof window.rebuildVocabStemIndex === "function") window.rebuildVocabStemIndex();
   userStats.vocab_reg = vocabList.length;
   window.updateFlashcardSourceSelectOptions();
+  // Align the range inputs to this book BEFORE the first render: rendering first
+  // filtered the new book by the previous book's max until some later re-render.
+  if (typeof window.applyVocabMaxRange === "function") window.applyVocabMaxRange();
   window.renderVocabList();
   const currentBook = textbooksPool.find(b => b.id === currentTextbook);
   const coverContainer = document.getElementById("vocabCoverContainer");
@@ -1509,7 +1512,6 @@ window.loadCurrentTextbookData = async function(options) {
     if (coverContainer) coverContainer.innerText = "📔";
     if (titleContainer) titleContainer.innerText = "共通単語帳";
   }
-  if (typeof window.applyVocabMaxRange === "function") window.applyVocabMaxRange();
   if (typeof window.injectVocabStatsButton === "function") window.injectVocabStatsButton();
 };
 
