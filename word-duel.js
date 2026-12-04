@@ -1202,14 +1202,24 @@
       right = m.isRight(target.pool, target.seed, target.answers.length, record),
       skipped = choice === m.pass;
     if (!!q.typed !== (typed !== undefined) && !skipped) return;
-    const previous = liveScores(target)[target.id],
-      before = previous.total;
+    // Scores replay every player's records and throw on one that cannot be
+    // validated (e.g. written by another app version in the room). That must
+    // never eat the tap: record the answer first, and let the score display
+    // fall back to no delta when the replay fails.
+    let before = 0;
+    try {
+      before = liveScores(target)[target.id].total;
+    } catch (error) {}
     target.answers.push(record);
     revision++;
-    const scores = liveScores(target),
-      value = scores[target.id],
-      delta = value.total - before;
-    opponent(scores);
+    let scores = null,
+      value = { total: before, combo: 0 };
+    try {
+      scores = liveScores(target);
+      value = scores[target.id];
+    } catch (error) {}
+    const delta = value.total - before;
+    if (scores) opponent(scores);
     const event = m.eventAt(
       target.seed,
       target.answers.at(-1).at,
@@ -1760,7 +1770,13 @@
       finishing = false;
       return;
     }
-    const bonus = m.roomScores(
+    // The bonus line is cosmetic: the replay behind roomScores throws on any
+    // record it cannot validate (e.g. an opponent's, from another app
+    // version), and a throw here used to abort finish() with `finishing`
+    // stuck on and every control dead. Skip the line instead.
+    let bonus = null;
+    try {
+      bonus = m.roomScores(
         {
           ...target,
           players: {
@@ -1772,19 +1788,22 @@
           },
         },
         true,
-      )[target.id],
-      summary = document.createElement("p");
-    summary.className = "duel-answer-bonus";
-    summary.textContent =
-      bonus.answered +
-      "問 ×" +
-      (target.rules || m.defaultRules).answerBonus +
-      "点 = +" +
-      bonus.bonus +
-      "点 · 合計 " +
-      bonus.total +
-      "点";
-    dialog.querySelector(".duel-content").prepend(summary);
+      )[target.id];
+    } catch (error) {}
+    if (bonus) {
+      const summary = document.createElement("p");
+      summary.className = "duel-answer-bonus";
+      summary.textContent =
+        bonus.answered +
+        "問 ×" +
+        (target.rules || m.defaultRules).answerBonus +
+        "点 = +" +
+        bonus.bonus +
+        "点 · 合計 " +
+        bonus.total +
+        "点";
+      dialog.querySelector(".duel-content").prepend(summary);
+    }
     // The room listener may already have drawn the results; do not write progress over them.
     const note = (text) => {
       if (dialog?.dataset.resultCode !== target.code) status(text);
@@ -1916,9 +1935,13 @@
           rate = document.createElement("small");
         name.textContent = room.result.places[id] + "位 " + person.name;
         score.textContent = room.result.scores[id] + "点";
-        const points = m.roomScores(room, true)[id];
-        rate.textContent =
-          points.answered + "問 · 回答ボーナス +" + points.bonus + "点";
+        let points = null;
+        try {
+          points = m.roomScores(room, true)[id];
+        } catch (error) {}
+        rate.textContent = points
+          ? points.answered + "問 · 回答ボーナス +" + points.bonus + "点"
+          : (person.answers?.length || 0) + "問";
         li.append(name, score, rate);
         if (room.result.places[id] === 1) li.classList.add("is-first");
         board.append(li);
