@@ -130,3 +130,13 @@ test("a stamp tie: the filed copy wins over the unfiled one, whichever side is f
   const gone = { ...side([filedItem], [], ["未分類"]), ops: { "共テ": { at: now, deleted: true } } };
   assert.ok(M.merge(gone, b, now).folders.includes("共テ"));
 });
+
+test("folder covers: a removed cover stays removed when merged with an older copy that still has it", () => {
+  const old = { ...side([item(1, "a")], [], ["未分類", "英語"]), covers: { "英語": { image: "data:photo", at: now - 5000 } } };
+  const removed = { ...side([item(1, "a")], [], ["未分類", "英語"]), covers: { "英語": { image: "", at: now - 1000 } } };
+  assert.equal(M.merge(old, removed, now).covers["英語"].image, "");
+  assert.equal(M.merge(removed, old, now).covers["英語"].image, "");
+  // Set again later, it shows again.
+  const again = { ...removed, covers: { "英語": { image: "data:new", at: now - 10 } } };
+  assert.equal(M.merge(removed, again, now).covers["英語"].image, "data:new");
+});

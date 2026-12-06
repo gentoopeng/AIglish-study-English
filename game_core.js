@@ -7,7 +7,8 @@
 
     // A flashcard must never start a native drag (the card lifts off like an image and
     // the swipe dies): block dragstart from anything inside a card (10.174).
-    document.addEventListener('dragstart', function(e) {
+    // (Only on a page: tests/flashcard-pos.test.cjs runs this part of the file without one.)
+    if (typeof document !== 'undefined') document.addEventListener('dragstart', function(e) {
         if (e.target && e.target.closest && e.target.closest('.flashcard-wrapper-3d')) e.preventDefault();
     }, true);
 

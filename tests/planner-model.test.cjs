@@ -126,10 +126,15 @@ test("removed items never push a live one out; the same AI answer twice adds not
   assert.deepEqual(P.on(u, "2026-11-21").tasks.map((t) => [t.checked, t.manual]), [[false, false]]);
 });
 
-test("pinned keeps the picked test ids, cleaned and merged by union", () => {
+test("picks for the countdown: an older plain list still reads; the newer pick or unpick wins across devices", () => {
   const d = P.clean({ pinned: ["ev1", "work-test-w1", "ev1", ""] });
-  assert.deepEqual(d.pinned, ["ev1", "work-test-w1"]);
-  const merged = P.merge({ pinned: ["a"] }, { pinned: ["b", "a"] });
-  assert.deepEqual([...merged.pinned].sort(), ["a", "b"]);
+  assert.deepEqual([...d.pinned].sort(), ["ev1", "work-test-w1"]);
   assert.deepEqual(P.clean({}).pinned, []);
+  // Picked on both devices, then unpicked on the phone: the tablet's older pick does not bring it back.
+  const both = P.pin(P.pin({}, "t", true, NOW), "u", true, NOW);
+  const phone = P.pin(both, "t", false, NOW + 1000);
+  assert.deepEqual(P.merge(phone, both, NOW + 2000).pinned, ["u"]);
+  assert.deepEqual(P.merge(both, phone, NOW + 2000).pinned, ["u"]);
+  // Picked again later wins over the unpick.
+  assert.deepEqual([...P.merge(phone, P.pin(both, "t", true, NOW + 3000), NOW + 4000).pinned].sort(), ["t", "u"]);
 });

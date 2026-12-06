@@ -4,7 +4,7 @@
 const { chromium } = require("playwright"),
   assert = require("node:assert/strict");
 (async () => {
-  const browser = await chromium.launch({ executablePath: "/usr/bin/chromium", args: ["--no-sandbox"] });
+  const browser = await chromium.launch({ executablePath: require("fs").existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined, args: ["--no-sandbox"] });
   try {
     for (const width of [320, 390]) {
       const page = await browser.newPage({ viewport: { width, height: 700 } }),

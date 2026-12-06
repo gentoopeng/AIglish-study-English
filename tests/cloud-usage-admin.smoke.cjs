@@ -5,7 +5,7 @@ const { chromium, webkit } = require("playwright"),
     browser = await (use ? webkit : chromium).launch(
       use
         ? { executablePath: process.env.WEBKIT_EXECUTABLE_PATH }
-        : { executablePath: "/usr/bin/chromium", args: ["--no-sandbox"] },
+        : { executablePath: require("fs").existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined, args: ["--no-sandbox"] },
     );
   try {
     const page = await browser.newPage({

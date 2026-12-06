@@ -157,6 +157,7 @@ test("what may be gifted: the giver pays, the recipient must not have it yet", (
   assert.equal(M.checkGift(ok), 50);
   assert.equal(M.checkGift({ ...ok, stamp: { ...stamp, price: 0 }, seen: 0, balance: 0 }), 0, "free needs no points");
   assert.throws(() => M.checkGift({ ...ok, to: "" }), /贈る相手/);
+  assert.throws(() => M.checkGift({ ...ok, me: ok.stamp.ownerId }), /自分のスタンプは贈れません/);
   assert.throws(() => M.checkGift({ ...ok, to: "giver" }), /贈る相手/);
   assert.throws(() => M.checkGift({ ...ok, to: "maker" }), /作った人はもう持って/);
   assert.throws(() => M.checkGift({ ...ok, recipientOwned: ["abcdefgh"] }), /その人はもう持って/);

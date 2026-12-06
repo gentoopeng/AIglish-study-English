@@ -9,7 +9,7 @@ const { chromium } = require("playwright"),
   assert = require("node:assert/strict");
 const base = process.env.APP_URL || "http://127.0.0.1:8000";
 (async () => {
-  const browser = await chromium.launch({ executablePath: "/usr/bin/chromium", args: ["--no-sandbox"] });
+  const browser = await chromium.launch({ executablePath: require("fs").existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined, args: ["--no-sandbox"] });
   try {
     const docs = new Map(),
       versions = new Map(),
@@ -431,11 +431,10 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     await dlg(c).locator(".stamps-status", { hasText: "通報しました" }).waitFor();
     assert.deepEqual(Object.keys(docs.get("stampReports/" + id).reporters), ["st-c"]);
     await c.evaluate(() => window.Stamps.close());
-    // D has A as a friend, but A has not added D: A's stamp is not in D's store.
+    // Since 10.241 the store lists every player's stamps (friends were retired): D, a friend of nobody, sees A's too.
     const d = await pageFor("st-d");
     await d.evaluate(() => window.Stamps.store());
-    await dlg(d).locator(".stamps-empty", { hasText: "お互いにフレンドの人のスタンプが並びます" }).waitFor();
-    assert.equal(await dlg(d).locator(".stamps-card", { hasText: "ぱんだ" }).count(), 0);
+    await dlg(d).locator(".stamps-card", { hasText: "ぱんだ" }).waitFor();
     await d.evaluate(() => window.Stamps.close());
     // Somebody who is not the 運営 cannot stop it, even through the function.
     assert.match(await c.evaluate(([id]) => window.Stamps.moderate(id, "stopped").then(() => "", (e) => e.message), [id]), /運営だけ/);

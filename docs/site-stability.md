@@ -5702,3 +5702,41 @@ Tests:
 - Fix (friends.js / friends.css): the bar now folds. An upward swipe on the bar itself (vertical travel >= 24px, vertical beating horizontal, judged from touchstart/touchend so it works on iOS Safari) collapses it to a 22px strip showing only the label, the studying headcount and a ▾ hint; a tap on the strip or a downward swipe unfolds it. The click that trails a swipe is swallowed (600ms guard plus touchend preventDefault) so folding never also navigates. The fold state is stored per player in localStorage (aiglish_studying_bar_collapsed_<uid>) and is read at every render, so the once-a-minute poll and restarts keep it. The fold toggles instantly with no transition: the iOS rendering-safety layer kills transitions page-wide, and an animated height would fight it. Expanded behaviour is unchanged (faces + names, tap opens the user tab). The chevron hint (▴ expanded / ▾ collapsed) sits at the bar's right edge.
 - The ranking view now starts below the bar instead of under it: body.has-studying-bar #view-titles { top: 93px }, folded { top: 78px }; the container padding for the folded state drops to 99px (the strip is 15px shorter than the full bar). Other fixed views (#view-status, #view-community) keep their previous position under the bar, unchanged.
 - Tests: new harness studying_bar_collapse_test.cjs - bar appears expanded (37px) with the studying fixture user; expanded tap opens the user tab; on the ranking view the chips clear the bar in both states (expanded chip top 103 vs bar bottom 93; folded 88 vs 78) and elementFromPoint at the chip centre is the chip, and a real click on the ポイント chip registers (aria-pressed). Swipe up folds to 22px (label + "1人" + ▾, names hidden, stored "1", no navigation); the synthetic trailing click is swallowed; strip tap and swipe down unfold (stored "0"); a sideways swipe does nothing; after a reload the bar comes back folded. Regression harnesses (header/friends, site search, discord link, font, resume, importance) pass. Unit tests: 517 pass, only the pre-existing flashcard-pos failure. On-device verdict outstanding.
+
+## 10.244.00.00 — コードの点検（10.163〜10.243 の変更）と直し
+
+What the user saw: 別のAI（Muse）で進めた変更のコードの質を見て、問題があれば直してほしい。
+
+What was found:
+- テストが長いあいだ通っていなかった:
+  - `tests/flashcard-pos.test.cjs` は 10.174 から失敗。game_core.js の先頭に `document` を使う処理が入り、テストが読む範囲で落ちていた。
+  - `tests/planner.smoke.cjs` は 10.167 から、定義されていない `inDays` を使っていた。
+  - `tests/stamps.smoke.cjs` は 10.241 でストアが全員のスタンプになったのに、フレンドだけの前提のままだった。
+  - 全部の画面テストがブラウザの場所を `/usr/bin/chromium` に決め打ちしていて、その場所にない環境では全部失敗していた。
+- コードの不具合（レビューで見つけたもの）:
+  - 本棚: 前に消したフォルダを、ほかの端末で同じ名前で作り直しても、復元のときにまた消していた。中の文章も未分類に移していた。
+  - カジノ: 新しい端末で、クラウドの賭けた額の記録を読む前に、空の記録で上書きすることがあった（使える額が戻ってしまう）。
+  - Discord連携: コードの確認と「使用済み」の書き込みが別々だった。2人が同じコードを使えたり、途中で失敗するとコードが使えるまま残ったりした。
+  - 予定: 「あと◯日」の📌を外しても、ほかの端末や古いバックアップと合わせると戻った（ピンに時刻がなかった）。
+  - 本棚: 消したフォルダの表紙写真が、同期でよみがえった。
+  - スタンプ: プレゼントが20件を超えると、新しいプレゼントのお知らせが出なくなった。
+  - サイト内検索: 理解度の絞り込み中に結果を押すと、その単語が出ず何も起きなかった。
+  - 小さなもの: 単語バトルの得点の表示が大きく出すぎることがあった。自分のスタンプを自分で贈れる道が関数に残っていた。
+
+Fix:
+- game_core.js: `dragstart` の登録は `document` があるときだけにした。
+- save-system.js（`mergeReaderShelf` と `mergeReaderMemory`）: この端末の「フォルダを消した」記録より新しく作り直されたフォルダは消さない。消した記録の時刻は元のまま残す。
+- casino.js: クラウドの記録を一度読んで合わせるまで、賭けた額の記録を送らない（`stakedSynced`）。読めなかったときは次の確認でもう一度読む。
+- discord-link.js: コードの確認・アカウントへの書き込み・コードの使用済みを、1つのトランザクションにした。
+- planner-model.js: ピンを `pins: { id: { on, at } }` にした。外すのも時刻つきで残し、新しいほうが勝つ。前の形（ID の一覧）も読める。
+- reader-shelf.js / reader-shelf-merge.js: 表紙を消すときは `{ image: "", at }` を残し、合わせるときは新しいほうが勝つ。
+- stamps.js: お知らせは、まだ見ていないプレゼント（`seen == false`）だけを読む。
+- site-search.js: 結果を開くときに理解度の絞り込みを外す。
+- word-duel.js: 前の得点が分からないときは、増えた分を出さない。stamps-model.js: 作った人は自分のスタンプを贈れない。
+- テスト: ブラウザは `/usr/bin/chromium` があればそれを使い、なければ Playwright の標準のものを使う（159ファイル）。planner・stamps のテストを今の動きに合わせた。
+
+Tests:
+- `tests/planner-model.test.cjs`: ピンを外すのが合わせても戻らない、前の形を読める。
+- `tests/reader-shelf-merge.test.cjs`: 消した表紙が古い写しと合わせても戻らない。
+- `tests/stamps-model.test.cjs`: 自分のスタンプは贈れない。
+- `/usr/bin/chromium` がない環境で全部のテストを回した。今回の変更とは別に、main の時点で29件の画面テストが失敗している（ヘッダーの作り直し・フレンド機能の廃止などのあと、テストが直されていない。中に本当の不具合が混じっている可能性がある）。次に1件ずつ確かめる。

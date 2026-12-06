@@ -1,5 +1,5 @@
 const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict');
-(async()=>{const type=process.env.BROWSER==='webkit'?webkit:chromium,browser=await type.launch(type===chromium?{executablePath:'/usr/bin/chromium',args:['--no-sandbox']}:{executablePath:process.env.WEBKIT_EXECUTABLE_PATH});try{
+(async()=>{const type=process.env.BROWSER==='webkit'?webkit:chromium,browser=await type.launch(type===chromium?{executablePath:require('fs').existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined,args:['--no-sandbox']}:{executablePath:process.env.WEBKIT_EXECUTABLE_PATH});try{
 const seed=guard=>{if(localStorage.getItem('s'))return;localStorage.setItem('s','1');localStorage.setItem('core_v4_userId','del-user');localStorage.setItem('core_v4_userName','検証');localStorage.setItem('core_v4_current_textbook_id','keep-book');localStorage.setItem('core_v4_cache_keep-book',JSON.stringify([{num:1,word:'keep',meaning:'残す'}]));
  localStorage.setItem('save_studio_del-user_main',JSON.stringify({savedAt:'x',data:{localStorage:{},memory:{vocabBooks:{'keep-book':{master:[{num:1,word:'keep'}]}}}}}));
  localStorage.setItem('save_studio_del-user_slot2',JSON.stringify({savedAt:'x',data:{localStorage:{},memory:{vocabBooks:{'gone-book':{master:[{num:1,word:'gone'}]},'keep-book':{master:[]}}}}}));

@@ -1,5 +1,5 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
-(async()=>{const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});try{
+(async()=>{const browser=await chromium.launch({executablePath:require('fs').existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined,args:['--no-sandbox']});try{
  const page=await browser.newPage({viewport:{width:393,height:852},userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile Safari/604.1'}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));page.on('crash',()=>errors.push('renderer crash'));await page.route('https://**/*',r=>r.abort());
  await page.addInitScript(()=>{localStorage.setItem('b3_tutorial_done','1');window.__polls=[];const native=setInterval;window.setInterval=(fn,ms,...args)=>{const p={stack:new Error().stack,ms,count:0};__polls.push(p);return native(()=>{p.count++;fn(...args);},ms);};});

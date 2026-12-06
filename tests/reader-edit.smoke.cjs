@@ -2,7 +2,7 @@
 // and the summary. The change is kept with the history and with the bookshelf text, and opening it again shows it without the AI.
 const { chromium } = require("playwright"), assert = require("node:assert/strict");
 (async () => {
-  const browser = await chromium.launch({ executablePath: "/usr/bin/chromium", args: ["--no-sandbox"] });
+  const browser = await chromium.launch({ executablePath: require("fs").existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined, args: ["--no-sandbox"] });
   try {
     const page = await browser.newPage({ viewport: { width: 393, height: 852 } }), errors = [];
     let ai = 0;

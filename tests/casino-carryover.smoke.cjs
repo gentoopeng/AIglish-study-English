@@ -7,7 +7,7 @@
 const { chromium } = require("playwright"),
   assert = require("node:assert/strict");
 (async () => {
-  const browser = await chromium.launch({ executablePath: "/usr/bin/chromium", args: ["--no-sandbox"] });
+  const browser = await chromium.launch({ executablePath: require("fs").existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined, args: ["--no-sandbox"] });
   try {
     const errors = [];
     // A page, on a fixed day (noon in Japan), with a signed-in player and the helpers to set up the

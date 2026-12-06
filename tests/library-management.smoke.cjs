@@ -1,7 +1,7 @@
 // Requires Playwright, Chromium and a local HTTP server.
 const {chromium}=require('playwright');const assert=require('node:assert/strict');
 (async()=>{
-const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});
+const browser=await chromium.launch({executablePath:require('fs').existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined,args:['--no-sandbox']});
 try{
 const page=await browser.newPage({viewport:{width:390,height:844}});page.setDefaultTimeout(10000);const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('https://**/*',r=>r.abort());
 await page.addInitScript(()=>localStorage.setItem('b3_tutorial_done','1'));await page.goto(process.env.FLASHCARD_TEST_URL||'http://127.0.0.1:8000',{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.openLibraryBookEditor);

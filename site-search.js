@@ -108,6 +108,8 @@
     if (typeof window.selectVocabLibraryBook === "function") {
       await window.selectVocabLibraryBook(hit.book);
     }
+    // An understanding filter (○△✕, メモ…) could hide the word too: show every word.
+    if (typeof window.setVocabFilter === "function") window.setVocabFilter("all");
     flashCard(hit.num);
   }
 

@@ -467,10 +467,11 @@
     make.type = "button";
     make.onclick = () => create_((note) => store(onChange, note));
     body.append(make);
-    // Gifts that arrived for me: a small banner, marked seen once shown (best effort).
+    // Gifts that arrived for me: a small banner, marked seen once shown (best effort). Only unseen ones are read, so
+    // old seen gifts never fill the page and hide a new one.
     (async () => {
       try {
-        const snap = await window.fbGetDocs(window.fbQuery(window.fbCollection(window.db, "stampGifts"), window.fbWhere("to", "==", me), window.fbLimit(20)));
+        const snap = await window.fbGetDocs(window.fbQuery(window.fbCollection(window.db, "stampGifts"), window.fbWhere("to", "==", me), window.fbWhere("seen", "==", false), window.fbLimit(20)));
         const gifts = [];
         snap.forEach((d) => {
           const g = d.data();

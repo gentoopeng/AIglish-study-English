@@ -2,7 +2,7 @@
 // passage's own lines, every choice), kept per passage so reopening does not ask again, and an error says why and can be retried.
 const { chromium } = require("playwright"), assert = require("node:assert/strict");
 (async () => {
-  const browser = await chromium.launch({ executablePath: "/usr/bin/chromium", args: ["--no-sandbox"] });
+  const browser = await chromium.launch({ executablePath: require("fs").existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined, args: ["--no-sandbox"] });
   try {
     const page = await browser.newPage({ viewport: { width: 393, height: 852 } }), errors = [], prompts = [];
     page.on("pageerror", (e) => errors.push(e.message));

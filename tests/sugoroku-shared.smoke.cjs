@@ -12,7 +12,7 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
 const SAVE = "aiglish_sugoroku_sg-a",
   CARD = "shared/sugoroku_live2";
 (async () => {
-  const browser = await chromium.launch({ executablePath: "/usr/bin/chromium", args: ["--no-sandbox"] });
+  const browser = await chromium.launch({ executablePath: require("fs").existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined, args: ["--no-sandbox"] });
   try {
     const page = await browser.newPage({ viewport: { width: 375, height: 740 } }),
       errors = [];
