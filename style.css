@@ -1298,7 +1298,10 @@ body.in-game-active .container { padding-top: 16px !important; padding-bottom: 1
     text-shadow: 1px 1px 3px rgba(0,0,0,1), -1px -1px 3px rgba(0,0,0,1), 1px -1px 3px rgba(0,0,0,1), -1px 1px 3px rgba(0,0,0,1), 0 0 10px rgba(0,0,0,0.9) !important; 
     z-index: 5;
     background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.02) 50%, rgba(0, 240, 255, 0.04) 70%, rgba(192, 132, 252, 0.04) 90%, rgba(255, 255, 255, 0.1) 100%);
-    box-shadow: inset 0 12px 20px rgba(255, 255, 255, 0.35), inset 8px 0 12px rgba(0, 240, 255, 0.15), inset -8px 0 12px rgba(192, 132, 252, 0.15), inset 0 -12px 20px rgba(255, 255, 255, 0.2), 0 6px 20px rgba(0, 0, 0, 0.45) !important;
+    /* The understanding rim is the first inset shadow: painted as part of the face
+       itself. A separate ring layer (outline, then an ::after ring) was left behind
+       at the card's rest position by iOS Safari while dragging (10.240/10.242). */
+    box-shadow: inset 0 0 0 2px var(--flashcard-rim-color, #94a3b8), inset 0 12px 20px rgba(255, 255, 255, 0.35), inset 8px 0 12px rgba(0, 240, 255, 0.15), inset -8px 0 12px rgba(192, 132, 252, 0.15), inset 0 -12px 20px rgba(255, 255, 255, 0.2), 0 6px 20px rgba(0, 0, 0, 0.45) !important;
 }
 
 @keyframes bubbleReshape {
@@ -2041,7 +2044,9 @@ html body .app-header .hf-badge { gap:2px; }
 /* Keep settings inside their translucent dialog, and distinguish both card faces from photos. */
 @layer rendering-safety {
 html body .book-flashcard-dialog #flashcard-setup-screen > .card{background:transparent!important;}
-html body .flashcard-face-front::after,html body .flashcard-face-back::after{content:"";position:absolute;inset:-3px;border:2px solid var(--flashcard-rim-color,#94a3b8);border-radius:50%;box-sizing:border-box;pointer-events:none;}
+/* 10.242: the rim ring is no longer an ::after here. iOS Safari painted the
+   overhanging pseudo-element ring a second time at the card's rest position
+   during drags; the rim now lives in the faces' own inset box-shadow. */
 }
 /* Safari's native select must keep its white label on a dark control surface. */
 #flashcardSourceSelect{color-scheme:dark; background:#172033!important; color:#fff!important;}
@@ -2388,7 +2393,7 @@ html body dialog.flash-warmup-dialog{inset:0;margin:0;padding:calc(20px + env(sa
 html.ios-stable-rendering body .flashcard-wrapper-3d{perspective:none!important;-webkit-perspective:none!important;}
 html.ios-stable-rendering body .flashcard-inner-rotator{transform:none!important;transform-style:flat!important;-webkit-transform-style:flat!important;transition:none!important;}
 html.ios-stable-rendering body .flashcard-face-front,
-html.ios-stable-rendering body .flashcard-face-back{transform:none!important;backface-visibility:visible!important;-webkit-backface-visibility:visible!important;visibility:hidden!important;pointer-events:none!important;animation:none!important;box-shadow:inset 0 2px 8px #ffffff22,0 3px 10px #0005!important;}
+html.ios-stable-rendering body .flashcard-face-back{transform:none!important;backface-visibility:visible!important;-webkit-backface-visibility:visible!important;visibility:hidden!important;pointer-events:none!important;animation:none!important;box-shadow:inset 0 0 0 2px var(--flashcard-rim-color,#94a3b8),inset 0 2px 8px #ffffff22,0 3px 10px #0005!important;}
 html.ios-stable-rendering body .flashcard-wrapper-3d:not(.flipped) .flashcard-face-front,
 html.ios-stable-rendering body .flashcard-wrapper-3d.flipped .flashcard-face-back{visibility:visible!important;pointer-events:auto!important;}
 html.ios-stable-rendering body #flashcardLiveRippleLayer{mix-blend-mode:normal!important;}
@@ -2975,9 +2980,9 @@ opacity:0;transition:opacity .25s ease;overflow:hidden;}
 .lq-side.is-ok{right:0;color:var(--word-ok);}
 .lq-card-wrap{position:relative;width:240px;height:240px;touch-action:none;-webkit-tap-highlight-color:transparent;}
 .lq-card-wrap .flashcard-wrapper-3d{left:0;top:0;}
-.lq-card-wrap.glow-ok .flashcard-face-front,.lq-card-wrap.glow-ok .flashcard-face-back{border-color:#10B981!important;box-shadow:0 0 30px rgba(16,185,129,.6)!important;}
-.lq-card-wrap.glow-bad .flashcard-face-front,.lq-card-wrap.glow-bad .flashcard-face-back{border-color:#EF4444!important;box-shadow:0 0 30px rgba(239,68,68,.6)!important;}
-.lq-card-wrap.glow-so .flashcard-face-front,.lq-card-wrap.glow-so .flashcard-face-back{border-color:#F59E0B!important;box-shadow:0 0 30px rgba(245,158,11,.6)!important;}
+.lq-card-wrap.glow-ok .flashcard-face-front,.lq-card-wrap.glow-ok .flashcard-face-back{border-color:#10B981!important;box-shadow:inset 0 0 0 2px var(--flashcard-rim-color,#94a3b8),0 0 30px rgba(16,185,129,.6)!important;}
+.lq-card-wrap.glow-bad .flashcard-face-front,.lq-card-wrap.glow-bad .flashcard-face-back{border-color:#EF4444!important;box-shadow:inset 0 0 0 2px var(--flashcard-rim-color,#94a3b8),0 0 30px rgba(239,68,68,.6)!important;}
+.lq-card-wrap.glow-so .flashcard-face-front,.lq-card-wrap.glow-so .flashcard-face-back{border-color:#F59E0B!important;box-shadow:inset 0 0 0 2px var(--flashcard-rim-color,#94a3b8),0 0 30px rgba(245,158,11,.6)!important;}
 .lq-ratings{margin:0!important;}
 .lq-hint{font-size:10px;color:rgba(255,255,255,.55);font-weight:700;letter-spacing:.5px;z-index:2;}
 .lq-book-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;font-weight:800;color:var(--cosmic-purple-light);background:rgba(192,132,252,0.1);border:1px solid rgba(192,132,252,0.3);padding:3px 10px;border-radius:12px;letter-spacing:0.5px;}

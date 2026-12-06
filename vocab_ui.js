@@ -683,7 +683,7 @@
         if (allHistory.length === 0) {
             var status=targetMeaning?targetMeaning.status:(vocabMatch&&vocabMatch.status);
             var rim={ok:'#10b981',so:'#f59e0b',bad:'#ef4444'}[status]||'#94a3b8';
-            return "--flashcard-rim-color:"+rim+";background: radial-gradient(circle at center, rgba(255, 255, 255, 0.04) 0%, #130a24 75%, #090514 100%) !important; border: none !important; box-shadow: none !important;";
+            return "--flashcard-rim-color:"+rim+";background: radial-gradient(circle at center, rgba(255, 255, 255, 0.04) 0%, #130a24 75%, #090514 100%) !important; border: none !important; box-shadow: inset 0 0 0 2px "+rim+" !important;";
         }
         var totalScore = 0;
         allHistory.forEach(function(h) {
