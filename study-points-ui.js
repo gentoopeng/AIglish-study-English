@@ -307,6 +307,22 @@
       renderHeader();
     }
   });
+  // Another tab's wallet writes come back as storage events (AppStorage relays them from
+  // its BroadcastChannel, and small values also fire natively): follow them so the header
+  // never shows a stale balance from the other tab.
+  window.addEventListener("storage", (event) => {
+    try {
+      if (event.key === "core_v4_study_points_" + owner()) renderHeader();
+    } catch {}
+  });
+  // The bettable amount also moves with casino stake records and with study minutes;
+  // both dispatch casino-allowance-changed when they move (the 30s interval stays as a
+  // backstop only).
+  window.addEventListener("casino-allowance-changed", () => {
+    try {
+      renderBettable();
+    } catch {}
+  });
   window.onAppLoaded?.(() => {
     renderHeader();
     window.StudyPoints.collectTime().catch((error) =>

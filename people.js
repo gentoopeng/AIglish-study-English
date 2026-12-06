@@ -181,7 +181,8 @@
       list.append(dt, dd);
     });
     // Book progress lives in the book's own detail popup now (10.184), not on profiles.
-    friendBox(dialog, person, doc, loading);
+    // The friend add/remove box left profiles in 10.241 with the friend feature; the
+    // friend list data itself still syncs (syncFriends below) for compatibility.
   }
   // Friends (10.162): add or remove this person here, and see whether they have added you too (friends both ways
   // see each other's stamps in the store).
@@ -299,12 +300,6 @@
       today.textContent = "今日 " + studied(person.today);
       meta.append(today);
     }
-    if (person.friend) {
-      const mark = document.createElement("span");
-      mark.className = "people-friend";
-      mark.textContent = "フレンド";
-      meta.append(mark);
-    }
     name.after(meta);
     const text = document.createElement("span");
     text.className = "people-text";
@@ -314,20 +309,18 @@
     wrapper.append(button);
     return wrapper;
   }
-  // One user document as a row of the list (null: not listed – nobody active this week who is not a friend).
+  // One user document as a row of the list (null: not listed – nobody active this week).
+  // Everyone follows the same rule since 10.241: the old "friends stay listed even when
+  // quiet" exception went away with the friend feature.
   function makePerson(id, data) {
     const stats = window.StudyTimeModel.readStats(data),
       time = timestamp(data.lastActiveAt || stats.lastLoginAt || data.lastLoginAt || data.updatedAt);
-    const friend = (myFriendList || []).some((item) => item.code === id);
-    if (!friend && !(time > 0 && time <= Date.now() && Date.now() - time <= WEEK)) return null;
+    if (!(time > 0 && time <= Date.now() && Date.now() - time <= WEEK)) return null;
     return {
       id,
       name: data.playerName || data.userName || data.name || id,
       avatar: typeof data.avatar === "string" && data.avatar.length <= 48000 ? data.avatar : "",
       timestamp: time,
-      friend,
-      // Their friend list has me: the friends screen offers to add them back.
-      addedMe: (Array.isArray(data.friendList) ? data.friendList : []).some((f) => String(f?.code ?? f ?? "") === uid()),
       today: window.StudyTimeModel.rankingSeconds(stats, "daily", Date.now()),
       doc: { lastActiveAt: time },
     };
@@ -370,7 +363,7 @@
     const list = query ? all.filter((person) => String(person.name).toLowerCase().includes(query)) : all;
     const count = document.getElementById("usersCount");
     if (count) count.textContent = loadedAt || shownFromCache ? all.length + "人" : "";
-    // Online first, then everyone active this week (friends included even when quiet).
+    // Online first, then everyone active this week.
     const now = Date.now(),
       groups = [
         ["オンライン", list.filter((person) => person.id !== uid() && online(person.timestamp, now))],
@@ -441,7 +434,7 @@
           uid() === account &&
           currentActiveTabId === "community" &&
           document.visibilityState === "visible";
-        // Only players active this week (and friends) are listed, so only they are read, with
+        // Only players active this week are listed, so only they are read, with
         // just the fields the list shows. Without the REST endpoint, every user is scanned.
         const controller = new AbortController(),
           timer = setTimeout(() => controller.abort(), 15000);
@@ -449,7 +442,7 @@
         try {
           rows = await window.UserDirectory.recent?.(
             Date.now() - WEEK,
-            (myFriendList || []).map((friend) => friend.code),
+            [],
             { signal: controller.signal },
           );
         } finally {

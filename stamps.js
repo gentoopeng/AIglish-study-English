@@ -543,8 +543,9 @@
             buy.textContent = "買う";
           }
         }, "stamps-buy");
-        // Gifting: buy the stamp for a friend both ways. Pick the friend in the card, then press
-        // once more to send (the same two-step as buying).
+        // Gifting: buy the stamp for another player. Pick the player in the card, then press
+        // once more to send (the same two-step as buying). Recipients come from the people
+        // directory since 10.241 (any player, not only mutual friends).
         let giftBox = null,
           giftArmed = "";
         button("贈る", async () => {
@@ -554,19 +555,22 @@
             return;
           }
           giftBox = node("div", "stamps-gift-picker");
-          giftBox.append(node("small", "", "お互いフレンドから選んでください"));
+          giftBox.append(node("small", "", "贈る相手を選んでください"));
           li.append(giftBox);
-          let ids = [];
-          try {
-            ids = await mutualFriendIds();
-          } catch {}
+          let people = (window.People?.list?.() || []).filter((p) => p && p.id && p.id !== uid());
+          if (!people.length && typeof window.People?.refresh === "function") {
+            try {
+              await window.People.refresh();
+            } catch {}
+            people = (window.People?.list?.() || []).filter((p) => p && p.id && p.id !== uid());
+          }
           if (!giftBox.isConnected) return;
-          if (!ids.length) {
-            giftBox.replaceChildren(node("small", "", "お互いフレンドがいません。"));
+          if (!people.length) {
+            giftBox.replaceChildren(node("small", "", "贈れる相手が見つかりませんでした。ユーザータブを開くと相手が読み込めます。"));
             return;
           }
-          const names = new Map((typeof myFriendList !== "undefined" && Array.isArray(myFriendList) ? myFriendList : []).map((f) => [String(f?.code || ""), f?.name || String(f?.code || "")]));
-          for (const fid of ids) {
+          const names = new Map(people.map((p) => [p.id, p.name || p.id]));
+          for (const fid of [...names.keys()]) {
             const pick = node("button", "", names.get(fid) || fid);
             pick.type = "button";
             pick.onclick = async () => {
@@ -707,16 +711,8 @@
         pane.loaded = true;
         more.disabled = true;
         try {
-          // A player sees the stamps of friends both ways only (the 運営 still sees every stamp, page by page).
-          if (!admin) {
-            guard();
-            const ids = await mutualFriendIds();
-            const list = ids.length ? (await friendsStamps(ids)).filter(visible) : [];
-            for (const stamp of list) grid.append(card(stamp));
-            more.hidden = true;
-            if (!list.length) empty(grid, ids.length ? "フレンドのスタンプはまだありません。" : "お互いにフレンドの人のスタンプが並びます。");
-            return;
-          }
+          // Every player sees everyone's stamps on sale, page by page (since 10.241;
+          // the 運営 still sees every stamp, including ones not on sale).
           let shown = 0;
           for (let pages = 0; pages < 6 && shown < 8 && !last; pages++) {
             const result = await page(cursor);

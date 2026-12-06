@@ -80,6 +80,7 @@
     let user='',data=null,manual=false,paused=false,active=false,leader=false,lockPending=false,release=null,lastMono=performance.now(),lastWall=Date.now(),lastCloud=0;
     let month=new Date();month.setDate(1);let selected=dateKey(Date.now()),rankRange='daily',ranking=[],rankingLoading=false,rankingLoadedAt=0,rankingDay='';
     let fallbackLease=false;
+    let lastAllowanceMinute=-1;
     let selectedWeek=weekStart(Date.now());
     const tabId=crypto.randomUUID();
     let device=localStorage.getItem('aiglish_study_device');if(!device){device=crypto.randomUUID();localStorage.setItem('aiglish_study_device',device);}
@@ -124,6 +125,10 @@
         lastMono=mono;lastWall=wall;active=eligible();
         if(!active)unlock();else if(!leader)claim();else if(fallbackLease&&!writeLease('aiglish_study_lease_'+user,JSON.stringify({tab:tabId,expires:wall+3000})))unlock();
         sync();renderDisplay();
+        // The casino allowance grows with today's study minutes: when the minute count
+        // moves, tell the header so its bettable amount follows without a 30s wait.
+        const allowanceMinute=Math.floor(dayMilliseconds(data.days[dateKey(wall)])/60000);
+        if(allowanceMinute!==lastAllowanceMinute){lastAllowanceMinute=allowanceMinute;try{window.dispatchEvent(new Event('casino-allowance-changed'));}catch(e){}}
         if(wall-lastCloud>30000){lastCloud=wall;if(user!=='GUEST-000'&&typeof window.saveUserStats==='function')window.saveUserStats();}
     }
     let syncedLedger=null,syncedStats=null,syncedRevision=-1,syncedDay="",lastChart=0;

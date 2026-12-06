@@ -439,34 +439,38 @@
     body.append(node("p", "fr-note", "スタンプストアに出るのは、お互いフレンドのスタンプだけです。"));
   }
 
-  // Studying together (10.174): while any friend is studying now, a bar under the
-  // header study time says so, with their faces. Checked once a minute while the app
-  // is in front; hidden when nobody is studying (and for guests, who have no friends).
+  // Studying together: while anyone is studying now, a bar under the header study
+  // time says so, with their faces. Since 10.241 the people are every player (the
+  // friend feature was retired): whoever is online (active within 15 minutes) and
+  // has studied today. Checked once a minute while the app is in front; hidden when
+  // nobody is studying (and for guests).
   const studyingBar = { at: 0, busy: false };
   async function refreshStudyingBar() {
     const now = Date.now();
     if (studyingBar.busy || now - studyingBar.at < 55000) return;
-    const friendIds = (typeof myFriendList !== "undefined" && Array.isArray(myFriendList) ? myFriendList : []).map((f) => String(f?.code || "")).filter((id) => id && id !== uid());
-    if (!friendIds.length || uid() === "GUEST-000") return;
+    if (uid() === "GUEST-000") return;
     studyingBar.busy = true;
     studyingBar.at = now;
     try {
+      // Players active in the last 20 minutes (the people tab's live window), read
+      // with the bar's small field mask; without the REST endpoint, scan instead.
       let docs = null;
       try {
-        docs = (await root.UserDirectory?.byIds?.(friendIds, { fields: FIELDS })) || null;
+        docs = (await root.UserDirectory?.recent?.(now - 20 * 60000, [], { fields: FIELDS })) || null;
       } catch {
         docs = null;
       }
       if (!Array.isArray(docs)) {
         docs = [];
-        for (const id of friendIds) {
-          try {
-            const snap = await root.fbGetDoc(root.fbDoc(root.db, "users", id));
-            if (snap.exists()) docs.push({ id, data: snap.data() });
-          } catch {}
+        try {
+          await root.UserDirectory?.scan?.((id, data) => {
+            if (id !== uid()) docs.push({ id, data });
+          });
+        } catch {
+          // Whoever was read still counts.
         }
       }
-      const studying = docs.filter((d) => !d.data?.deleted).map((d) => person(d.id, d.data, uid(), Date.now())).filter((p) => p.studying);
+      const studying = docs.filter((d) => d.id !== uid() && !d.data?.deleted).map((d) => person(d.id, d.data, uid(), Date.now())).filter((p) => p.studying);
       renderStudyingBar(studying);
     } catch {
     } finally {
@@ -484,8 +488,8 @@
       bar = node("button", "studying-bar");
       bar.id = "studyingBar";
       bar.type = "button";
-      bar.setAttribute("aria-label", "一緒に勉強中のフレンドを見る");
-      bar.onclick = () => open();
+      bar.setAttribute("aria-label", "一緒に勉強中のユーザーを見る");
+      bar.onclick = () => root.switchTab?.("community");
       document.querySelector(".app-header")?.after(bar);
     }
     bar.replaceChildren();
