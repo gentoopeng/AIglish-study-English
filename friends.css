@@ -44,5 +44,17 @@
 .studying-chip .podium-avatar { width: 22px; height: 22px; font-size: 11px; border-width: 1px; }
 .studying-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 90px; }
 .studying-more { color: #6ee7b7; }
+.studying-bar-chevron { margin-left: auto; flex: 0 0 auto; color: #6ee7b7; font-size: 10px; line-height: 1; }
+/* Folded strip (10.243): just the label, the headcount and the unfold hint. The
+   fold toggles instantly — the iOS rendering-safety layer kills transitions
+   page-wide, and a height animation would fight it for no real gain. */
+.studying-bar.is-collapsed { height: 22px; padding: 0 14px; gap: 6px; font-size: 11px; }
+.studying-bar-count { flex: 0 0 auto; color: #6ee7b7; }
 body.has-studying-bar .container { padding-top: 114px; }
+body.has-studying-bar.studying-bar-collapsed .container { padding-top: 99px; }
+/* The ranking view is fixed right under the header, outside the container flow,
+   so the bar used to cover its mode chips. While the bar is up the view starts
+   below it; folding the bar gives most of that space back. */
+body.has-studying-bar #view-titles { top: 93px; }
+body.has-studying-bar.studying-bar-collapsed #view-titles { top: 78px; }
 body.in-game-active .studying-bar { display: none !important; }
