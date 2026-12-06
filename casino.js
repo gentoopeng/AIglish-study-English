@@ -191,6 +191,10 @@
       const kept = Object.keys(days).sort().slice(-(REPLAY_DAYS + 1));
       localStorage.setItem(stakedName(), JSON.stringify({ days: Object.fromEntries(kept.map((d) => [d, days[d]])) }));
     } catch {}
+    // The header's bettable amount is derived from these records: tell it to repaint now.
+    try {
+      window.dispatchEvent(new Event("casino-allowance-changed"));
+    } catch {}
   }
   function addStaked(amount) {
     if (!(amount > 0) || !real()) return;

@@ -220,12 +220,11 @@
         ov.querySelector('#vocabStatsClose').onclick = function() { ov.remove(); };
         ov.onclick = function(e) { if (e.target === ov) ov.remove(); };
         // Everyone's donuts on this book, mine included, best ○ rate first (10.176).
-        // Whose progress joins mine is a choice (10.185): friends, or every player.
+        // The comparison covers every player (the friends/all toggle went away with
+        // the friend feature in 10.241).
         (async function() {
             var host = ov.querySelector('#vocabStatsPeers');
-            if (!host || !window.BookProgress || typeof window.BookProgress.peers !== 'function') return;
-            var scope = 'friends';
-            try { if (localStorage.getItem('aiglish_stats_peer_scope') === 'all') scope = 'all'; } catch (e) {}
+            if (!host || !window.BookProgress || typeof window.BookProgress.everyone !== 'function') return;
             var bookId = String(currentTextbook || '');
             var bookTitle = currentBook ? String(currentBook.name || '') : '';
             var rate = function(c) { return c.total ? c.ok / c.total : 0; };
@@ -248,28 +247,12 @@
                 var title = document.createElement('div');
                 title.style.cssText = 'font-size:12.5px; font-weight:900;';
                 title.textContent = 'みんなの進み具合';
-                var seg = document.createElement('div');
-                seg.style.cssText = 'display:flex; gap:4px;';
-                [['friends', 'フレンド'], ['all', '全ユーザー']].forEach(function(pair) {
-                    var b = document.createElement('button');
-                    b.type = 'button';
-                    b.textContent = pair[1];
-                    b.setAttribute('aria-pressed', String(scope === pair[0]));
-                    b.style.cssText = 'padding:5px 11px; border-radius:999px; border:1px solid rgba(255,255,255,.25); font-size:11px; font-weight:800; cursor:pointer;' + (scope === pair[0] ? ' background:rgba(103,232,249,.18); color:#a5f3fc; border-color:rgba(103,232,249,.55);' : ' background:none; color:var(--text-sub);');
-                    b.onclick = function() {
-                        if (scope === pair[0]) return;
-                        scope = pair[0];
-                        try { localStorage.setItem('aiglish_stats_peer_scope', scope); } catch (e) {}
-                        draw();
-                    };
-                    seg.appendChild(b);
-                });
-                head.append(title, seg);
+                head.append(title);
                 var body = document.createElement('div');
                 body.innerHTML = '<div style="margin-top:10px; font-size:11.5px; color:var(--text-sub); text-align:center;">読み込み中…</div>';
                 host.append(head, body);
                 var people = [];
-                try { people = scope === 'all' && typeof window.BookProgress.everyone === 'function' ? await window.BookProgress.everyone() : await window.BookProgress.peers(); } catch (e) { people = []; }
+                try { people = await window.BookProgress.everyone(); } catch (e) { people = []; }
                 if (!ov.isConnected || token !== drawToken) return;
                 var rows = [{ name: 'あなた', mine: true, counts: { ok: ok, so: so, bad: bad, none: none, total: total } }];
                 (Array.isArray(people) ? people : []).forEach(function(p) {
@@ -282,7 +265,7 @@
                     if (counts.total) rows.push({ name: p.name, mine: false, counts: counts });
                 });
                 if (rows.length < 2) {
-                    body.innerHTML = '<div style="margin-top:12px; font-size:11.5px; color:var(--text-sub); text-align:center;">' + (scope === 'all' ? 'この本をやっている人はまだいません' : 'この本をやっているフレンドはまだいません') + '</div>';
+                    body.innerHTML = '<div style="margin-top:12px; font-size:11.5px; color:var(--text-sub); text-align:center;">' + 'この本をやっている人はまだいません' + '</div>';
                     return;
                 }
                 rows.sort(function(a, b) { return rate(b.counts) - rate(a.counts); });

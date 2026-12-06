@@ -82,7 +82,9 @@ function apply(){
  const item=settings.mode==='photo'?selected():null;renderBackground(item);
  document.documentElement.style.setProperty('--app-background-position',item?item.position+'% center':'center');
  slides.querySelectorAll('[data-background]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.background===(item?item.id:'default'))));
- document.getElementById('headerBackgroundButton').setAttribute('aria-label','背景を選ぶ：'+(item?label(item):'いつもの背景'));
+ const headerButton=document.getElementById('headerBackgroundButton');if(headerButton)headerButton.setAttribute('aria-label','背景を選ぶ：'+(item?label(item):'いつもの背景'));
+ const menuValue=document.getElementById('backgroundMenuValue');if(menuValue)menuValue.textContent=item?label(item):'いつもの背景';
+ const menuButton=document.getElementById('backgroundMenuButton');if(menuButton)menuButton.setAttribute('aria-label','背景：'+(item?label(item):'いつもの背景')+'。押すと選べます');
 }
 function load(){
  const next=owner();if(account!==next){account=next;saveRevision++;if(picker.open)picker.close();loadedPreferences=undefined;loadedCatalog=undefined;loadedShared=undefined;previewCache.clear();message('');}
@@ -138,13 +140,18 @@ function card(item){
  const button=document.createElement('button');button.type='button';button.className='background-preview';button.dataset.background=item.id;button.setAttribute('aria-label',label(item));button._backgroundItem=item;
  const image=document.createElement('img');image.alt='';image.decoding='async';image.style.objectPosition=item.position+'% center';button.append(image);return button;
 }
-document.getElementById('headerBackgroundButton').onclick=()=>{
+// The picker is opened from the settings dialog's 背景 row (the header button was
+// retired in 10.241); the function is also exposed for tests and other entrances.
+function openPicker(){
  load();releasePreviews();slides.replaceChildren(card({id:'default',position:50}),...settings.backgrounds.map(card));
  // Portrait previews match the current phone viewport rather than stretching landscape photos.
  picker.style.setProperty('--preview-ratio',innerWidth+'/'+innerHeight);document.body.append(picker);picker.showModal();apply();
  refreshShared();
  const current=slides.querySelector('[aria-pressed="true"]');if(current)slides.scrollLeft+=current.getBoundingClientRect().left-slides.getBoundingClientRect().left-(slides.clientWidth-current.offsetWidth)/2;visiblePreviews();
-};
+}
+window.openBackgroundPicker=openPicker;
+const headerButton=document.getElementById('headerBackgroundButton');if(headerButton)headerButton.onclick=openPicker;
+document.getElementById('backgroundMenuButton')?.addEventListener('click',openPicker);
 slides.onclick=event=>{
  const button=event.target.closest('[data-background]');if(!button||!slides.contains(button))return;
  if(owner()!==account){load();return;}
