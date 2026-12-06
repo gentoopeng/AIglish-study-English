@@ -1,5 +1,5 @@
 const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict');
-(async()=>{const type=process.env.BROWSER==='webkit'?webkit:chromium,browser=await type.launch(type===chromium?{executablePath:'/usr/bin/chromium',args:['--no-sandbox']}:{executablePath:process.env.WEBKIT_EXECUTABLE_PATH});try{
+(async()=>{const type=process.env.BROWSER==='webkit'?webkit:chromium,browser=await type.launch(type===chromium?{executablePath:require('fs').existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined,args:['--no-sandbox']}:{executablePath:process.env.WEBKIT_EXECUTABLE_PATH});try{
 const page=await browser.newPage({viewport:{width:393,height:852}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('https://**/*',r=>r.abort());await page.addInitScript(()=>localStorage.setItem('aiglish_sound_settings',JSON.stringify({enabled:false})));
 await page.clock.install();await page.goto('http://127.0.0.1:8000');await page.waitForFunction(()=>window.IdleSleep);await page.getByRole('button',{name:'ゲストで試す'}).click();await page.waitForFunction(()=>window.__learningBootReady===true);await page.locator('#nav-study').click();// (No 開始 button since 10.160: a study screen, a quiz running, makes time count.)
 await page.evaluate(()=>{window.__loadQuiz={active:true};StudyTime.tick();});await page.waitForTimeout(100);

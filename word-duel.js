@@ -1206,9 +1206,11 @@
     // validated (e.g. written by another app version in the room). That must
     // never eat the tap: record the answer first, and let the score display
     // fall back to no delta when the replay fails.
-    let before = 0;
+    let before = 0,
+      beforeKnown = false;
     try {
       before = liveScores(target)[target.id].total;
+      beforeKnown = true;
     } catch (error) {}
     target.answers.push(record);
     revision++;
@@ -1218,7 +1220,8 @@
       scores = liveScores(target);
       value = scores[target.id];
     } catch (error) {}
-    const delta = value.total - before;
+    // (Without the score before this tap, the gain is not known: show none rather than the whole total.)
+    const delta = beforeKnown ? value.total - before : 0;
     if (scores) opponent(scores);
     const event = m.eventAt(
       target.seed,

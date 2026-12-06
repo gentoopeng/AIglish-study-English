@@ -1,5 +1,5 @@
 const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict');
-(async()=>{const type=process.env.BROWSER==='webkit'?webkit:chromium,browser=await type.launch(type===chromium?{executablePath:'/usr/bin/chromium',args:['--no-sandbox']}:{executablePath:process.env.WEBKIT_EXECUTABLE_PATH});try{
+(async()=>{const type=process.env.BROWSER==='webkit'?webkit:chromium,browser=await type.launch(type===chromium?{executablePath:require('fs').existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined,args:['--no-sandbox']}:{executablePath:process.env.WEBKIT_EXECUTABLE_PATH});try{
  const page=await browser.newPage({viewport:{width:390,height:844},timezoneId:'Asia/Tokyo'}),errors=[],requests=[],releases=[];let hold=false,fail=false;
  page.on('pageerror',error=>errors.push(error.message));await page.route('https://**/*',route=>route.abort());
  const encode=value=>typeof value==='string'?{stringValue:value}:typeof value==='number'?{integerValue:String(value)}:typeof value==='boolean'?{booleanValue:value}:{mapValue:{fields:Object.fromEntries(Object.entries(value).map(([key,item])=>[key,encode(item)]))}};

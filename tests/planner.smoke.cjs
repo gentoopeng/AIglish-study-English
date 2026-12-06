@@ -7,7 +7,7 @@
 const { chromium } = require("playwright"),
   assert = require("node:assert/strict");
 (async () => {
-  const browser = await chromium.launch({ executablePath: "/usr/bin/chromium", args: ["--no-sandbox"] });
+  const browser = await chromium.launch({ executablePath: require("fs").existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined, args: ["--no-sandbox"] });
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } }),
       errors = [];
@@ -53,9 +53,15 @@ const { chromium } = require("playwright"),
     assert.equal(await page.locator("#statusBoard .pl-countdown").count(), 1);
     assert.match(await page.locator("#statusBoard .pl-countdown").innerText(), /あと3日[\s\S]*英単語テスト<b>/);
     // Pin the work's test too (its day is +10): both come back.
-    await card.locator(`.pl-day[data-date="${inDays(10)}"]`).click();
+    const ten = await plus(10);
+    for (let i = 0; i < 3 && !(await card.locator(`.pl-day[data-date="${ten}"]`).count()); i++) await card.getByRole("button", { name: "次の週" }).click();
+    await card.locator(`.pl-day[data-date="${ten}"]`).click();
     await card.locator(".pl-daybox .pl-pin").click();
     assert.equal(await page.locator("#statusBoard .pl-countdown").count(), 2);
+    await card.getByRole("button", { name: "今日", exact: true }).click();
+    const three = await plus(3);
+    for (let i = 0; i < 2 && !(await card.locator(`.pl-day[data-date="${three}"]`).count()); i++) await card.getByRole("button", { name: "次の週" }).click();
+    await card.locator(`.pl-day[data-date="${three}"]`).click();
     assert.match(await card.locator(".pl-daybox").innerText(), /テスト[\s\S]*英単語テスト<b>[\s\S]*範囲 1-9\n持ち物 赤シート/);
     // Week and month.
     assert.equal(await card.locator(".pl-grid .pl-day").count(), 7);

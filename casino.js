@@ -241,6 +241,8 @@
   // (per day the larger count wins), and changes are published back, throttled. A record
   // written before an operator reset this device has applied is not merged back.
   let stakedSyncStarted = false,
+    // Published only after the cloud record was read and merged once (a fresh device must not overwrite it).
+    stakedSynced = false,
     stakedPublishedJson = "",
     stakedPublishTimer = 0,
     stakedLastPublish = 0;
@@ -252,7 +254,7 @@
     }
   };
   async function publishStaked(force) {
-    if (uid() === "GUEST-000" || !window.db || !window.fbDoc) return;
+    if (uid() === "GUEST-000" || !window.db || !window.fbDoc || !stakedSynced) return;
     const write = window.fbSetDocWithRetry || window.fbSetDoc;
     if (!write) return;
     const days = stakedDays(),
@@ -284,6 +286,7 @@
       const snap = await window.fbGetDoc(window.fbDoc(window.db, "users", uid())),
         raw = snap.exists() ? snap.data()?.casinoStakedJson : null;
       if (!raw) {
+        stakedSynced = true;
         publishStaked(true);
         return;
       }
@@ -307,8 +310,12 @@
           }
         }
       }
+      stakedSynced = true;
       queueStakedPublish();
-    } catch {}
+    } catch {
+      // Not read: try again at the next check, and publish nothing until then.
+      stakedSyncStarted = false;
+    }
   }
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") publishStaked(true);

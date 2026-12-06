@@ -112,11 +112,11 @@
       if (f && f !== "未分類" && !folders.includes(f)) folders.push(f);
     }
     if (!folders.includes("未分類")) folders.unshift("未分類");
-    // Folder cover photos: the newest setting for a name wins; a cover whose folder is gone
-    // (deleted or renamed away) does not survive.
+    // Folder cover photos: the newest setting for a name wins, a removal ({ image: "" }) too; a cover whose folder is
+    // gone (deleted or renamed away) does not survive.
     const covers = {};
     for (const side of [first, second]) for (const [name, c] of Object.entries((side && side.covers) || {})) {
-      if (!c || typeof c.image !== "string" || !c.image || typeof name !== "string") continue;
+      if (!c || typeof c.image !== "string" || typeof name !== "string") continue;
       const at = Number(c.at) || 0;
       if (!covers[name] || covers[name].at < at) covers[name] = { image: c.image, at };
     }

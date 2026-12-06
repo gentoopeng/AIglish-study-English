@@ -1,5 +1,5 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
-(async()=>{const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});try{
+(async()=>{const browser=await chromium.launch({executablePath:require('fs').existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined,args:['--no-sandbox']});try{
  const context=await browser.newContext();const source=fs.readFileSync(process.env.STORAGE_SOURCE||'app-storage.js','utf8');await context.addInitScript(()=>{const original=Storage.prototype.setItem;Storage.prototype.setItem=function(...args){if(window.forceQuota)throw new DOMException('full','QuotaExceededError');return original.apply(this,args);};});
  await context.route('**/storage-fixture',route=>route.fulfill({contentType:'text/html',body:'<script>window.nativeStorage=localStorage;</script><script>'+source+'</script>'}));
  const page=await context.newPage();await page.goto('http://127.0.0.1:8000/storage-fixture');await page.evaluate(()=>AppStorage.ready);

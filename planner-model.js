@@ -2,7 +2,8 @@
 // of a word book or a workbook over days ("problems 1–120 by the test"). Pure: no screen, no storage.
 //
 // data = { version: 1, events: [Event], plans: [Plan], checks: { "<planId>|<date>": { done, at } }, pinned: [eventId] }
-// `pinned` holds the ids of the tests the player picked for the "あと◯日" countdown (a work's test id works too).
+// `pins` { id: { on, at } }: the tests the player picked (or unpicked) for the "あと◯日" countdown (a work's test id
+// works too); `pinned` is the list of the picked ids, worked out from it (an older save's plain list still reads).
 //   Event { id, date, kind: "test"|"event"|"note", title, memo, at, deleted? }
 //   Plan  { id, title, source: { type: "vocab"|"work"|"free", id, name }, from, to, start, end, at, deleted? }
 // Every item carries `at` (when it was last changed); two devices merge item by item, the newer one winning, and a
@@ -96,8 +97,13 @@
       known = new Set(plans.map((p) => p.id));
     // Checks of plans that are gone are dropped (a removed plan keeps its mark only for the merge).
     for (const k of Object.keys(checks)) if (!known.has(k.split("|")[0])) delete checks[k];
-    const pinned = [...new Set((Array.isArray(data?.pinned) ? data.pinned : []).map((v) => text(v, 120)).filter(Boolean))].slice(0, 50);
-    return { version: 1, events: keep(data?.events, cleanEvent, MAX_EVENTS), plans, checks, pinned };
+    // Picks carry a time, like everything else, so an unpick on one device is not undone by the other's older pick.
+    const pins = {};
+    for (const v of Array.isArray(data?.pinned) ? data.pinned : []) if (text(v, 120)) pins[text(v, 120)] = { on: true, at: 0 };
+    for (const [k, v] of Object.entries(data?.pins && typeof data.pins === "object" ? data.pins : {}))
+      if (text(k, 120) && v && typeof v === "object" && (!pins[text(k, 120)] || stamp(v.at) >= pins[text(k, 120)].at)) pins[text(k, 120)] = { on: v.on === true, at: stamp(v.at) };
+    const kept = Object.entries(pins).sort((a, b) => b[1].at - a[1].at).slice(0, 100);
+    return { version: 1, events: keep(data?.events, cleanEvent, MAX_EVENTS), plans, checks, pins: Object.fromEntries(kept), pinned: kept.filter(([, v]) => v.on).map(([k]) => k) };
   }
   // Two copies (two devices): item by item, the newer one wins; a removal wins over an older change.
   function merge(a, b, now = Date.now()) {
@@ -105,8 +111,9 @@
       right = clean(b, now);
     const checks = { ...left.checks };
     for (const [key, value] of Object.entries(right.checks)) if (!checks[key] || value.at >= checks[key].at) checks[key] = value;
-    // Picks have no clock of their own: a test picked on either device stays picked.
-    return clean({ events: [...left.events, ...right.events], plans: [...left.plans, ...right.plans], checks, pinned: [...left.pinned, ...right.pinned] }, now);
+    const pins = { ...left.pins };
+    for (const [k, v] of Object.entries(right.pins)) if (!pins[k] || v.at >= pins[k].at) pins[k] = v;
+    return clean({ events: [...left.events, ...right.events], plans: [...left.plans, ...right.plans], checks, pins }, now);
   }
   const live = (list) => list.filter((item) => !item.deleted);
   // A plan spread over its days: every day from start to end gets about the same share, the first days one more.
@@ -183,6 +190,13 @@
   const addEvent = (data, e, now) => put(data, "events", { ...e, id: e.id || id() }, now);
   const addPlan = (data, p, now) => put(data, "plans", { ...p, id: p.id || id() }, now);
   const remove = (data, list, itemId, now = Date.now()) => put(data, list, { id: itemId, deleted: true }, now);
+  // Picks a test for the countdown, or unpicks it.
+  function pin(data, eventId, on, now = Date.now()) {
+    const d = clean(data, now);
+    d.pins = { ...d.pins, [text(eventId, 120)]: { on: !!on, at: now } };
+    delete d.pinned;
+    return clean(d, now);
+  }
   function check(data, key, done, now = Date.now()) {
     const d = clean(data, now);
     d.checks[key] = { done: !!done, at: now };
@@ -235,7 +249,7 @@
     return { data: next, events, plans, skipped, free: [...new Set(free)] };
   }
 
-  const api = { room, overdue, DAY, KINDS, MAX_EVENTS, MAX_PLANS, dateKey, day, addDays, daysBetween, clean, merge, split, on, marks, details, addEvent, addPlan, remove, check, importAi, live };
+  const api = { pin, room, overdue, DAY, KINDS, MAX_EVENTS, MAX_PLANS, dateKey, day, addDays, daysBetween, clean, merge, split, on, marks, details, addEvent, addPlan, remove, check, importAi, live };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.PlannerModel = Object.freeze(api);
 })(typeof window !== "undefined" ? window : globalThis);

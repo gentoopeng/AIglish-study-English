@@ -3,7 +3,7 @@
 // A delete leaves a tombstone; a device write that fails does not mark the device copy as the newer one.
 const { chromium } = require("playwright"), assert = require("node:assert/strict");
 (async () => {
-  const browser = await chromium.launch({ executablePath: "/usr/bin/chromium", args: ["--no-sandbox"] });
+  const browser = await chromium.launch({ executablePath: require("fs").existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined, args: ["--no-sandbox"] });
   try {
     const page = await browser.newPage({ viewport: { width: 393, height: 852 } }), errors = [];
     page.on("pageerror", (e) => errors.push(e.message));

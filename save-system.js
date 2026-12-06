@@ -1429,9 +1429,12 @@ function mergeReaderShelf(save,id){
     for(var dname of Object.keys(devOps)){
       var dop=devOps[dname];
       if(!dop||!dop.deleted||dname==='未分類'||local.folders.indexOf(dname)>=0)continue;
+      // A folder made again (on another device) after this device deleted it stays: only an older one goes. The
+      // delete keeps its own time, so it never looks newer than it is.
+      var mop=merged.ops[dname];if(mop&&!mop.deleted&&(Number(mop.at)||0)>(Number(dop.at)||0))continue;
       merged.shelf=merged.shelf.map(function(it){return it&&!it.bookId&&it.folder===dname?Object.assign({},it,{folder:'未分類',folderAt:Date.now()}):it;});
       merged.folders=merged.folders.filter(function(f){return f!==dname;});
-      merged.ops[dname]={at:Date.now(),deleted:true};
+      merged.ops[dname]={at:Number(dop.at)||Date.now(),deleted:true};
     }
     diag.shelf={saved:saved.shelf.length,device:local.shelf.length,merged:merged.shelf.length};
     diag.folders={saved:saved.folders.length,device:local.folders.length,merged:merged.folders.length};
@@ -1475,9 +1478,10 @@ function mergeReaderMemory(state){
     for(var dname2 of Object.keys(devOps2)){
       var dop2=devOps2[dname2];
       if(!dop2||!dop2.deleted||dname2==='未分類'||local.folders.indexOf(dname2)>=0)continue;
+      var mop2=result.ops[dname2];if(mop2&&!mop2.deleted&&(Number(mop2.at)||0)>(Number(dop2.at)||0))continue; // made again later elsewhere
       result.shelf=result.shelf.map(function(it){return it&&!it.bookId&&it.folder===dname2?Object.assign({},it,{folder:'未分類',folderAt:Date.now()}):it;});
       result.folders=result.folders.filter(function(f){return f!==dname2;});
-      result.ops[dname2]={at:Date.now(),deleted:true};
+      result.ops[dname2]={at:Number(dop2.at)||Date.now(),deleted:true};
     }
     result.meta=M.meta(result.shelf,state.id);
     writeReaderShelf(result);

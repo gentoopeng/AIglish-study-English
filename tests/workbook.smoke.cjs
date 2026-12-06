@@ -1,7 +1,7 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 (async()=>{
- const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});
+ const browser=await chromium.launch({executablePath:require('fs').existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined,args:['--no-sandbox']});
  try{
  const page=await browser.newPage({viewport:{width:390,height:844}});page.setDefaultTimeout(10000);const errors=[];page.on('pageerror',error=>errors.push(error.message));await page.route('https://**/*',route=>route.abort());
  await page.addInitScript(()=>{localStorage.setItem('b3_tutorial_done','1');if(!localStorage.getItem('vv4_works_GUEST-000'))localStorage.setItem('vv4_works_GUEST-000',JSON.stringify([{id:'legacy',name:'以前の数学',from:1,to:2,entries:{1:{q:'昔の問題',ans:'答え',memo:'計算ミス',status:'bad',history:['bad'],lastReview:Date.now()-7*86400000,nextReview:Date.now()-86400000,subs:[{sub:1,q:'昔の小問',status:'ok',history:['ok']}]}},nonums:[]}]));});

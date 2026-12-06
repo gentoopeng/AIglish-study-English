@@ -157,6 +157,7 @@
     if (!isId(id)) throw Error("このスタンプは贈れません。");
     if (!stamp) throw Error("このスタンプは見つかりません。");
     if (!to || to === me) throw Error("贈る相手を選んでください。");
+    if (stamp.ownerId === me) throw Error("自分のスタンプは贈れません（相手に買ってもらえます）。");
     if (stamp.ownerId === to) throw Error("作った人はもう持っています。");
     if ((recipientOwned || []).includes(id)) throw Error("その人はもう持っています。");
     if (stamp.status === "deleted") throw Error("このスタンプは削除されました。");

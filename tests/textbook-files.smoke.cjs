@@ -4,7 +4,7 @@ const { chromium, webkit } = require("playwright"),
   const type = process.env.BROWSER === "webkit" ? webkit : chromium;
   const browser = await type.launch(
     type === chromium
-      ? { executablePath: "/usr/bin/chromium", args: ["--no-sandbox"] }
+      ? { executablePath: require("fs").existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined, args: ["--no-sandbox"] }
       : { executablePath: process.env.WEBKIT_EXECUTABLE_PATH },
   );
   try {

@@ -79,8 +79,8 @@
   function writeFolderCover(name, image) {
     try {
       const covers = folderCovers();
-      if (image) covers[name] = { image, at: Date.now() };
-      else delete covers[name];
+      // A removed cover is kept as an empty one with its time, so a merge with an older copy does not bring it back.
+      covers[name] = { image: image || "", at: Date.now() };
       localStorage.setItem(COVERS_KEY, JSON.stringify(covers));
     } catch {}
     window.markReaderDataChanged?.();

@@ -1,7 +1,7 @@
 // The operator adds and removes shared backgrounds from the admin tools; the ones shipped with the app are not touched.
 const { chromium } = require("playwright"), assert = require("node:assert/strict");
 (async () => {
-  const browser = await chromium.launch({ executablePath: "/usr/bin/chromium", args: ["--no-sandbox"] });
+  const browser = await chromium.launch({ executablePath: require("fs").existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined, args: ["--no-sandbox"] });
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 800 } }), errors = [];
     page.on("pageerror", (e) => errors.push(e.message));

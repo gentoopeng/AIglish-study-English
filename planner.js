@@ -362,12 +362,8 @@
         pin.setAttribute("aria-label", e.title + "のカウントダウン切り替え");
         pin.setAttribute("aria-pressed", String(on));
         pin.onclick = () => {
-          const d = read(),
-            set = new Set(d.pinned || []);
-          if (set.has(e.id)) set.delete(e.id);
-          else set.add(e.id);
-          d.pinned = [...set];
-          if (write(d)) draw();
+          const d = read();
+          if (write(P.pin(d, e.id, !(d.pinned || []).includes(e.id)))) draw();
         };
         li.append(pin);
       }
