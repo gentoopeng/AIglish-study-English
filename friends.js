@@ -443,8 +443,59 @@
   // time says so, with their faces. Since 10.241 the people are every player (the
   // friend feature was retired): whoever is online (active within 15 minutes) and
   // has studied today. Checked once a minute while the app is in front; hidden when
-  // nobody is studying (and for guests).
-  const studyingBar = { at: 0, busy: false };
+  // nobody is studying (and for guests). Swiping the bar up folds it into a thin
+  // strip (10.243) so it stops covering the controls under the header.
+  const studyingBar = { at: 0, busy: false, last: [] };
+  // The bar can be swiped up into a thin strip (10.243): it sits over the top of
+  // every screen, so a full-size bar covers the chips under the header and eats
+  // their taps. The collapsed state is kept per player across restarts.
+  const BAR_COLLAPSED_KEY = "aiglish_studying_bar_collapsed";
+  const barCollapsed = () => store.get(BAR_COLLAPSED_KEY + "_" + uid()) === "1";
+  const setBarCollapsed = (collapsed) => {
+    store.set(BAR_COLLAPSED_KEY + "_" + uid(), collapsed ? "1" : "0");
+    renderStudyingBar(studyingBar.last);
+  };
+  // Vertical swipes on the bar itself fold/unfold it; a plain tap keeps its old
+  // job (open the user tab, or unfold when collapsed). The click that trails a
+  // swipe is swallowed so a fold never also navigates.
+  function attachBarGestures(bar) {
+    let start = null;
+    let swipedAt = 0;
+    bar.addEventListener(
+      "touchstart",
+      (e) => {
+        const t = e.changedTouches && e.changedTouches[0];
+        start = t ? { x: t.clientX, y: t.clientY } : null;
+      },
+      { passive: true },
+    );
+    bar.addEventListener(
+      "touchend",
+      (e) => {
+        if (!start) return;
+        const from = start;
+        start = null;
+        const t = e.changedTouches && e.changedTouches[0];
+        if (!t) return;
+        const dx = t.clientX - from.x;
+        const dy = t.clientY - from.y;
+        if (Math.abs(dy) < 24 || Math.abs(dy) <= Math.abs(dx)) return;
+        swipedAt = Date.now();
+        e.preventDefault();
+        if (dy < 0 && !barCollapsed()) setBarCollapsed(true);
+        else if (dy > 0 && barCollapsed()) setBarCollapsed(false);
+      },
+      { passive: false },
+    );
+    bar.onclick = () => {
+      if (Date.now() - swipedAt < 600) return;
+      if (barCollapsed()) {
+        setBarCollapsed(false);
+        return;
+      }
+      root.switchTab?.("community");
+    };
+  }
   async function refreshStudyingBar() {
     const now = Date.now();
     if (studyingBar.busy || now - studyingBar.at < 55000) return;
@@ -478,31 +529,42 @@
     }
   }
   function renderStudyingBar(studying) {
+    studyingBar.last = studying;
     let bar = document.getElementById("studyingBar");
     if (!studying.length) {
       bar?.remove();
-      document.body.classList.remove("has-studying-bar");
+      document.body.classList.remove("has-studying-bar", "studying-bar-collapsed");
       return;
     }
     if (!bar) {
       bar = node("button", "studying-bar");
       bar.id = "studyingBar";
       bar.type = "button";
-      bar.setAttribute("aria-label", "一緒に勉強中のユーザーを見る");
-      bar.onclick = () => root.switchTab?.("community");
+      attachBarGestures(bar);
       document.querySelector(".app-header")?.after(bar);
     }
+    // Re-renders (the once-a-minute poll) keep whichever fold state is stored.
+    const collapsed = barCollapsed();
+    bar.classList.toggle("is-collapsed", collapsed);
+    bar.setAttribute("aria-label", collapsed ? "一緒に勉強中のユーザーを表示する" : "一緒に勉強中のユーザーを見る");
     bar.replaceChildren();
     bar.append(node("span", "studying-bar-label", "📚 一緒に勉強中"));
-    for (const p of studying.slice(0, 4)) {
-      const chip = node("span", "studying-chip");
-      const nameEl = node("span", "studying-chip-name");
-      root.RankingVisuals.name(nameEl, p.name, p.custom);
-      chip.append(root.RankingVisuals.avatar(p.avatar, p.name, p.custom), nameEl);
-      bar.append(chip);
+    if (collapsed) {
+      bar.append(node("span", "studying-bar-count", studying.length + "人"));
+      bar.append(node("span", "studying-bar-chevron", "▾"));
+    } else {
+      for (const p of studying.slice(0, 4)) {
+        const chip = node("span", "studying-chip");
+        const nameEl = node("span", "studying-chip-name");
+        root.RankingVisuals.name(nameEl, p.name, p.custom);
+        chip.append(root.RankingVisuals.avatar(p.avatar, p.name, p.custom), nameEl);
+        bar.append(chip);
+      }
+      if (studying.length > 4) bar.append(node("span", "studying-more", "+" + (studying.length - 4) + "人"));
+      bar.append(node("span", "studying-bar-chevron", "▴"));
     }
-    if (studying.length > 4) bar.append(node("span", "studying-more", "+" + (studying.length - 4) + "人"));
     document.body.classList.add("has-studying-bar");
+    document.body.classList.toggle("studying-bar-collapsed", collapsed);
   }
   setInterval(() => {
     if (document.visibilityState === "visible") refreshStudyingBar();
