@@ -33,3 +33,13 @@
 ## Talking to the owner
 
 Reply in Japanese, in plain words a beginner can follow, without sounding like an AI. Do not read production Firestore data: that was refused, and only the owner can allow it.
+
+## Working with ぺん (the owner's other agent)
+
+This repo is worked on by two agents: Claude (you) and ぺん, the owner's Muse agent, who takes requests from the owner in chat and ships through the GitHub API. To avoid stepping on each other:
+
+- **One change, one owner.** Whoever starts a change implements, tests and ships it end to end. Do not take over or redo the other side's in-flight change.
+- **Check open pull requests before starting.** If an open PR touches the same files or feature, stay out of that area until it is merged or closed.
+- **Version numbers come from `main` at shipping time.** Read the version currently on `main` (for example `10.243.00.00`) and ship the next one by stepping the second number (`10.244.00.00`). Never reuse a version that is already on `main` or used by an open PR.
+- **Handing off.** If you want ぺん to verify or ship your change, write so in the PR body (「ぺんへ：検証と出荷をお願い」) and leave the PR unmerged. Requests from ぺん arrive as PR review comments.
+- ぺん follows the same rules in reverse: your open PRs are left alone, except for review comments when the owner asks.
