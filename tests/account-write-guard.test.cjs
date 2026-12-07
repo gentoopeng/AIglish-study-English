@@ -72,3 +72,11 @@ test('deletion between part groups rejects remaining parts and never publishes m
  await assert.rejects(window.fbSetDocsProtected(entries),/削除済み/);
  assert.equal(docs.has('users/self/saves/slot/parts/g_p3'),true);assert.equal(docs.has('users/self/saves/slot/parts/g_p4'),false);assert.equal(docs.has('users/self/saves/slot'),false);
 });
+test('a deleted account cannot share 暗記シート or a folder, by a plain write or a transaction (10.251)',async()=>{
+ const {window,docs,ref}=setup();docs.set('users/erased',{deleted:true});
+ await assert.rejects(window.fbSetDoc(ref('sharedStudySheets/erased__s1'),{v:1,by:'erased',text:'「x」'}),/削除済み/);
+ await assert.rejects(window.fbRunTransaction(window.db,async tx=>{tx.set(ref('sharedSheetFolders/erased__abc123/sheets/s1'),{v:1,by:'erased'});tx.set(ref('sharedSheetFolders/erased__abc123'),{v:1,by:'erased',sheets:[]});}),/削除済み/);
+ assert.equal([...docs.keys()].some(k=>k.startsWith('shared')),false);
+ await window.fbRunTransaction(window.db,async tx=>{tx.set(ref('sharedSheetFolders/self__abc123'),{v:1,by:'self',sheets:[]});});
+ assert.equal(docs.get('sharedSheetFolders/self__abc123').by,'self');
+});

@@ -295,6 +295,11 @@ function collectAllData() {
       if(k.indexOf('core_v4_study_points_')===0&&k!=='core_v4_study_points_'+myId)continue;
       // The planner (10.163): only this account's own (another account's or a guest's on this device stays here).
       if(k.indexOf('aiglish_planner_')===0&&k!=='aiglish_planner_'+myId)continue;
+      // 暗記シート (10.251): only this account's sheets, folders and follows. Device-only: the copies of followed folders
+      // (fetched again when needed), and a shared folder's link and unsent changes (an old copy restored from the cloud
+      // would send changes again or bring back a share that was stopped).
+      if(k.indexOf('aiglish_sheetcache_')===0||k.indexOf('aiglish_sheet_folder_pending_')===0||k.indexOf('aiglish_sheet_folder_shared_')===0)continue;
+      if((k.indexOf('aiglish_study_sheets_')===0||k.indexOf('aiglish_study_sheet_folders_')===0||k.indexOf('aiglish_sheet_')===0)&&k!=='aiglish_sheet_quiz_count'&&!(myId&&k.slice(-(myId.length+1))==='_'+myId))continue;
       if(k==='aiglish_cloud_usage_v1'||k.indexOf('core_v4_group_chat_draft_')===0)continue;
       // Device-only: the API key, and the cached shared account list.
       if(k==='core_v4_geminiKey'||k==='core_v4_users')continue;

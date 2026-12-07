@@ -22,23 +22,26 @@ var SHEET_PROMPT = [
 "",
 "【選択肢】の形",
 "【選択肢】",
-"語 :: 似た語1 / 似た語2 / 似た語3 / 似た語4 / 似た語5",
+"語 [種類] :: 似た語1 / 似た語2 / 似た語3 / 似た語4 / 似た語5",
+"（種類は 人物・地名・出来事・法令・制度・作品・役職・団体・時代・用語・英語 のどれか1つ）",
 "",
 "【選択肢のルール】（テストの選択肢になります。質が大事です）",
 "・「」で囲んだ語のすべてに、まちがいの選択肢を5つ付ける。語は「」を付けずに書く。",
-"・5つとも、正解と同じ種類にする。人物なら人物、地名なら地名、出来事なら出来事、法令・制度なら法令・制度、作品なら作品、数や単位なら数や単位。種類のちがう語（人物の問題に作品名など）は入れない。",
+"・まず正解の種類を決めて [ ] に書き、5つとも、その種類の語だけにする。人物なら人物、地名なら地名、出来事なら出来事、法令・制度なら法令・制度、作品なら作品、数や単位なら数や単位。種類のちがう語（人物の問題に作品名など）は入れない。",
 "・できるだけ同じ時代・同じ分野・同じ単元のものにする（例：田沼意次 → 松平定信 / 水野忠邦 / 徳川吉宗 / 新井白石 / 柳沢吉保）。時代や分野がまったくちがう語は、見ただけで消せるので使わない。",
 "・形もそろえる。字数・書き方（漢字・カタカナ・ひらがな・英語）・終わり方（〜の乱、〜の改革、〜条約、〜令、〜天皇 など）を正解に近づける。",
 "・本文のその文の（　　）に入れたとき、まちがいになる語だけにする。別名・言いかえ・正解を含む語（正解が「鉄砲」なら「火縄銃」「鉄砲伝来」）は入れない。",
 "・そのページのほかの重要語は、同じ種類で紛らわしいときだけ使ってよい。5つ全部をページの語にしない。",
 "・英語の場合は、同じ品詞・同じ文法の役割で、その文に形として入りうる語にする（助動詞なら can / could / must / should / would、前置詞なら in / on / at / for / with、時制なら has done / had done / did / was doing）。意味が反対なだけの語や、つづりが似ているだけの語は使わない。",
+"・人物の問題には、必ず実在の人物名だけを並べる（出来事・制度・地名・作品・役職名は入れない）。",
+"・書く前に5つを見直し、正解と種類がちがう語があれば、同じ種類の語に入れかえる。",
 "・同じ語を2回書かない。5つそろわないときは、作らずに少なくてよい（でたらめな語で数を合わせない）。",
 "",
 "【選択肢の例】",
 "【選択肢】",
-"田沼意次 :: 松平定信 / 水野忠邦 / 徳川吉宗 / 新井白石 / 柳沢吉保",
-"寛政の改革 :: 享保の改革 / 天保の改革 / 正徳の治 / 安政の改革 / 文久の改革",
-"could :: can / must / should / would / might"
+"田沼意次 [人物] :: 松平定信 / 水野忠邦 / 徳川吉宗 / 新井白石 / 柳沢吉保",
+"寛政の改革 [出来事] :: 享保の改革 / 天保の改革 / 正徳の治 / 安政の改革 / 文久の改革",
+"could [英語] :: can / must / should / would / might"
 ].join("\n");
 
 var uid = function () { return (typeof myId === "string" && myId)? myId: "GUEST-000";};
@@ -47,6 +50,8 @@ var sheetsCache = null;
 var openSheetId = null;
 var browsing = false; // showing みんなの暗記シート
 var folderView = null; // the folder open in the list (null: the top)
+var followView = null; // a followed folder open in the list (10.251): its id
+var followRead = {}; // followed folder id -> when it was last read again in this session
 var browseNote = "";
 var selected = null; // { word, entry}
 var indexCache = null; // { byWord: Map, books: [...]}
@@ -66,7 +71,15 @@ catch (e) { if (window.showToast) window.showToast("保存できませんでし�
 }
 // Writes a changed sheet back (one of this account's own; a followed folder's sheet keeps its state elsewhere).
 function persist(sheet) { if (sheet && sheet.remote && window.StudySheetFollow) window.StudySheetFollow.saveState(sheet); else saveSheets(); }
-function sheetById(id) { return loadSheets().find(function (s) { return s.id === id;}) || null;}
+function sheetById(id) {
+// A followed folder's sheet (10.251): "f:<folder>:<sheet>", from the copy on this device.
+if (/^f:/.test(String(id || ""))) return window.StudySheetFollow ? window.StudySheetFollow.byId(id) : null;
+return loadSheets().find(function (s) { return s.id === id;}) || null;
+}
+window.StudySheetsApi = { list: function () { return loadSheets(); } };
+// Tells a shared folder (10.251) about a change the player made in it.
+function folderChanged(folder, change) { if (folder && window.StudySheetFollow) window.StudySheetFollow.changed(folder, change); }
+function putChange(sheet) { var c = { put: {} }; c.put[sheet.id] = Number(sheet.updatedAt) || Number(sheet.createdAt) || 0; return c; }
 function masksOf(text) {
 var out = [], re = /「([^」]+)」/g, m;
 while ((m = re.exec(String(text || "")))) { var w = m[1].trim(); if (w) out.push(w);}
@@ -81,7 +94,7 @@ title = lines[0].replace(/^\s*タイトル\s*[：:]\s*/, "").trim();
 text = lines.slice(1).join("\n").trim();
 }
 // 【選択肢】セクションを分離する（本文には残さない）
-var choices = {};
+var choices = {}, kinds = {};
 var bodyLines = [], inChoices = false;
 text.split(/\r?\n/).forEach(function (line) {
 var t = line.trim();
@@ -89,7 +102,11 @@ if (!inChoices && /^【?選択肢】?$/.test(t)) { inChoices = true; return;}
 if (inChoices) {
 var m = t.match(/^(.+?)\s*(?:::|：：|::|：|:)\s*(.+)$/);
 if (m) {
-var word = m[1].replace(/^[・\-*\s]+/, "").replace(/「|」/g, "").trim();
+var left = m[1].replace(/^[・\-*\s]+/, "").replace(/「|」/g, "").trim();
+// "語 [種類]" (10.251): the kind the AI gave the word, used to keep the app's own choices of the same kind.
+var tag = left.match(/^(.+?)\s*[\[［【(（]\s*([^\]］】)）]{1,8})\s*[\]］】)）]$/);
+var word = tag ? tag[1].trim() : left;
+if (tag && KIND_TAGS[tag[2].trim()] && word) kinds[word] = KIND_TAGS[tag[2].trim()];
 var list = m[2].split(/\s*[/／]\s*/).map(function (s) { return s.trim();}).filter(function (s) { return s && s!== word;});
 if (word && list.length) choices[word] = Array.from(new Set(list)).slice(0, 8);
 }
@@ -98,7 +115,7 @@ return;
 bodyLines.push(line);
 });
 text = bodyLines.join("\n").trim();
-return { title: title, text: text, masks: masksOf(text), choices: choices};
+return { title: title, text: text, masks: masksOf(text), choices: choices, kinds: kinds};
 }
 
 // ---- 単語帳との照合（全ての単語帳・今開いている単語帳を優先） -------------------------
@@ -280,6 +297,7 @@ if (quiz && (!sheet || quiz.sheetId!== sheet.id)) quiz = null;
 if (sheet && quiz) renderQuiz(r, sheet, index);
 else if (sheet) renderDetail(r, sheet, index);
 else if (browsing) renderShared(r);
+else if (followView) renderFollowed(r, index);
 else renderList(r, index);
 refreshIcons();
 };
@@ -306,7 +324,9 @@ btnShared.onclick = function () { browsing = true; window.renderStudySheets(); }
 r.appendChild(btnShared);
 }
 var all = loadSheets().slice().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0);});
-if (!all.length) {
+var FF = window.StudySheetFollow;
+var followed = FF ? FF.follows() : [];
+if (!all.length && !followed.length) {
 var empty = el("div", "sheet-empty");
 empty.append(
 el("p", "sheet-empty-title", "まだシートがありません"),
@@ -332,10 +352,24 @@ var row = el("button", "sheet-row sheet-folder-row");
 row.type = "button";
 row.dataset.folder = name;
 var main = el("span", "sheet-row-main");
-main.append(el("span", "sheet-row-title", "📁 " + name), el("span", "sheet-row-meta", [n + "枚", gaugeText(fg)].filter(Boolean).join(" ・ ")));
+main.append(el("span", "sheet-row-title", "📁 " + name), el("span", "sheet-row-meta", [n + "枚", gaugeText(fg), FF && FF.fidOf(name) ? "共有中" : ""].filter(Boolean).join(" ・ ")));
 if (fg.total) main.append(gaugeBar(fg));
 row.append(main);
 row.onclick = function () { folderView = name; window.renderStudySheets(); };
+r.appendChild(row);
+});
+// Folders followed from みんなの暗記シート (10.251): someone else's, kept up to date.
+followed.forEach(function (f) {
+var c = FF.cached(f.fid);
+var fg = sumGauges(c.sheets.map(gaugeOf));
+var row = el("button", "sheet-row sheet-folder-row sheet-follow-row");
+row.type = "button";
+row.dataset.follow = f.fid;
+var main = el("span", "sheet-row-main");
+main.append(el("span", "sheet-row-title", "📂 " + c.title), el("span", "sheet-row-meta", [(c.name || "名前なし") + " さん", c.sheets.length + "枚", gaugeText(fg), c.ended ? "共有終了" : "フォロー中"].filter(Boolean).join(" ・ ")));
+if (fg.total) main.append(gaugeBar(fg));
+row.append(main);
+row.onclick = function () { followView = f.fid; window.renderStudySheets(); };
 r.appendChild(row);
 });
 } else {
@@ -349,30 +383,24 @@ manage.type = "button";
 manage.append(icon("more-horizontal"));
 manage.setAttribute("aria-label", "フォルダの管理");
 manage.onclick = function () { folderActions(folderView); };
-fhead.append(up, el("span", "sheet-title", "📁 " + folderView), manage);
+fhead.append(up, el("span", "sheet-title", "📁 " + folderView));
+// Share the whole folder (10.251): the sheets put in it later reach the followers too.
+if (FF) {
+var on = !!FF.fidOf(folderView);
+var fshare = el("button", "sheet-btn sheet-folder-share" + (on ? " is-shared" : ""));
+fshare.type = "button";
+fshare.append(icon(on ? "check" : "share-2"), document.createTextNode(on ? " 共有中" : " 共有"));
+fshare.onclick = function () { folderShareDialog(folderView); };
+fhead.append(fshare);
+}
+fhead.append(manage);
 r.appendChild(fhead);
 }
 var list = all.filter(function (x) { return folderOf(x) === (folderView || ""); });
 if (!list.length) r.appendChild(el("p", "sheet-hint", folderView === null ? "フォルダに入っていないシートはありません。" : "このフォルダは空です。シートの「フォルダ」ボタンから入れられます。"));
 list.forEach(function (s) {
-var masks = masksOf(s.text);
-var matched = 0, seen = {};
-masks.forEach(function (w) { if (!seen[w]) { seen[w] = 1; if (lookupWord(index, w)) matched++;}});
 var wrap = el("div", "sheet-row-wrap");
-var row = el("button", "sheet-row");
-row.type = "button";
-var main = el("span", "sheet-row-main");
-main.append(el("span", "sheet-row-title", s.title || "無題のシート"));
-var meta = [];
-if (s.createdAt) meta.push(new Date(s.createdAt).toLocaleDateString("ja-JP"));
-meta.push("重要語 " + masks.length);
-meta.push("単語帳に " + matched);
-var g = gaugeOf(s);
-if (g.total) meta.push(gaugeText(g));
-main.append(el("span", "sheet-row-meta", meta.join(" ・ ")));
-if (g.total) main.append(gaugeBar(g));
-row.append(main);
-row.onclick = function () { openSheetId = s.id; selected = null; window.renderStudySheets();};
+var row = sheetRow(s, index);
 var move = el("button", "sheet-row-del sheet-row-move");
 move.type = "button";
 move.append(icon("folder-input", 16));
@@ -388,6 +416,157 @@ del.onclick = function () { confirmDelete(s);};
 wrap.append(row, move, del);
 r.appendChild(wrap);
 });
+}
+// A sheet in a list: its title, date, hidden words, words in the word books, and its gauge.
+function sheetRow(s, index) {
+var masks = masksOf(s.text);
+var matched = 0, seen = {};
+masks.forEach(function (w) { if (!seen[w]) { seen[w] = 1; if (lookupWord(index, w)) matched++;}});
+var row = el("button", "sheet-row");
+row.type = "button";
+var main = el("span", "sheet-row-main");
+main.append(el("span", "sheet-row-title", s.title || "無題のシート"));
+var meta = [];
+if (s.createdAt) meta.push(new Date(s.createdAt).toLocaleDateString("ja-JP"));
+meta.push("重要語 " + masks.length);
+meta.push("単語帳に " + matched);
+var g = gaugeOf(s);
+if (g.total) meta.push(gaugeText(g));
+main.append(el("span", "sheet-row-meta", meta.join(" ・ ")));
+if (g.total) main.append(gaugeBar(g));
+row.append(main);
+row.onclick = function () { openSheetId = s.id; selected = null; window.renderStudySheets();};
+return row;
+}
+
+// ---- Folder sharing (10.251) ----
+function folderShareDialog(name) {
+var FF = window.StudySheetFollow;
+if (!FF.usable()) { if (window.showToast) window.showToast("共有はログインしたアカウントで、通信できるときに使えます。", "error"); return; }
+var on = !!FF.fidOf(name);
+var n = loadSheets().filter(function (x) { return folderOf(x) === name; }).length;
+var modal = window.openLibraryDialog(
+on ? "共有中のフォルダ" : "フォルダを共有",
+'<p class="library-editor-hint">' + (on
+? "「" + escapeHtml(name) + "」は共有中です。このフォルダに入れたシートや直した内容は、フォローしている人にも届きます。やめると、もう見られなくなります（読み込み済みの分は相手に残ります）。"
+: "「" + escapeHtml(name) + "」の中のシート（" + n + "枚）を、あなたの名前と一緒に、みんなの暗記シートに出します。あとから入れたシートも、フォローした人に届きます。⚪︎△✕はそれぞれの人のものです。") + '</p>' +
+'<p class="library-editor-error" role="alert"></p>' +
+'<div class="library-editor-actions"><button type="button" data-library-close>' + (on ? "閉じる" : "キャンセル") + '</button>' +
+(on ? '<button type="button" data-sheet-fshare="stop">共有をやめる</button>' : '<button type="button" class="library-editor-primary" data-sheet-fshare="go">共有する</button>') + '</div>'
+);
+var error = modal.querySelector(".library-editor-error");
+var busy = function (v) { modal.querySelectorAll("[data-sheet-fshare]").forEach(function (b) { b.disabled = v; }); };
+var go = modal.querySelector('[data-sheet-fshare="go"]');
+if (go) go.onclick = async function () {
+busy(true);
+try {
+var result = await FF.shareFolder(name);
+if (result === "big") { error.textContent = "シートが多すぎるか、長すぎるシートがあります（" + FF.MAX_SHEETS + "枚・1枚" + FF.TEXT_MAX + "文字まで）。"; busy(false); return; }
+if (result !== "ok") { error.textContent = "共有できませんでした。ログインと通信を確かめてください。"; busy(false); return; }
+window.closeLibraryDialog();
+window.renderStudySheets();
+} catch (e) { error.textContent = "共有の準備はできました。通信できるときに自動で送ります。"; busy(false); window.renderStudySheets(); }
+};
+var stop = modal.querySelector('[data-sheet-fshare="stop"]');
+if (stop) stop.onclick = async function () {
+busy(true);
+try { await FF.stopFolder(name); } catch (e) {} // left to send at the next start
+window.closeLibraryDialog();
+window.renderStudySheets();
+};
+}
+// A followed folder: its sheets as last read here, read again (only what changed) when opened.
+function renderFollowed(r, index) {
+var FF = window.StudySheetFollow;
+if (!FF || !FF.isFollowing(followView)) { followView = null; renderList(r, index); return; }
+var fid = followView, c = FF.cached(fid);
+r.innerHTML = "";
+var head = el("div", "sheet-detail-head");
+var up = el("button", "sheet-btn");
+up.type = "button";
+up.append(icon("chevron-left"), document.createTextNode(" すべて"));
+up.onclick = function () { followView = null; window.renderStudySheets(); };
+var manage = el("button", "sheet-btn");
+manage.type = "button";
+manage.append(icon("more-horizontal"));
+manage.setAttribute("aria-label", "フォローの管理");
+manage.onclick = function () { unfollowDialog(fid, c.title); };
+head.append(up, el("span", "sheet-title", "📂 " + c.title), manage);
+r.appendChild(head);
+var fg = sumGauges(c.sheets.map(gaugeOf));
+if (fg.total) {
+var gbox = el("div", "sheet-gauge-box");
+gbox.append(gaugeBar(fg), el("span", "sheet-gauge-text", "⚪︎" + fg.ok + " △" + fg.so + " ✕" + fg.bad + " 未" + fg.none));
+r.appendChild(gbox);
+}
+r.appendChild(el("p", "sheet-hint", c.ended
+? "共有が終わりました。読み込んであるシートは、このまま勉強できます。"
+: (c.name || "名前なし") + " さんのフォルダです。新しく入ったシートもここに出ます。"));
+var status = el("p", "sheet-hint sheet-follow-status", "");
+var reload = el("button", "sheet-btn sheet-follow-reload");
+reload.type = "button";
+reload.append(icon("refresh-cw"), document.createTextNode(" 更新"));
+reload.onclick = function () { followRead[fid] = 0; window.renderStudySheets(); };
+if (!c.ended) r.appendChild(reload);
+r.appendChild(status);
+if (!c.sheets.length) r.appendChild(el("p", "sheet-hint", c.readAt ? "このフォルダにはまだシートがありません。" : ""));
+c.sheets.forEach(function (s) { r.appendChild(sheetRow(s, index)); });
+if (!followRead[fid] || Date.now() - followRead[fid] > 30 * 1000) {
+followRead[fid] = Date.now();
+status.textContent = "新しいシートを確かめています…";
+FF.refresh(fid).then(function () {
+if (followView === fid && !openSheetId && !browsing) window.renderStudySheets();
+}).catch(function () { status.textContent = "読み込めませんでした。前に読んだ分を表示しています。"; });
+}
+}
+function unfollowDialog(fid, title) {
+var modal = window.openLibraryDialog(
+"フォローをやめる",
+'<p class="library-editor-hint">「' + escapeHtml(title) + "」のフォローをやめますか？ このフォルダのシートと、付けた⚪︎△✕はこの端末から消えます（自分のシートにコピーしたものは残ります）。</p>" +
+'<div class="library-editor-actions"><button type="button" data-library-close>キャンセル</button>' +
+'<button type="button" class="library-editor-primary" data-sheet-unfollow="ok">やめる</button></div>'
+);
+modal.querySelector('[data-sheet-unfollow="ok"]').onclick = function () {
+window.StudySheetFollow.unfollow(fid);
+followView = null;
+openSheetId = null;
+window.closeLibraryDialog();
+window.renderStudySheets();
+};
+}
+function previewFolder(item) {
+var FF = window.StudySheetFollow;
+var mineToo = item.by === uid(), on = FF.isFollowing(item.fid);
+var titles = item.sheets.slice(0, 8).map(function (x) { return "<li>" + escapeHtml(x.title) + "（" + x.count + "語）</li>"; }).join("");
+var modal = window.openLibraryDialog(
+"📂 " + item.title,
+'<p class="library-editor-hint">' + escapeHtml(item.name) + " ・ " + item.sheets.length + "枚" + (item.at ? " ・ " + new Date(item.at).toLocaleDateString("ja-JP") : "") + "</p>" +
+'<ul class="sheet-folder-preview">' + titles + (item.sheets.length > 8 ? "<li>…</li>" : "") + "</ul>" +
+'<p class="library-editor-hint">フォローすると、自分の暗記シートの一覧に出て、あとから入ったシートも見られます。</p>' +
+'<div class="library-editor-actions"><button type="button" data-library-close>閉じる</button>' +
+(mineToo ? "" : '<button type="button" class="library-editor-primary" data-sheet-follow="ok">' + (on ? "開く" : "フォローする") + "</button>") + "</div>"
+);
+var go = modal.querySelector('[data-sheet-follow="ok"]');
+if (go) go.onclick = function () {
+if (!FF.follow(item)) return;
+window.closeLibraryDialog();
+browsing = false;
+folderView = null;
+followView = item.fid;
+followRead[item.fid] = 0;
+window.renderStudySheets();
+};
+}
+// A copy of a followed sheet in this account's own sheets (with the ⚪︎△✕ given so far).
+function copyRemote(sheet) {
+var copy = { id: "sheet_" + Date.now().toString(36), title: sheet.title, text: sheet.text, choices: sheet.choices || {}, createdAt: Date.now(), open: [], marks: JSON.parse(JSON.stringify(sheet.marks || {})), folder: "" };
+loadSheets().push(copy);
+saveSheets();
+followView = null;
+openSheetId = copy.id;
+selected = null;
+if (window.showToast) window.showToast("自分のシートにコピーしました。", "success");
+window.renderStudySheets();
 }
 
 // ---- Folders (10.250) ----
@@ -443,8 +622,10 @@ target = fresh.value.replace(/\s+/g, " ").trim().slice(0, 40);
 if (!target || target === "未分類") { error.textContent = "フォルダの名前を入れてください。"; return; }
 addFolder(target);
 }
+var from = folderOf(sheet);
 sheet.folder = target;
 saveSheets();
+if (from !== target) { folderChanged(from, { remove: [sheet.id] }); folderChanged(target, putChange(sheet)); }
 window.closeLibraryDialog();
 window.renderStudySheets();
 };
@@ -458,11 +639,18 @@ var modal = window.openLibraryDialog("📁 " + name,
 modal.querySelector('[data-sheet-fa="rename"]').onclick = function () {
 window.closeLibraryDialog();
 folderNameDialog("フォルダの名前を変える", name, function (next) {
+// Two folders merged into one name would leave a shared folder's sheets unsent (10.251): not while one is shared.
+var FF = window.StudySheetFollow;
+if (next !== name && sheetFolders().indexOf(next) >= 0 && FF && (FF.fidOf(name) || FF.fidOf(next))) {
+if (window.showToast) window.showToast("共有中のフォルダは、ほかのフォルダと同じ名前にできません。", "error");
+return;
+}
 var names = storedFolders(), at = names.indexOf(name);
 if (at >= 0) names[at] = next; else names.push(next);
 writeFolders(names.filter(function (f, i) { return names.indexOf(f) === i; }));
 loadSheets().forEach(function (x) { if (folderOf(x) === name) x.folder = next; });
 saveSheets();
+if (window.StudySheetFollow) window.StudySheetFollow.renamed(name, next);
 folderView = next;
 window.renderStudySheets();
 });
@@ -471,6 +659,8 @@ modal.querySelector('[data-sheet-fa="remove"]').onclick = function () {
 writeFolders(storedFolders().filter(function (f) { return f !== name; }));
 loadSheets().forEach(function (x) { if (folderOf(x) === name) x.folder = ""; });
 saveSheets();
+// A shared folder that is removed stops being shared (its followers keep what they read).
+if (window.StudySheetFollow && window.StudySheetFollow.fidOf(name)) window.StudySheetFollow.stopFolder(name).catch(function () {});
 folderView = null;
 window.closeLibraryDialog();
 window.renderStudySheets();
@@ -488,6 +678,7 @@ var modal = window.openLibraryDialog(
 modal.querySelector('[data-sheet-delete="ok"]').onclick = function () {
 sheetsCache = loadSheets().filter(function (s) { return s.id!== sheet.id;});
 saveSheets();
+folderChanged(folderOf(sheet), { remove: [sheet.id] });
 if (openSheetId === sheet.id) openSheetId = null;
 window.closeLibraryDialog();
 window.renderStudySheets();
@@ -522,12 +713,14 @@ id: "sheet_" + now.getTime().toString(36),
 title: titleInput.value.trim() || parsed.title || now.toLocaleDateString("ja-JP") + "のシート",
 text: parsed.text,
 choices: parsed.choices || {},
+kinds: parsed.kinds || {},
 createdAt: now.getTime(),
 open: [],
 folder: folderView || ""
 };
 loadSheets().push(sheet);
 saveSheets();
+folderChanged(sheet.folder, putChange(sheet));
 openSheetId = sheet.id;
 selected = null;
 window.closeLibraryDialog();
@@ -607,6 +800,8 @@ back.append(icon("chevron-left"), document.createTextNode(" 自分のシート")
 back.onclick = function () { browsing = false; window.renderStudySheets(); };
 head.append(back, el("span", "sheet-title", "みんなの暗記シート"));
 r.appendChild(head);
+if (window.StudySheetFollow && S.usable()) renderSharedFolders(r);
+r.appendChild(el("p", "sheet-section-label", "シート"));
 var listBox = el("div", "sheet-share-list");
 var status = el("p", "sheet-hint", "読み込んでいます…");
 r.append(listBox, status);
@@ -640,6 +835,41 @@ more.onclick = function () { load(true); };
 load(false);
 }
 
+// Shared folders (10.251), above the single sheets: following one keeps it in one's list.
+function renderSharedFolders(r) {
+var FF = window.StudySheetFollow;
+r.appendChild(el("p", "sheet-section-label", "フォルダ"));
+var box = el("div", "sheet-share-list sheet-share-folders");
+var status = el("p", "sheet-hint", "読み込んでいます…");
+var more = el("button", "sheet-btn sheet-share-more", "フォルダをもっと見る");
+more.type = "button";
+more.hidden = true;
+r.append(box, status, more);
+var draw = function (page) {
+box.innerHTML = "";
+page.items.forEach(function (item) {
+var row = el("button", "sheet-row sheet-folder-row");
+row.type = "button";
+var main = el("span", "sheet-row-main");
+main.append(el("span", "sheet-row-title", "📂 " + item.title));
+main.append(el("span", "sheet-row-meta", [item.name + (item.by === uid() ? "（自分）" : ""), item.sheets.length + "枚", FF.isFollowing(item.fid) ? "フォロー中" : ""].filter(Boolean).join(" ・ ")));
+row.append(main);
+row.onclick = function () { previewFolder(item); };
+box.appendChild(row);
+});
+status.textContent = page.items.length ? "" : "まだ共有されたフォルダはありません。自分のフォルダを開いて「共有」で出せます。";
+more.hidden = page.done;
+};
+var load = async function (next) {
+more.disabled = true;
+try { draw(await FF.listFolders(next)); }
+catch (e) { status.textContent = (e && e.message) || "読み込めませんでした。"; }
+finally { more.disabled = false; }
+};
+more.onclick = function () { load(true); };
+load(false);
+}
+
 function renameDialog(sheet) {
 var modal = window.openLibraryDialog(
 "タイトルを変更",
@@ -651,7 +881,9 @@ var modal = window.openLibraryDialog(
 var input = modal.querySelector('[data-sheet-field="title"]');
 modal.querySelector('[data-sheet-rename="ok"]').onclick = function () {
 sheet.title = input.value.trim() || sheet.title;
+sheet.updatedAt = Date.now();
 saveSheets();
+folderChanged(folderOf(sheet), putChange(sheet));
 window.closeLibraryDialog();
 window.renderStudySheets();
 };
@@ -660,12 +892,14 @@ window.renderStudySheets();
 // ---- Per-sheet understanding (10.251) ----
 // A sheet keeps its own ○△✕ per hidden word: marks = { word: { s: "ok"|"so"|"bad", at } }. Every hidden word can be
 // rated (a word also in a word book still rates the book too); a test answer marks ok or bad.
+// (A word such as __proto__ is never used as a key: it would change the object instead of adding a mark.)
+var oddKey = function (w) { return w === "__proto__" || w === "constructor" || w === "prototype" || /^__.*__$/.test(w); };
 function markOf(sheet, word) {
-var m = sheet && sheet.marks && sheet.marks[word];
+var m = sheet && sheet.marks && !oddKey(word) && Object.prototype.hasOwnProperty.call(sheet.marks, word) && sheet.marks[word];
 return m && (m.s === "ok" || m.s === "so" || m.s === "bad") ? m.s : "none";
 }
 function setMark(sheet, word, status) {
-if (!sheet) return;
+if (!sheet || oddKey(word)) return;
 var marks = sheet.marks && typeof sheet.marks === "object" ? sheet.marks : {};
 if (status === "none") delete marks[word];
 else marks[word] = { s: status, at: Date.now() };
@@ -709,10 +943,14 @@ var back = el("button", "sheet-btn");
 back.type = "button";
 back.append(icon("chevron-left"), document.createTextNode(" 一覧"));
 back.onclick = function () { openSheetId = null; selected = null; window.renderStudySheets();};
-var titleBtn = el("button", "sheet-title", sheet.title || "無題のシート");
+var titleBtn;
+if (sheet.remote) titleBtn = el("span", "sheet-title", sheet.title || "無題のシート"); // someone else's: not renamed here
+else {
+titleBtn = el("button", "sheet-title", sheet.title || "無題のシート");
 titleBtn.type = "button";
 titleBtn.title = "タイトルを変更";
 titleBtn.onclick = function () { renameDialog(sheet);};
+}
 head.append(back, titleBtn);
 r.appendChild(head);
 // The sheet's understanding (10.251), like a word book's gauge.
@@ -735,8 +973,16 @@ var btnQuiz = el("button", "sheet-btn sheet-btn-primary", "テスト開始");
 btnQuiz.type = "button";
 btnQuiz.onclick = function () { startQuiz(sheet, index); window.renderStudySheets();};
 bar.append(btnHide, btnShow, btnQuiz, count);
+// A followed folder's sheet (10.251): it can be copied to one's own sheets, not shared or changed.
+if (sheet.remote) {
+var btnCopy = el("button", "sheet-btn sheet-btn-copy");
+btnCopy.type = "button";
+btnCopy.append(icon("copy"), document.createTextNode(" 自分のシートにコピー"));
+btnCopy.onclick = function () { copyRemote(sheet); };
+bar.insertBefore(btnCopy, count);
+}
 // Share with everyone (10.247), or see that it is shared.
-if (window.StudySheetShare) {
+else if (window.StudySheetShare) {
 var shared = window.StudySheetShare.isShared(sheet.id);
 var btnShare = el("button", "sheet-btn" + (shared ? " is-shared" : ""));
 btnShare.type = "button";
@@ -878,10 +1124,37 @@ if (/^[぀-ゟー]+$/.test(s)) return "hira";
 if (/^[一-鿿々〆ヶ]+$/.test(s)) return "kanji";
 return "mixed";
 }
-function likeness(answer, other) {
+// What kind of word it is (10.251), so that a person's name is never offered events or laws as choices: from the
+// kind the AI wrote ([人物] …), else from how the word ends (〜の乱, 〜令, 〜天皇 …), else, for a name with no such
+// ending, from its sentence (written as the one who did something: 「…」は / が / らが).
+var KIND_TAGS = { "人物": "person", "人": "person", "地名": "place", "場所": "place", "出来事": "event", "事件": "event", "法令": "law", "制度": "law", "法令・制度": "law", "政策": "law", "作品": "work", "書物": "work", "役職": "office", "団体": "org", "組織": "org", "時代": "period", "用語": "term", "英語": "en" };
+var KIND_RULES = [
+["person", /(天皇|上皇|法皇|太子|皇后|女王)$/],
+["event", /(の乱|の変|の役|戦争|の戦い|合戦|事件|一揆|騒動|打ちこわし|条約|協定|協約|同盟|改革|改正|維新|運動|革命|会議|宣言|新政|の治|遷都|出兵|征伐|遠征)$/],
+["law", /(令|法|律|制|制度|政策|憲法|式目|法度|格式|御触書)$/],
+["office", /(将軍|大臣|奉行|執権|老中|関白|摂政|守護|地頭|大老|管領|探題|所司代|太政官|代官|大名)$/],
+["period", /(時代|文化|世紀|年間)$|^[0-9０-９]+年?$/],
+["place", /(国|県|藩|港|島|山|川|寺|神社|大社|宮|城|京|府|州|湾|半島|海峡|平野|盆地|遺跡|貝塚|古墳|街道)$/],
+["work", /^『.*』$|(記|集|書|論|紀|抄|物語|日記|草子|絵巻|経)$/],
+["org", /(党|組合|銀行|商会|会社|座|株仲間|省|庁|軍|幕府)$/]
+];
+function kindOf(word, sentence, tagged) {
+var w = String(word || "");
+if (tagged) return tagged;
+if (/^[A-Za-z]/.test(w)) return "";
+for (var i = 0; i < KIND_RULES.length; i++) if (KIND_RULES[i][1].test(w)) return KIND_RULES[i][0];
+if (/^[゠-ヿ]+・[゠-ヿ・]+$/.test(w)) return "person"; // a foreign name: ペリー・マシュー …
+if (sentence && /^[一-鿿々]{2,6}$/.test(w) && new RegExp("「" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "」(?:は|が|らは|らが|と|も)").test(sentence)) return "person";
+return "";
+}
+function likeness(answer, other, kinds) {
 var a = String(answer), b = String(other);
 if (!b || a === b || a.indexOf(b) >= 0 || b.indexOf(a) >= 0) return -Infinity;
 var score = 0;
+// The same kind first; a different known kind is never a choice.
+var ka = kinds && kinds.answer, kb = kinds && kinds.other;
+if (ka && kb) { if (ka !== kb) return -Infinity; score += 6; }
+else if (ka === "person" && !kb) score -= 2;
 if (scriptOf(a) === scriptOf(b)) score += 3;
 score -= Math.min(4, Math.abs(a.length - b.length));
 for (var n = Math.min(3, a.length - 1, b.length - 1); n >= 1; n--) if (a.slice(-n) === b.slice(-n)) { score += n * 2; break; }
@@ -890,21 +1163,29 @@ return score;
 }
 function buildOptions(sheet, index, word, entry, count, allWords) {
 var seen = {};
-function usable(v) { v = String(v || "").trim(); return v && v!== word &&!seen[v] && likeness(word, v) > -Infinity? (seen[v] = 1, v): null; }
+// Each word of the sheet with its kind (the AI's tag, its ending, or its sentence); other words by their ending.
+var text = String(sheet.text || ""), tags = sheet.kinds && typeof sheet.kinds === "object" ? sheet.kinds : {};
+var sentenceOf = function (w) { return text.split(/(?<=[。．！？!?\n])/).find(function (t) { return t.indexOf("「" + w + "」") >= 0; }) || ""; };
+var tagOf = function (w) { return Object.prototype.hasOwnProperty.call(tags, w) && typeof tags[w] === "string" ? tags[w] : ""; };
+var kindCache = {};
+var kindFor = function (w) { if (!Object.prototype.hasOwnProperty.call(kindCache, w)) kindCache[w] = kindOf(w, sentenceOf(w), tagOf(w)); return kindCache[w]; };
+var mine = kindFor(word);
+function like(v) { return likeness(word, v, { answer: mine, other: kindFor(v) }); }
+function usable(v) { v = String(v || "").trim(); return v && v!== word &&!seen[v] && like(v) > -Infinity? (seen[v] = 1, v): null; }
 var ai = shuffle(((sheet.choices || {})[word] || []).map(usable).filter(Boolean));
 var need = Math.max(0, count - 1) - ai.length;
 var fill = [];
 if (need > 0) {
 // The sheet's other words first, then the word book's; each list sorted by likeness (ties in random order).
 var pool = [];
-shuffle(allWords).forEach(function (v) { pool.push({ v: v, s: likeness(word, v) + 1 }); });
-if (entry) shuffle(Array.from(index.byWord.values())).forEach(function (e) { if (e.book === entry.book) pool.push({ v: e.word.word, s: likeness(word, e.word.word) }); });
+shuffle(allWords).forEach(function (v) { pool.push({ v: v, s: like(v) + 1 }); });
+if (entry) shuffle(Array.from(index.byWord.values())).forEach(function (e) { if (e.book === entry.book) pool.push({ v: e.word.word, s: like(e.word.word) }); });
 pool.sort(function (x, y) { return y.s - x.s; });
 for (var i = 0; i < pool.length && fill.length < need; i++) { var u = usable(pool[i].v); if (u) fill.push(u); }
 }
 return shuffle([word].concat(ai.slice(0, Math.max(0, count - 1)), fill));
 }
-window.StudySheetOptions = { likeness: likeness };
+window.StudySheetOptions = { likeness: likeness, kindOf: kindOf };
 // The question for one word: only the sentence it is in, cut around the blank when still long (10.245). The other
 // words of the sentence are shown as they are (10.246: hiding them all as ■■ left a sentence with many answers
 // unreadable); questions come one at a time, so no other question is on screen to give an answer away. The word

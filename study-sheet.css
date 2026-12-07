@@ -92,3 +92,7 @@
 .sheet-gauge-box { margin: -4px 0 10px; }
 .sheet-gauge-box .sheet-gauge { height: 8px; margin-top: 0; }
 .sheet-gauge-text { display: block; margin-top: 4px; font-size: 11px; color: #cbd5e1; font-weight: 700; }
+/* Folder sharing (10.251) */
+.sheet-section-label { font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--text-sub); margin: 14px 0 0; }
+.sheet-follow-row .sheet-row-title { color: #bae6fd; }
+.sheet-folder-preview { margin: 6px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.7; color: var(--text-sub); }
