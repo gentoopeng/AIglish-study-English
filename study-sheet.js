@@ -560,25 +560,23 @@ if (entry) index.byWord.forEach(function (e) { if (e.book === entry.book) push(e
 var distractors = ai.concat(shuffle(rest)).slice(0, Math.max(0, count - 1));
 return shuffle([word].concat(distractors));
 }
-// The question for one word (10.245): only the sentence it is in, cut around the blank when still long, and every
-// other 「」 word of that sentence hidden too (each is the answer to another question, so showing it would give that
-// one away).
+// The question for one word: only the sentence it is in, cut around the blank when still long (10.245). The other
+// words of the sentence are shown as they are (10.246: hiding them all as ■■ left a sentence with many answers
+// unreadable); questions come one at a time, so no other question is on screen to give an answer away. The word
+// itself, written again plainly in the sentence, is hidden.
 var QUIZ_MAX = 60, QUIZ_SIDE = 26;
-function quizContext(line, word, answers) {
+function quizContext(line, word) {
 var mark = "\u0000";
 var sentences = String(line || "").split(/(?<=[。．！？!?])|(?<=\.)\s+/);
 var sentence = sentences.find(function (t) { return t.indexOf("「" + word + "」") >= 0;}) || String(line || "");
 var at = sentence.indexOf("「" + word + "」");
 var text = at >= 0 ? sentence.slice(0, at) + mark + sentence.slice(at + word.length + 2) : sentence;
-text = text.replace(/「[^」]+」/g, "■■");
-// The answers (this one and the others) written plainly elsewhere in the sentence are hidden as well; an English word
-// only as a whole word, and nothing shorter than two letters.
-(answers || []).concat([word]).forEach(function (a) {
-a = String(a || "");
-if (a.length < 2) return;
-var re = /^[A-Za-z][A-Za-z' -]*$/.test(a) ? new RegExp("\\b" + a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "gi") : new RegExp(a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g");
+text = text.replace(/「([^」]+)」/g, "$1");
+var w = String(word || "");
+if (w.length >= 2) {
+var re = /^[A-Za-z][A-Za-z' -]*$/.test(w) ? new RegExp("\\b" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "gi") : new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g");
 text = text.replace(re, "■■");
-});
+}
 text = text.replace(/\s+/g, " ").trim();
 var pos = text.indexOf(mark);
 if (pos >= 0 && text.length > QUIZ_MAX) {
@@ -587,30 +585,48 @@ text = (from > 0 ? "…" : "") + text.slice(from, to).trim() + (to < text.length
 }
 return text.replace(mark, "（　　）");
 }
-window.StudySheetQuiz = { context: quizContext };
 function startQuiz(sheet, index) {
 var count = quizCount();
 var seen = {}, words = [];
 masksOf(sheet.text).forEach(function (w) { if (!seen[w]) { seen[w] = 1; words.push(w);} });
 var lines = String(sheet.text).split(/\r?\n/);
 var questions = words.map(function (w) {
-var line = lines.find(function (l) { return l.indexOf("「" + w + "」") >= 0;}) || "";
-var context = quizContext(line, w, words);
+var li = lines.findIndex(function (l) { return l.indexOf("「" + w + "」") >= 0;});
+var line = li >= 0 ? lines[li] : "";
+var context = quizContext(line, w);
 var entry = lookupWord(index, w);
-return { word: w, entry: entry, context: context, options: buildOptions(sheet, index, w, entry, count, words), picked: null };
+var sentence = String(line).split(/(?<=[。．！？!?])|(?<=\.)\s+/).find(function (t) { return t.indexOf("「" + w + "」") >= 0;}) || "";
+return { word: w, entry: entry, context: context, group: li + ":" + sentence, options: buildOptions(sheet, index, w, entry, count, words), picked: null };
 });
-quiz = { sheetId: sheet.id, count: count, questions: questions, graded: false, score: 0 };
+quiz = { sheetId: sheet.id, count: count, questions: spread(shuffle(questions)), at: 0, graded: false, score: 0 };
 }
-function gradeQuiz(sheet) {
-var score = 0;
-quiz.questions.forEach(function (q) {
-var correct = q.picked === q.word;
-if (correct) score++;
-if (q.entry) rateWord(q.entry, correct? "ok": "bad");
-});
-quiz.score = score;
-quiz.graded = true;
+// Questions from the same sentence do not come one after another (the one just answered would show the next one's
+// answer): each next question is taken from another sentence while there is one.
+// (The next one comes from the sentence with the most questions left, other than the last one's: that keeps a sentence
+// with many questions from piling up at the end.)
+function spread(list) {
+var rest = list.slice(), out = [];
+var left = function (g) { return rest.filter(function (q) { return q.group === g;}).length;};
+while (rest.length) {
+var last = out.length ? out[out.length - 1].group : null, best = -1;
+rest.forEach(function (q, i) { if (q.group !== last && (best < 0 || left(q.group) > left(rest[best].group))) best = i;});
+out.push(rest.splice(best >= 0 ? best : 0, 1)[0]);
 }
+return out;
+}
+// One question answered: marked at once (and rated in its word book), then the next one.
+function answerQuiz(q, opt) {
+if (q.picked) return;
+q.picked = opt;
+var correct = opt === q.word;
+if (correct) quiz.score++;
+if (q.entry) rateWord(q.entry, correct ? "ok" : "bad");
+}
+function nextQuiz() {
+if (quiz.at < quiz.questions.length - 1) quiz.at++;
+else quiz.graded = true;
+}
+window.StudySheetQuiz = { context: quizContext, spread: spread };
 function renderQuiz(r, sheet, index) {
 r.innerHTML = "";
 var head = el("div", "sheet-detail-head");
@@ -637,43 +653,48 @@ localStorage.setItem("aiglish_sheet_quiz_count", sel.value);
 startQuiz(sheet, index);
 window.renderStudySheets();
 };
-var prog = el("span", "sheet-count", quiz.questions.filter(function (q) { return q.picked;}).length + " / " + quiz.questions.length + " 問に回答");
+var prog = el("span", "sheet-count", quiz.graded ? "おわり" : (quiz.at + 1) + " / " + quiz.questions.length + " 問目");
 bar.append(label, sel, prog);
 r.appendChild(bar);
-if (quiz.graded) {
-var pct = quiz.questions.length? Math.round(quiz.score / quiz.questions.length * 100): 0;
-var banner = el("div", "sheet-quiz-score", "スコア " + quiz.score + " / " + quiz.questions.length + "（" + pct + "%）");
-var note = el("p", "sheet-hint", "単語帳にある語は、正解=⚪︎・不正解=✕として単語帳に反映しました。");
-r.append(banner, note);
-}
-quiz.questions.forEach(function (q, qi) {
-var card = el("div", "sheet-quiz-q");
+// One question card. `done`: answered (the right choice and a wrong pick are shown).
+function card(q, qi, done) {
+var box = el("div", "sheet-quiz-q");
 var qh = el("div", "sheet-quiz-qh");
 qh.append(el("span", "sheet-quiz-no", "Q" + (qi + 1)));
-if (quiz.graded) qh.append(el("span", "sheet-quiz-mark " + (q.picked === q.word? "is-ok": "is-bad"), q.picked === q.word? "○ 正解": (q.picked? "× 不正解": "× 未回答")));
+if (done) qh.append(el("span", "sheet-quiz-mark " + (q.picked === q.word? "is-ok": "is-bad"), q.picked === q.word? "○ 正解": (q.picked? "× 不正解": "× 未回答")));
 if (q.entry) qh.append(el("span", "sheet-chip-book", q.entry.bookName));
-card.appendChild(qh);
-card.appendChild(el("p", "sheet-quiz-context", q.context));
+box.appendChild(qh);
+box.appendChild(el("p", "sheet-quiz-context", done ? q.context.replace("（　　）", "（" + q.word + "）") : q.context));
 var opts = el("div", "sheet-quiz-opts");
 q.options.forEach(function (opt) {
 var b = el("button", "sheet-quiz-opt", opt);
 b.type = "button";
 if (q.picked === opt) b.classList.add("picked");
-if (quiz.graded && opt === q.word) b.classList.add("correct");
-if (quiz.graded && q.picked === opt && opt!== q.word) b.classList.add("wrong");
-b.onclick = function () { if (!quiz.graded) { q.picked = opt; window.renderStudySheets(); } };
+if (done && opt === q.word) b.classList.add("correct");
+if (done && q.picked === opt && opt!== q.word) b.classList.add("wrong");
+b.disabled = !!done;
+b.onclick = function () { if (!q.picked) { answerQuiz(q, opt); window.renderStudySheets(); } };
 opts.appendChild(b);
 });
-card.appendChild(opts);
-r.appendChild(card);
-});
+box.appendChild(opts);
+return box;
+}
 var foot = el("div", "sheet-quiz-foot");
 if (!quiz.graded) {
-var grade = el("button", "sheet-btn sheet-btn-primary sheet-quiz-grade", "採点する");
-grade.type = "button";
-grade.onclick = function () { gradeQuiz(sheet); window.renderStudySheets(); };
-foot.appendChild(grade);
+var q = quiz.questions[quiz.at];
+r.appendChild(card(q, quiz.at, !!q.picked));
+if (q.picked) {
+var next = el("button", "sheet-btn sheet-btn-primary sheet-quiz-grade", quiz.at < quiz.questions.length - 1 ? "次へ" : "結果を見る");
+next.type = "button";
+next.onclick = function () { nextQuiz(); window.renderStudySheets(); };
+foot.appendChild(next);
+}
 } else {
+var pct = quiz.questions.length? Math.round(quiz.score / quiz.questions.length * 100): 0;
+var banner = el("div", "sheet-quiz-score", "スコア " + quiz.score + " / " + quiz.questions.length + "（" + pct + "%）");
+var note = el("p", "sheet-hint", "単語帳にある語は、正解=⚪︎・不正解=✕として単語帳に反映しました。");
+r.append(banner, note);
+quiz.questions.forEach(function (q, qi) { r.appendChild(card(q, qi, true)); });
 var again = el("button", "sheet-btn", "もう一度");
 again.type = "button";
 again.onclick = function () { startQuiz(sheet, index); window.renderStudySheets(); };
