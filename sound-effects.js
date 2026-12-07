@@ -11,7 +11,7 @@ function visibleTracks(){const c=window.MediaCatalog?.cached(),hidden=new Set(c?
 // The song to play: the one chosen if it is still in the list, else the first one. The choice itself is kept as it was
 // (a song hidden for a while comes back when it is restored; an added song is kept before the list is read).
 function effectiveTrack(){const list=visibleTracks();return list.find(t=>t.id===musicSettings.track)||list[0]||null;}
-let settings={enabled:true,volume:.3},musicSettings={enabled:false,volume:.2,track:builtins[0].id},player=null,music=null,context=null,gain=null,musicGain=null,last=-Infinity,unlocked=false,musicId='',musicUrl='',musicToken=0;
+let settings={enabled:true,volume:.3},musicSettings={enabled:false,volume:.2,track:builtins[0].id},player=null,music=null,context=null,gain=null,musicGain=null,last=-Infinity,unlocked=false,musicId='',musicUrl='',musicToken=0,musicReady=false;
 function suspend(){if((player&&!player.paused)||(music&&!music.paused))return;if(context?.state==='running')context.suspend().catch(()=>{});}
 function setVolume(){if(gain)gain.gain.value=settings.volume;else if(player)player.volume=settings.volume;}
 function createPlayer(volume,loop){
@@ -26,12 +26,13 @@ function createPlayer(volume,loop){
 }
 function initialize(){const channel=createPlayer(settings.volume,false);player=channel.media;gain=channel.node;}
 function releaseUrl(){if(musicUrl){URL.revokeObjectURL(musicUrl);musicUrl='';}}
-function stopMusic(release=false){if(!music)return;music.pause();if(release){musicToken++;music.removeAttribute('src');music.load();musicId='';releaseUrl();}suspend();}
+function stopMusic(release=false){if(!music)return;music.pause();if(release){musicToken++;music.removeAttribute('src');music.load();musicId='';musicReady=false;releaseUrl();}suspend();}
 function musicNote(text){const note=document.getElementById('musicTrackNote');if(note){note.textContent=text;note.hidden=!text;}}
 // A play refused (iOS, after a song read from the cloud): the next tap anywhere starts it.
 let waitingTap=false;
 function playLater(){if(waitingTap)return;waitingTap=true;musicNote('タップで再生します');document.addEventListener('pointerdown',()=>{waitingTap=false;musicNote('');playMusic();},{once:true,capture:true});}
-function start(){if(context?.state==='suspended')context.resume().catch(()=>{});if(music.paused){const pending=music.play();pending?.catch(()=>{if(music.paused){suspend();if(musicId&&musicSettings.enabled)playLater();}});}}
+// Only a play the browser refused (no tap yet) waits for a tap; one cut short by a change of song does not.
+function start(){if(!musicReady)return;if(context?.state==='suspended')context.resume().catch(()=>{});if(music.paused){const token=musicToken,pending=music.play();pending?.catch(error=>{if(token!==musicToken||!music.paused)return;suspend();if(error?.name==='NotAllowedError'&&musicId&&musicSettings.enabled)playLater();});}}
 function playMusic(){
  if(!unlocked||!musicSettings.enabled||musicSettings.volume===0||document.hidden)return;
  try{
@@ -43,11 +44,13 @@ function playMusic(){
   if(context?.state==='suspended')context.resume().catch(()=>{});
   if(musicId===track.id){start();return;}
   music.pause();musicId=track.id;const token=++musicToken;
-  if(track.builtin){releaseUrl();music.src=new URL('assets/music/'+track.id+'.mp3',document.baseURI).href;musicNote('');start();return;}
+  if(track.builtin){releaseUrl();music.src=new URL('assets/music/'+track.id+'.mp3',document.baseURI).href;musicReady=true;musicNote('');start();return;}
+  // Until the song is read, nothing plays (not the previous song still loaded, even on a tap).
+  musicReady=false;music.removeAttribute('src');music.load();releaseUrl();
   musicNote('曲を読み込んでいます…');
   window.MediaCatalog.blobOf(track.id).then(blob=>{
    if(token!==musicToken)return;
-   releaseUrl();musicUrl=URL.createObjectURL(blob);music.src=musicUrl;musicNote('');start();
+   releaseUrl();musicUrl=URL.createObjectURL(blob);music.src=musicUrl;musicReady=true;musicNote('');start();
   },error=>{if(token!==musicToken)return;musicId='';musicNote(error.message);});
  }catch{stopMusic();}
 }

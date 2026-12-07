@@ -72,6 +72,38 @@ const { chromium } = require("playwright"),
     await page.waitForFunction(() => document.getElementById("musicTrackNote").hidden, null, { timeout: 10000 });
     assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem("aiglish_music_settings"))).track, id);
 
+    // A tap while an added song is still being read plays nothing (not the song loaded before it).
+    await page.selectOption("#musicTrack", "hitohira");
+    await page.evaluate(async () => {
+      window.__plays = [];
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () { window.__plays.push(this.getAttribute("src") || ""); return play.call(this); };
+      await caches.delete("aiglish-music");
+      const get = window.fbGetDoc;
+      window.__gate = new Promise((r) => (window.__open = r));
+      window.fbGetDoc = async (ref) => { if (ref.path.includes("/tracks/")) await window.__gate; return get(ref); };
+    });
+    await page.selectOption("#musicTrack", id);
+    await page.locator("#musicTrackNote", { hasText: "読み込んでいます" }).waitFor();
+    await page.evaluate(() => { window.__plays.length = 0; document.body.click(); document.body.click(); });
+    assert.deepEqual(await page.evaluate(() => window.__plays), [], "nothing plays while the song is read");
+    await page.evaluate(() => window.__open());
+    await page.waitForFunction(() => document.getElementById("musicTrackNote").hidden);
+    assert.ok(await page.evaluate(() => window.__plays.length > 0 && window.__plays.every((src) => src.startsWith("blob:"))));
+    // An add whose list could not be read again afterwards keeps its parts (the song is in the list).
+    const kept = await page.evaluate(async () => {
+      const server = window.fbGetDocFromServer, tx = window.fbRunTransaction;
+      let committed = false;
+      window.fbRunTransaction = async (...a) => { const r = await tx(...a); committed = true; return r; };
+      window.fbGetDocFromServer = async (ref) => { if (committed) throw Error("通信が切れました"); return server(ref); };
+      await window.MediaCatalog.addTrack(new File([new Uint8Array(1000)], "短い曲.mp3", { type: "audio/mpeg" }), "短い曲");
+      window.fbRunTransaction = tx;
+      window.fbGetDocFromServer = server;
+      const list = window.__docs.get("shared/media").tracks.find((t) => t.title === "短い曲");
+      return list && window.__docs.has("shared/media/tracks/" + list.id + "_p0") ? list.id : "";
+    });
+    assert.ok(kept);
+    await page.evaluate((id) => window.MediaCatalog.removeTrack(id), kept);
     // A tampered list: too many parts, an HTML type, an odd id. Only sane entries are kept; the type is never HTML.
     const tampered = await page.evaluate(() => window.MediaCatalog.clean({ tracks: [{ id: "tbadparts1", title: "x", bytes: 10, parts: 99, checksum: "1" }, { id: "__proto__", bytes: 10, parts: 1, checksum: "1" }, { id: "thtml0001", title: "<img src=x onerror=alert(1)>", type: "text/html", bytes: 10, parts: 1, checksum: "ab" }], hiddenTracks: ["haru-fast", "nope"] }));
     assert.deepEqual(tampered.tracks.map((t) => [t.id, t.type]), [["thtml0001", "audio/mpeg"]]);

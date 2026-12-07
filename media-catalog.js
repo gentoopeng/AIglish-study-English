@@ -137,7 +137,8 @@
         await cachePut(track, blob);
         return blob;
       } catch (error) {
-        jset(FAILED, { ...jget(FAILED, {}), [id]: Date.now() });
+        // Wrong or missing data waits a day; a slow or dropped connection can be tried again at once.
+        if (["missing", "too big", "mismatch"].includes(error && error.message)) jset(FAILED, { ...jget(FAILED, {}), [id]: Date.now() });
         // The list here may be old (the song was deleted): read it again once, so the player falls back.
         refresh(true).catch(() => {});
         throw Error("曲を読み込めませんでした。");
@@ -158,7 +159,7 @@
   const write = () => {
     if (!available() || !window.fbSetDoc || !window.fbRunTransaction) throw Error("接続後にお試しください。");
   };
-  async function change(fn) {
+  async function change(fn, reload = true) {
     write();
     await deadline(
       window.fbRunTransaction(window.db, async (tx) => {
@@ -168,7 +169,7 @@
         tx.set(ref(), { v: 1, tracks: next.tracks, hiddenTracks: next.hiddenTracks, pendingDeletes: next.pendingDeletes, updatedAt: Date.now() });
       }),
     );
-    await refresh(true);
+    if (reload) await refresh(true);
     return cached();
   }
   async function addTrack(file, title) {
@@ -186,12 +187,14 @@
       await change((next) => {
         if (next.tracks.length >= MAX_TRACKS) throw Error("追加できる曲は" + MAX_TRACKS + "曲までです。");
         next.tracks.push({ id, title: String(title || file.name.replace(/\.[^.]+$/, "") || "曲").trim().slice(0, 40), type, bytes: file.size, parts, checksum: checksum(text).toString(16), addedAt: Date.now() });
-      });
+      }, false);
     } catch (error) {
-      // Not in the list: the parts written so far are taken away again.
-      for (let i = 0; i < written; i++) await window.fbDeleteDoc?.(partRef(id, i)).catch(() => {});
-      throw error;
+      // Taken away again only when the list surely does not have the song (a timed-out write may still have gone in).
+      const inList = await deadline((window.fbGetDocFromServer || window.fbGetDoc)(ref())).then((snap) => (snap.exists() ? clean(snap.data()).tracks.some((t) => t.id === id) : false), () => null);
+      if (inList === false) for (let i = 0; i < written; i++) await window.fbDeleteDoc?.(partRef(id, i)).catch(() => {});
+      if (inList !== true) throw error;
     }
+    await refresh(true).catch(() => {});
   }
   // The parts of deleted songs; what could not be deleted is kept in the list and tried again next time.
   async function sweep() {
