@@ -30,7 +30,7 @@ function backgroundTool(){
  guard();if(!window.BackgroundCatalog||!window.ProfileImages)throw Error('背景を使えません。');
  if(!backgroundDialog){
   backgroundDialog=element('dialog');backgroundDialog.id='adminBackgroundsDialog';backgroundDialog.className='menu-dialog admin-backgrounds-dialog';backgroundDialog.setAttribute('aria-label','背景の追加・削除');
-  backgroundDialog.innerHTML='<header class="menu-dialog-heading"><h2>背景の追加・削除</h2><button type="button" data-close aria-label="閉じる">×</button></header><label class="admin-background-add">背景を追加<input type="file" accept="image/*" multiple data-add hidden></label><div class="admin-background-list" data-list></div><p role="status" aria-live="polite" data-status></p>';
+  backgroundDialog.innerHTML='<header class="menu-dialog-heading"><h2>背景の追加・削除</h2><button type="button" data-close aria-label="閉じる">×</button></header><label class="admin-background-add">背景を追加<input type="file" accept="image/*" multiple data-add hidden></label><div class="admin-background-list" data-list></div><h3 class="admin-media-heading">アプリに入っている背景</h3><div class="admin-background-list" data-bundled></div><p role="status" aria-live="polite" data-status></p>';
   backgroundDialog.querySelector('[data-close]').onclick=()=>backgroundDialog.close();
   document.body.append(backgroundDialog);
  }
@@ -39,12 +39,20 @@ function backgroundTool(){
  const ok=()=>{if(window.isAdmin!==true||!authorized||!dialog.open||!dlg.open)throw Error('管理者パスワードを入力してください。');};
  const draw=()=>{
   const items=(window.BackgroundCatalog.readCache()?.backgrounds)||[];list.replaceChildren();
-  if(!items.length)list.append(element('p','追加した背景はまだありません。（アプリに入っている背景は、ここでは変えません。）'));
+  if(!items.length)list.append(element('p','追加した背景はまだありません。'));
   for(const item of items){
    const row=element('div');row.className='admin-background-row';const img=element('img');img.alt='';img.src=item.preview||item.image;img.style.objectPosition=item.position+'% center';
    const del=element('button','削除');del.type='button';let armed=false;
    del.onclick=async()=>{if(working)return;if(!armed){armed=true;del.textContent='もう一度押すと、全員から消えます';return;}working=true;status('削除しています…');try{ok();await window.BackgroundCatalog.publish({remove:[item.id]});draw();status('削除しました。');}catch(error){status(error.message);armed=false;del.textContent='削除';}finally{working=false;}};
    row.append(img,del);list.append(row);
+  }
+  // The app's own backgrounds (10.252): hidden from everyone's list, or brought back.
+  const box=dlg.querySelector('[data-bundled]'),hidden=new Set(window.BackgroundCatalog.readCache()?.hiddenBundled||[]);box.replaceChildren();
+  for(const asset of window.BundledBackgrounds||[]){
+   const row=element('div');row.className='admin-background-row'+(hidden.has(asset.id)?' is-hidden':'');const img=element('img');img.alt='';img.src=asset.preview;
+   const off=hidden.has(asset.id),toggle=element('button',off?'戻す':'消す');toggle.type='button';let armed=false;
+   toggle.onclick=async()=>{if(working)return;if(!off&&!armed){armed=true;toggle.textContent='もう一度押すと、全員の一覧から消えます';return;}working=true;status(off?'戻しています…':'消しています…');try{ok();await window.BackgroundCatalog.setBundledHidden(asset.id,!off);draw();status(off?'戻しました。':'全員の一覧から消しました。「戻す」でいつでも戻せます。');}catch(error){status(error.message);armed=false;toggle.textContent=off?'戻す':'消す';}finally{working=false;}};
+   row.append(img,toggle);box.append(row);
   }
  };
  const prepare=async file=>{
@@ -69,12 +77,50 @@ function backgroundTool(){
  window.BackgroundCatalog.refresh(true).then(()=>{if(dlg.open){draw();status('');}},()=>{if(dlg.open)status('最新の一覧を読み込めませんでした。保存済みの一覧を表示しています。');});
  if(!dlg.open)dlg.showModal();
 }
+// Songs (10.252): the BGM every player can choose. Added songs are kept in the cloud (MediaCatalog); the app's own
+// songs can be taken out of everyone's list and brought back.
+let musicDialog=null;
+function musicTool(){
+ guard();if(!window.MediaCatalog||!window.MusicTracks)throw Error('曲を使えません。');
+ if(!musicDialog){
+  musicDialog=element('dialog');musicDialog.id='adminMusicDialog';musicDialog.className='menu-dialog admin-music-dialog';musicDialog.setAttribute('aria-label','曲の追加・削除');
+  musicDialog.innerHTML='<header class="menu-dialog-heading"><h2>曲の追加・削除</h2><button type="button" data-close aria-label="閉じる">×</button></header><p class="admin-media-hint">mp3 か m4a、1曲4MBまで（'+window.MediaCatalog.MAX_TRACKS+'曲まで）。聞く人が選んだときに1回だけ読み込みます。</p><input type="text" maxlength="40" placeholder="曲の名前（なければファイル名）" data-title class="admin-music-title"><label class="admin-background-add">曲を追加<input type="file" accept="audio/mpeg,audio/mp4,audio/x-m4a,.mp3,.m4a" data-add hidden></label><div class="admin-music-list" data-list></div><h3 class="admin-media-heading">アプリに入っている曲</h3><div class="admin-music-list" data-builtin></div><p role="status" aria-live="polite" data-status></p>';
+  musicDialog.querySelector('[data-close]').onclick=()=>musicDialog.close();
+  document.body.append(musicDialog);
+ }
+ const dlg=musicDialog,M=window.MediaCatalog,status=text=>{dlg.querySelector('[data-status]').textContent=text;},input=dlg.querySelector('[data-add]'),title=dlg.querySelector('[data-title]');
+ let working=false;
+ const ok=()=>{if(window.isAdmin!==true||!authorized||!dialog.open||!dlg.open)throw Error('管理者パスワードを入力してください。');};
+ const act=async(button,label,confirmText,task,done)=>{if(working)return;if(confirmText&&button.dataset.armed!=='1'){button.dataset.armed='1';button.textContent=confirmText;return;}working=true;status(label);try{ok();await task();draw();status(done);}catch(error){status(error.message);draw();}finally{working=false;}};
+ const draw=()=>{
+  const c=M.cached(),list=dlg.querySelector('[data-list]'),builtin=dlg.querySelector('[data-builtin]');list.replaceChildren();builtin.replaceChildren();
+  if(!c.tracks.length)list.append(element('p','追加した曲はまだありません。'));
+  for(const t of c.tracks){
+   const row=element('div');row.className='admin-music-row';row.append(element('span',t.title+'（'+(t.bytes/1048576).toFixed(1)+'MB）'));
+   const del=element('button','削除');del.type='button';del.onclick=()=>act(del,'削除しています…','もう一度押すと、全員から消えます',()=>M.removeTrack(t.id),'削除しました。');
+   row.append(del);list.append(row);
+  }
+  const hidden=new Set(c.hiddenTracks);
+  for(const t of window.MusicTracks.builtins){
+   const off=hidden.has(t.id),row=element('div');row.className='admin-music-row'+(off?' is-hidden':'');row.append(element('span',t.title));
+   const b=element('button',off?'戻す':'消す');b.type='button';b.onclick=()=>act(b,off?'戻しています…':'消しています…',off?'':'もう一度押すと、全員の一覧から消えます',()=>M.setHidden(t.id,!off),off?'戻しました。':'全員の一覧から消しました。「戻す」でいつでも戻せます。');
+   row.append(b);builtin.append(row);
+  }
+ };
+ input.onchange=async()=>{
+  const file=input.files[0];input.value='';if(!file||working)return;working=true;status('追加しています…（大きい曲は少し時間がかかります）');
+  try{ok();await M.addTrack(file,title.value.trim());title.value='';draw();status('追加しました。全員の「曲」に出ます。');}catch(error){status(error.message);}finally{working=false;}
+ };
+ draw();status('読み込んでいます…');
+ M.refresh(true).then(()=>M.sweep()).then(()=>{if(dlg.open){draw();status('');}},()=>{if(dlg.open){draw();status('最新の一覧を読み込めませんでした。');}});
+ if(!dlg.open)dlg.showModal();
+}
 function mount(){
  if(dialog)return;
  dialog=element('dialog');dialog.className='menu-dialog admin-players-dialog';dialog.setAttribute('aria-label','管理者ツール');
  dialog.innerHTML='<header class="menu-dialog-heading"><h2>管理者ツール</h2><button type="button" data-close aria-label="管理者ツールを閉じる">×</button></header><div data-body></div><p role="status" aria-live="polite"></p>';
  document.body.append(dialog);dialog.querySelector('[data-close]').onclick=()=>{generation++;busy=false;authorized=false;window.isAdmin=bookEditing();dialog.close();};
- dialog.addEventListener('close',()=>{if(dialog.open)return;if(backgroundDialog?.open)backgroundDialog.close();authorized=false;generation++;busy=false;window.isAdmin=bookEditing();dialog.querySelector('[data-body]').replaceChildren();if(window.__learningBootReady){if(currentActiveTabId==='titles')window.renderLeaderboard();else if(currentActiveTabId==='community')window.People.refresh(false);}});
+ dialog.addEventListener('close',()=>{if(dialog.open)return;if(backgroundDialog?.open)backgroundDialog.close();if(musicDialog?.open)musicDialog.close();authorized=false;generation++;busy=false;window.isAdmin=bookEditing();dialog.querySelector('[data-body]').replaceChildren();if(window.__learningBootReady){if(currentActiveTabId==='titles')window.renderLeaderboard();else if(currentActiveTabId==='community')window.People.refresh(false);}});
  dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
 }
 function lock(value){busy=value;dialog.querySelectorAll('button:not([data-close]),input').forEach(node=>node.disabled=value);}
@@ -120,9 +166,10 @@ async function refresh(){
  const staked=confirmButton('全員の今日の賭け済み額を0に戻す','もう一度押すと、全員の今日の賭け済み額が0に戻ります',()=>resetStaked(null),'戻しました。各端末が、次にカジノを開いたときに反映します。');staked.className='admin-casino-reset';
  // Stamps: the store with the 運営's tools (what waits for approval, approve / reject, stop, remove). The 運営's rights are on only while this dialog is open, so the store is opened from here.
  const backgrounds=element('button','背景の追加・削除');backgrounds.type='button';backgrounds.className='admin-backgrounds-button';backgrounds.onclick=()=>{try{backgroundTool();}catch(error){message(error.message);}};
+ const songs=element('button','曲の追加・削除');songs.type='button';songs.className='admin-backgrounds-button admin-music-button';songs.onclick=()=>{try{musicTool();}catch(error){message(error.message);}};
  const stamps=element('button','スタンプの審査・管理');stamps.type='button';stamps.className='admin-stamps-button';stamps.onclick=()=>{try{guard();if(!window.Stamps)throw Error('スタンプを使えません。');window.Stamps.store();}catch(error){message(error.message);}};
  const perPlayer=element('button','すごろくビンゴのボールをプレイヤーごとに消す');perPlayer.type='button';perPlayer.className='admin-sugoroku-players-button';perPlayer.onclick=ballsByPlayer;
- body.append(refresh,books,notices,sent,stamps,backgrounds,bingo,perPlayer,gate,tester,staked);message('プレイヤーを読み込み中…');
+ body.append(refresh,books,notices,sent,stamps,backgrounds,songs,bingo,perPlayer,gate,tester,staked);message('プレイヤーを読み込み中…');
  try{guard();const players=[];await deadline(playerList((id,data)=>{if(id!=='GUEST-000')players.push({id,name:data.playerName||id,deleted:!!data.deleted});},()=>authorized&&dialog.open&&generation===request));
  if(request!==generation||!authorized)return;
  for(const player of players){const row=element('button');row.type='button';row.className='admin-player-row';row.append(element('strong',player.name),element('small',player.id+(player.deleted?' · 削除済み':'')));row.onclick=()=>edit(player.id);body.append(row);}

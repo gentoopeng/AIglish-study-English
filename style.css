@@ -2060,6 +2060,7 @@ html body .book-flashcard-dialog #flashcard-setup-screen > .card{background:tran
 
 :root .music-track-label{font-size:12px;color:var(--text-sub);}
 :root .music-track-select{min-width:0;width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;background:#172033;color:var(--text-main);color-scheme:dark;font-size:13px;}
+:root .music-track-note{margin:6px 0 0;font-size:11px;color:var(--text-sub);}
 
 /* Compact menu and native centered dialogs; no blur or perpetual animation. */
 .sidebar-menu-list{padding:22px 8px;display:grid;gap:6px;}
@@ -2293,6 +2294,13 @@ input,textarea{-webkit-text-stroke:0;}
 .admin-background-row{display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:center;}
 .admin-background-row img{width:96px;height:64px;object-fit:cover;border-radius:8px;background:#111827;}
 .admin-background-row button{color:#fca5a5;}
+.admin-background-row.is-hidden img{opacity:.35;}.admin-background-row.is-hidden button,.admin-music-row.is-hidden button{color:#a7f3d0;}
+.admin-media-heading{margin:16px 0 8px;font-size:13px;color:var(--text-sub);}.admin-media-hint{margin:0 0 10px;font-size:12px;line-height:1.6;color:var(--text-sub);}
+.admin-music-dialog{width:min(440px,calc(100vw - 28px));max-height:calc(100dvh - 32px);overflow:auto;}
+.admin-music-dialog button,.admin-music-dialog .admin-background-add{min-height:40px;border:1px solid var(--border);border-radius:9px;background:rgba(255,255,255,.07);color:var(--text-main);padding:8px;}
+.admin-music-dialog .admin-background-add{display:block;text-align:center;margin:8px 0;cursor:pointer;}
+.admin-music-title{width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--border);border-radius:8px;background:#172033;color:var(--text-main);font-size:13px;}
+.admin-music-list{display:grid;gap:8px;}.admin-music-row{display:flex;align-items:center;gap:10px;justify-content:space-between;font-size:13px;}.admin-music-row span{min-width:0;overflow-wrap:anywhere;}.admin-music-row button{color:#fca5a5;flex:none;}.admin-music-row.is-hidden span{opacity:.45;}
 .admin-player-row{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;}
 .admin-player-row strong{overflow-wrap:anywhere;}
 .admin-player-row small{flex-shrink:0;color:var(--text-sub);}
