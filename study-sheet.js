@@ -34,11 +34,16 @@ var uid = function () { return (typeof myId === "string" && myId)? myId: "GUEST-
 var storeKey = function () { return "aiglish_study_sheets_" + uid();};
 var sheetsCache = null;
 var openSheetId = null;
+var browsing = false; // showing みんなの暗記シート
+var browseNote = "";
 var selected = null; // { word, entry}
 var indexCache = null; // { byWord: Map, books: [...]}
 
+var sheetsOwner = "";
 function loadSheets() {
-if (sheetsCache) return sheetsCache;
+// (The list in memory belongs to one account: another account reads its own.)
+if (sheetsCache && sheetsOwner === uid()) return sheetsCache;
+sheetsOwner = uid();
 try { sheetsCache = JSON.parse(localStorage.getItem(storeKey()) || "[]");} catch (e) { sheetsCache = [];}
 if (!Array.isArray(sheetsCache)) sheetsCache = [];
 return sheetsCache;
@@ -260,6 +265,7 @@ var index = await buildIndex();
 if (quiz && (!sheet || quiz.sheetId!== sheet.id)) quiz = null;
 if (sheet && quiz) renderQuiz(r, sheet, index);
 else if (sheet) renderDetail(r, sheet, index);
+else if (browsing) renderShared(r);
 else renderList(r, index);
 refreshIcons();
 };
@@ -277,6 +283,14 @@ btnNew.append(icon("clipboard-paste"), document.createTextNode(" 貼り付けて
 btnNew.onclick = openCreateDialog;
 head.append(btnPrompt, btnNew);
 r.appendChild(head);
+// みんなの暗記シート (10.247): sheets other players shared, to add to one's own.
+if (window.StudySheetShare) {
+var btnShared = el("button", "sheet-btn sheet-btn-shared");
+btnShared.type = "button";
+btnShared.append(icon("users"), document.createTextNode(" みんなの暗記シート"));
+btnShared.onclick = function () { browsing = true; window.renderStudySheets(); };
+r.appendChild(btnShared);
+}
 var list = loadSheets().slice().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0);});
 if (!list.length) {
 var empty = el("div", "sheet-empty");
@@ -371,6 +385,111 @@ window.renderStudySheets();
 };
 }
 
+// ---- みんなの暗記シート (10.247) ----
+function shareDialog(sheet) {
+var S = window.StudySheetShare;
+if (!S.usable()) { if (window.showToast) window.showToast("共有はログインしたアカウントで、通信できるときに使えます。", "error"); return; }
+var shared = S.isShared(sheet.id);
+var modal = window.openLibraryDialog(
+shared ? "共有中のシート" : "みんなに共有",
+'<p class="library-editor-hint">' + (shared
+? "「" + escapeHtml(sheet.title || "無題のシート") + "」は、みんなの暗記シートに出ています。直した内容を出し直すか、共有をやめられます（もう追加した人のシートはそのまま残ります）。"
+: "「" + escapeHtml(sheet.title || "無題のシート") + "」を、あなたの名前と一緒に、みんなの暗記シートに出します。ほかの人はコピーして自分のシートにできます。") + '</p>' +
+'<p class="library-editor-error" role="alert"></p>' +
+'<div class="library-editor-actions"><button type="button" data-library-close>キャンセル</button>' +
+(shared ? '<button type="button" data-sheet-share="stop">共有をやめる</button><button type="button" class="library-editor-primary" data-sheet-share="go">今の内容で出し直す</button>'
+: '<button type="button" class="library-editor-primary" data-sheet-share="go">共有する</button>') + '</div>'
+);
+var error = modal.querySelector(".library-editor-error");
+var busy = function (on) { modal.querySelectorAll("[data-sheet-share]").forEach(function (b) { b.disabled = on; }); };
+modal.querySelector('[data-sheet-share="go"]').onclick = async function () {
+busy(true);
+try {
+var result = await S.share(sheet);
+if (result === "big") { error.textContent = "本文が長すぎます（" + S.TEXT_MAX + "文字まで）。"; busy(false); return; }
+if (result !== "ok") { error.textContent = "共有できませんでした。ログインと通信を確かめてください。"; busy(false); return; }
+window.closeLibraryDialog();
+window.renderStudySheets();
+} catch (e) { error.textContent = (e && e.message) || "共有できませんでした。"; busy(false); }
+};
+var stop = modal.querySelector('[data-sheet-share="stop"]');
+if (stop) stop.onclick = async function () {
+busy(true);
+try { await S.unshare(sheet.id); window.closeLibraryDialog(); window.renderStudySheets(); }
+catch (e) { error.textContent = (e && e.message) || "やめられませんでした。"; busy(false); }
+};
+}
+// A copy of a shared sheet in this account's sheets (once: adding the same one again opens the copy).
+function addShared(item) {
+var have = loadSheets().find(function (s) { return s.from && s.from.key === item.key; });
+if (!have) {
+have = { id: "sheet_" + Date.now().toString(36), title: item.title, text: item.text, choices: item.choices || {}, createdAt: Date.now(), open: [], from: { key: item.key, by: item.by, name: item.name } };
+loadSheets().push(have);
+saveSheets();
+}
+browsing = false;
+openSheetId = have.id;
+selected = null;
+window.renderStudySheets();
+}
+function previewShared(item) {
+var mineToo = item.by === uid();
+var have = loadSheets().some(function (s) { return s.from && s.from.key === item.key; });
+var lines = String(item.text).split(/\r?\n/).slice(0, 6).join("\n");
+var preview = escapeHtml(lines.length > 400 ? lines.slice(0, 400) + "…" : lines).replace(/「([^」]+)」/g, '<span class="sheet-share-mask">$1</span>');
+var modal = window.openLibraryDialog(
+item.title,
+'<p class="library-editor-hint">' + escapeHtml(item.name) + " ・ 重要語 " + item.count + (item.at ? " ・ " + new Date(item.at).toLocaleDateString("ja-JP") : "") + '</p>' +
+'<div class="sheet-share-preview">' + preview + '</div>' +
+'<div class="library-editor-actions"><button type="button" data-library-close>閉じる</button>' +
+(mineToo ? "" : '<button type="button" class="library-editor-primary" data-sheet-add="ok">' + (have ? "自分のシートで開く" : "自分のシートに追加") + '</button>') + '</div>'
+);
+var add = modal.querySelector('[data-sheet-add="ok"]');
+if (add) add.onclick = function () { window.closeLibraryDialog(); addShared(item); };
+}
+async function renderShared(r) {
+var S = window.StudySheetShare;
+r.innerHTML = "";
+var head = el("div", "sheet-detail-head");
+var back = el("button", "sheet-btn");
+back.type = "button";
+back.append(icon("chevron-left"), document.createTextNode(" 自分のシート"));
+back.onclick = function () { browsing = false; window.renderStudySheets(); };
+head.append(back, el("span", "sheet-title", "みんなの暗記シート"));
+r.appendChild(head);
+var listBox = el("div", "sheet-share-list");
+var status = el("p", "sheet-hint", "読み込んでいます…");
+r.append(listBox, status);
+if (!S.usable()) { status.textContent = "みんなの暗記シートは、ログインしたアカウントで、通信できるときに見られます。"; return; }
+var more = el("button", "sheet-btn sheet-share-more", "もっと見る");
+more.type = "button";
+more.hidden = true;
+r.appendChild(more);
+var draw = function (page) {
+listBox.innerHTML = "";
+page.items.forEach(function (item) {
+var row = el("button", "sheet-row");
+row.type = "button";
+var main = el("span", "sheet-row-main");
+main.append(el("span", "sheet-row-title", item.title));
+main.append(el("span", "sheet-row-meta", [item.name + (item.by === uid() ? "（自分）" : ""), "重要語 " + item.count, item.at ? new Date(item.at).toLocaleDateString("ja-JP") : ""].filter(Boolean).join(" ・ ")));
+row.append(main);
+row.onclick = function () { previewShared(item); };
+listBox.appendChild(row);
+});
+status.textContent = page.items.length ? "" : "まだ共有されたシートはありません。自分のシートを開いて「みんなに共有」で出せます。";
+more.hidden = page.done;
+};
+var load = async function (next) {
+more.disabled = true;
+try { draw(await S.list(next)); }
+catch (e) { status.textContent = (e && e.message) || "読み込めませんでした。"; }
+finally { more.disabled = false; }
+};
+more.onclick = function () { load(true); };
+load(false);
+}
+
 function renameDialog(sheet) {
 var modal = window.openLibraryDialog(
 "タイトルを変更",
@@ -426,6 +545,15 @@ var btnQuiz = el("button", "sheet-btn sheet-btn-primary", "テスト開始");
 btnQuiz.type = "button";
 btnQuiz.onclick = function () { startQuiz(sheet, index); window.renderStudySheets();};
 bar.append(btnHide, btnShow, btnQuiz, count);
+// Share with everyone (10.247), or see that it is shared.
+if (window.StudySheetShare) {
+var shared = window.StudySheetShare.isShared(sheet.id);
+var btnShare = el("button", "sheet-btn" + (shared ? " is-shared" : ""));
+btnShare.type = "button";
+btnShare.append(icon(shared ? "check" : "share-2"), document.createTextNode(shared ? " 共有中" : " みんなに共有"));
+btnShare.onclick = function () { shareDialog(sheet); };
+bar.insertBefore(btnShare, count);
+}
 r.appendChild(bar);
 // 本文
 var body = el("div", "sheet-body");

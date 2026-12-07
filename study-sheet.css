@@ -66,3 +66,13 @@
 .sheet-quiz-opt.wrong { border-color: var(--word-bad); background: rgba(239,68,68,0.25); }
 .sheet-quiz-foot { display: flex; gap: 8px; margin-top: 14px; }
 .sheet-quiz-grade { flex: 1; justify-content: center; padding: 12px; font-size: 13px; }
+/* みんなの暗記シート (10.247) */
+.sheet-btn-shared { width: 100%; margin: 8px 0 4px; justify-content: center; }
+.sheet-btn.is-shared { border-color: rgba(52, 211, 153, .6); color: #a7f3d0; }
+.sheet-share-list { display: grid; gap: 6px; margin-top: 8px; }
+.sheet-share-more { width: 100%; margin-top: 8px; justify-content: center; }
+.sheet-share-preview { white-space: pre-wrap; font-size: 13px; line-height: 1.7; max-height: 40vh; overflow: auto; padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .12); }
+.sheet-share-mask { background: rgba(0, 240, 255, .18); border-radius: 4px; padding: 0 3px; font-weight: 800; }
+.sheet-share-more[hidden] { display: none; }
+.sheet-toolbar { flex-wrap: wrap; }
+.sheet-toolbar .sheet-btn { white-space: nowrap; flex: 0 0 auto; }
