@@ -560,6 +560,34 @@ if (entry) index.byWord.forEach(function (e) { if (e.book === entry.book) push(e
 var distractors = ai.concat(shuffle(rest)).slice(0, Math.max(0, count - 1));
 return shuffle([word].concat(distractors));
 }
+// The question for one word (10.245): only the sentence it is in, cut around the blank when still long, and every
+// other 「」 word of that sentence hidden too (each is the answer to another question, so showing it would give that
+// one away).
+var QUIZ_MAX = 60, QUIZ_SIDE = 26;
+function quizContext(line, word, answers) {
+var mark = "\u0000";
+var sentences = String(line || "").split(/(?<=[。．！？!?])|(?<=\.)\s+/);
+var sentence = sentences.find(function (t) { return t.indexOf("「" + word + "」") >= 0;}) || String(line || "");
+var at = sentence.indexOf("「" + word + "」");
+var text = at >= 0 ? sentence.slice(0, at) + mark + sentence.slice(at + word.length + 2) : sentence;
+text = text.replace(/「[^」]+」/g, "■■");
+// The answers (this one and the others) written plainly elsewhere in the sentence are hidden as well; an English word
+// only as a whole word, and nothing shorter than two letters.
+(answers || []).concat([word]).forEach(function (a) {
+a = String(a || "");
+if (a.length < 2) return;
+var re = /^[A-Za-z][A-Za-z' -]*$/.test(a) ? new RegExp("\\b" + a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "gi") : new RegExp(a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g");
+text = text.replace(re, "■■");
+});
+text = text.replace(/\s+/g, " ").trim();
+var pos = text.indexOf(mark);
+if (pos >= 0 && text.length > QUIZ_MAX) {
+var from = Math.max(0, pos - QUIZ_SIDE), to = Math.min(text.length, pos + 1 + QUIZ_SIDE);
+text = (from > 0 ? "…" : "") + text.slice(from, to).trim() + (to < text.length ? "…" : "");
+}
+return text.replace(mark, "（　　）");
+}
+window.StudySheetQuiz = { context: quizContext };
 function startQuiz(sheet, index) {
 var count = quizCount();
 var seen = {}, words = [];
@@ -567,9 +595,7 @@ masksOf(sheet.text).forEach(function (w) { if (!seen[w]) { seen[w] = 1; words.pu
 var lines = String(sheet.text).split(/\r?\n/);
 var questions = words.map(function (w) {
 var line = lines.find(function (l) { return l.indexOf("「" + w + "」") >= 0;}) || "";
-var context = line.replace(/「([^」]+)」/g, "$1");
-var at = context.indexOf(w);
-if (at >= 0) context = context.slice(0, at) + "＿＿" + context.slice(at + w.length);
+var context = quizContext(line, w, words);
 var entry = lookupWord(index, w);
 return { word: w, entry: entry, context: context, options: buildOptions(sheet, index, w, entry, count, words), picked: null };
 });
