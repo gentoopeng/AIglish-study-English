@@ -41,10 +41,10 @@
     if (!data || typeof data !== "object" || data.v !== 1) return null;
     const text = typeof data.text === "string" ? data.text.slice(0, TEXT_MAX) : "";
     if (!text.trim() || !/「[^」]+」/.test(text)) return null;
-    const choices = {};
+    const choices = Object.create(null);
     if (data.choices && typeof data.choices === "object" && !Array.isArray(data.choices))
       for (const [word, list] of Object.entries(data.choices).slice(0, 300)) {
-        if (!Array.isArray(list) || !word || word.length > 60) continue;
+        if (!Array.isArray(list) || !word || word.length > 60 || /^__.*__$/.test(word) || word === "constructor" || word === "prototype") continue;
         choices[word] = list.filter((v) => typeof v === "string" && v.trim()).map((v) => v.slice(0, 60)).slice(0, 8);
       }
     return {

@@ -53,3 +53,28 @@ test("choices the AI did not give: words that look like the answer come first (1
   assert.equal(like("鉄砲", "鉄砲伝来"), -Infinity, "a word inside the answer is never a choice");
   assert.equal(like("鉄砲", "鉄砲"), -Infinity);
 });
+
+test("choices keep the answer's kind: a person's name is not offered events or laws (10.251)", () => {
+  const c = { window: {} };
+  vm.runInNewContext(src.slice(src.indexOf("function scriptOf"), src.indexOf("function buildOptions")) + "\nwindow.like = likeness; window.kindOf = kindOf;", c);
+  const { like, kindOf } = c.window;
+  const text = "「田沼意次」は「株仲間」を認めた。「松平定信」が「寛政の改革」を行い、「棄捐令」を出した。「大塩平八郎」が「大塩平八郎の乱」を起こした。";
+  const kind = (w) => kindOf(w, text);
+  assert.deepEqual(["田沼意次", "株仲間", "松平定信", "寛政の改革", "棄捐令", "大塩平八郎の乱", "後醍醐天皇", "ペリー・マシュー", "『古事記』"].map(kind), ["person", "org", "person", "event", "law", "event", "person", "person", "work"]);
+  assert.equal(kindOf("田沼意次", "", "event"), "event", "the AI's tag wins");
+  const pick = (answer, list) => list.filter((w) => like(answer, w, { answer: kind(answer), other: kind(w) }) > -Infinity);
+  assert.deepEqual(pick("田沼意次", ["寛政の改革", "棄捐令", "松平定信", "株仲間", "大塩平八郎の乱"]), ["松平定信"]);
+  assert.deepEqual(pick("寛政の改革", ["田沼意次", "大塩平八郎の乱", "棄捐令"]), ["大塩平八郎の乱"]);
+  // An unknown kind stays possible, after the same kind.
+  assert.ok(like("田沼意次", "松平定信", { answer: "person", other: "person" }) > like("田沼意次", "新思潮", { answer: "person", other: "" }));
+});
+
+test("the 【選択肢】 lines may carry the kind: 語 [人物] :: … (10.251)", () => {
+  const c = { window: {}, document: {}, localStorage: { getItem: () => null } };
+  const start = src.indexOf("function parseInput"), end = src.indexOf("\n// ---- 単語帳との照合", start);
+  vm.runInNewContext(src.slice(src.indexOf("var KIND_TAGS"), src.indexOf("var KIND_RULES")) + "function masksOf(t){return (String(t).match(/「[^」]+」/g)||[]).map(function(m){return m.slice(1,-1);});}\n" + src.slice(start, end) + "\nwindow.parse = parseInput;", c);
+  const r = c.window.parse("タイトル：江戸\n「田沼意次」は改革を進めた。\n\n【選択肢】\n田沼意次 [人物] :: 松平定信 / 水野忠邦\n寛政の改革［出来事］ :: 享保の改革\ncould :: can");
+  assert.deepEqual(JSON.parse(JSON.stringify(r.kinds)), { 田沼意次: "person", 寛政の改革: "event" });
+  assert.deepEqual(Object.keys(r.choices).sort(), ["could", "寛政の改革", "田沼意次"].sort());
+  assert.equal(r.choices.田沼意次[0], "松平定信");
+});

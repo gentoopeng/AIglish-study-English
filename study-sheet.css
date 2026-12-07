@@ -85,3 +85,14 @@
 .sheet-row-del.sheet-row-move { right: 44px; }
 .sheet-row-wrap:has(.sheet-row-move) .sheet-row { padding-right: 82px; }
 .sheet-mask:not(.open) .sheet-mask-word { color: transparent !important; text-shadow: none !important; -webkit-text-stroke: 0 !important; }
+/* Per-sheet understanding (10.251): a stacked bar like a word book's gauge. */
+.sheet-gauge { display: flex; height: 6px; margin-top: 6px; border-radius: 99px; overflow: hidden; gap: 1px; background: rgba(148, 163, 184, .2); }
+.sheet-gauge i { display: block; min-width: 2px; }
+.sheet-gauge-ok { background: #34d399; } .sheet-gauge-so { background: #fbbf24; } .sheet-gauge-bad { background: #fb7185; } .sheet-gauge-none { background: rgba(148, 163, 184, .28); }
+.sheet-gauge-box { margin: -4px 0 10px; }
+.sheet-gauge-box .sheet-gauge { height: 8px; margin-top: 0; }
+.sheet-gauge-text { display: block; margin-top: 4px; font-size: 11px; color: #cbd5e1; font-weight: 700; }
+/* Folder sharing (10.251) */
+.sheet-section-label { font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--text-sub); margin: 14px 0 0; }
+.sheet-follow-row .sheet-row-title { color: #bae6fd; }
+.sheet-folder-preview { margin: 6px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.7; color: var(--text-sub); }
