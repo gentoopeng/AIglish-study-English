@@ -24,10 +24,21 @@ var SHEET_PROMPT = [
 "【選択肢】",
 "語 :: 似た語1 / 似た語2 / 似た語3 / 似た語4 / 似た語5",
 "",
-"【選択肢のルール】",
-"・「」で囲んだ語のすべてに付ける。語は「」を付けずに書く。",
-"・似た語は、その語と間違えやすいものを5つ。意味が近い語、形が似ている語、同じ時代・分野の語などから選ぶ。正解の語そのものは入れない。",
-"・英語の場合は、文法的に入れ替えやすい形（助動詞なら can / could / must / should / would のような並び）や、つづり・意味の紛らわしい語にする。"
+"【選択肢のルール】（テストの選択肢になります。質が大事です）",
+"・「」で囲んだ語のすべてに、まちがいの選択肢を5つ付ける。語は「」を付けずに書く。",
+"・5つとも、正解と同じ種類にする。人物なら人物、地名なら地名、出来事なら出来事、法令・制度なら法令・制度、作品なら作品、数や単位なら数や単位。種類のちがう語（人物の問題に作品名など）は入れない。",
+"・できるだけ同じ時代・同じ分野・同じ単元のものにする（例：田沼意次 → 松平定信 / 水野忠邦 / 徳川吉宗 / 新井白石 / 柳沢吉保）。時代や分野がまったくちがう語は、見ただけで消せるので使わない。",
+"・形もそろえる。字数・書き方（漢字・カタカナ・ひらがな・英語）・終わり方（〜の乱、〜の改革、〜条約、〜令、〜天皇 など）を正解に近づける。",
+"・本文のその文の（　　）に入れたとき、まちがいになる語だけにする。別名・言いかえ・正解を含む語（正解が「鉄砲」なら「火縄銃」「鉄砲伝来」）は入れない。",
+"・そのページのほかの重要語は、同じ種類で紛らわしいときだけ使ってよい。5つ全部をページの語にしない。",
+"・英語の場合は、同じ品詞・同じ文法の役割で、その文に形として入りうる語にする（助動詞なら can / could / must / should / would、前置詞なら in / on / at / for / with、時制なら has done / had done / did / was doing）。意味が反対なだけの語や、つづりが似ているだけの語は使わない。",
+"・同じ語を2回書かない。5つそろわないときは、作らずに少なくてよい（でたらめな語で数を合わせない）。",
+"",
+"【選択肢の例】",
+"【選択肢】",
+"田沼意次 :: 松平定信 / 水野忠邦 / 徳川吉宗 / 新井白石 / 柳沢吉保",
+"寛政の改革 :: 享保の改革 / 天保の改革 / 正徳の治 / 安政の改革 / 文久の改革",
+"could :: can / must / should / would / might"
 ].join("\n");
 
 var uid = function () { return (typeof myId === "string" && myId)? myId: "GUEST-000";};
@@ -677,17 +688,43 @@ var a = arr.slice();
 for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t;}
 return a;
 }
+// How much a word looks like the answer, for choices the AI did not give (10.248): the same way of writing (kanji,
+// katakana, hiragana, English), a close length and the same ending (〜の乱, 〜天皇, 〜条約…) make a choice that
+// cannot be ruled out at a glance. A word inside the other (鉄砲 / 鉄砲伝来) is never a choice.
+function scriptOf(s) {
+if (/^[A-Za-z][A-Za-z' .-]*$/.test(s)) return "en";
+if (/^[゠-ヿー・]+$/.test(s)) return "kata";
+if (/^[぀-ゟー]+$/.test(s)) return "hira";
+if (/^[一-鿿々〆ヶ]+$/.test(s)) return "kanji";
+return "mixed";
+}
+function likeness(answer, other) {
+var a = String(answer), b = String(other);
+if (!b || a === b || a.indexOf(b) >= 0 || b.indexOf(a) >= 0) return -Infinity;
+var score = 0;
+if (scriptOf(a) === scriptOf(b)) score += 3;
+score -= Math.min(4, Math.abs(a.length - b.length));
+for (var n = Math.min(3, a.length - 1, b.length - 1); n >= 1; n--) if (a.slice(-n) === b.slice(-n)) { score += n * 2; break; }
+if (scriptOf(a) === "en" && a.split(" ").length === b.split(" ").length) score += 2;
+return score;
+}
 function buildOptions(sheet, index, word, entry, count, allWords) {
 var seen = {};
-function usable(v) { v = String(v || "").trim(); return v && v!== word &&!seen[v]? (seen[v] = 1, v): null; }
+function usable(v) { v = String(v || "").trim(); return v && v!== word &&!seen[v] && likeness(word, v) > -Infinity? (seen[v] = 1, v): null; }
 var ai = shuffle(((sheet.choices || {})[word] || []).map(usable).filter(Boolean));
-var rest = [];
-function push(v) { var u = usable(v); if (u) rest.push(u); }
-shuffle(allWords).forEach(push);
-if (entry) index.byWord.forEach(function (e) { if (e.book === entry.book) push(e.word.word); });
-var distractors = ai.concat(shuffle(rest)).slice(0, Math.max(0, count - 1));
-return shuffle([word].concat(distractors));
+var need = Math.max(0, count - 1) - ai.length;
+var fill = [];
+if (need > 0) {
+// The sheet's other words first, then the word book's; each list sorted by likeness (ties in random order).
+var pool = [];
+shuffle(allWords).forEach(function (v) { pool.push({ v: v, s: likeness(word, v) + 1 }); });
+if (entry) shuffle(Array.from(index.byWord.values())).forEach(function (e) { if (e.book === entry.book) pool.push({ v: e.word.word, s: likeness(word, e.word.word) }); });
+pool.sort(function (x, y) { return y.s - x.s; });
+for (var i = 0; i < pool.length && fill.length < need; i++) { var u = usable(pool[i].v); if (u) fill.push(u); }
 }
+return shuffle([word].concat(ai.slice(0, Math.max(0, count - 1)), fill));
+}
+window.StudySheetOptions = { likeness: likeness };
 // The question for one word: only the sentence it is in, cut around the blank when still long (10.245). The other
 // words of the sentence are shown as they are (10.246: hiding them all as ■■ left a sentence with many answers
 // unreadable); questions come one at a time, so no other question is on screen to give an answer away. The word
