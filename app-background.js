@@ -43,7 +43,10 @@ function read(id){
   const shared=window.BackgroundCatalog?.readCache();
   if(shared){const privateItems=backgrounds.filter(item=>!shared.knownIds.includes(item.id));backgrounds.splice(0,backgrounds.length,...shared.backgrounds,...privateItems);}
   const dynamic=backgrounds.filter(item=>!bundled.some(asset=>asset.id===item.id));
-  backgrounds.splice(0,backgrounds.length,...bundled,...dynamic);
+  // The app's own backgrounds the 運営 hid for everyone (10.252) are left out; a player's choice of one stays saved, and
+  // the usual background shows until it is brought back.
+  const hidden=new Set(shared?.hiddenBundled||[]);
+  backgrounds.splice(0,backgrounds.length,...bundled.filter(asset=>!hidden.has(asset.id)),...dynamic);
   const wanted=value.selected==='legacy-photo'?'legacy-photo-'+encodeURIComponent(id):value.selected;
   const chosen=backgrounds.find(item=>item.id===wanted)||(!wanted?dynamic[0]:null);
   return {mode:value.mode==='photo'&&chosen?'photo':'default',selected:chosen?.id||value.selected||'',backgrounds,updatedAt:Number(value.updatedAt)||0};
@@ -167,5 +170,6 @@ window.onAppLoaded(()=>{load();refreshShared();});const toggle=window.toggleSide
 window.addEventListener('pagehide',()=>{releasePreviews();releaseBackground();});
 window.addEventListener('pageshow',()=>{apply();visiblePreviews();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){releasePreviews();releaseBackground();}else{apply();visiblePreviews();refreshShared();}});
+window.BundledBackgrounds=bundled;
 window.addEventListener('storage',event=>{if(event.key===key(owner())||event.key===catalogKey(owner())||event.key===window.BackgroundCatalog.cacheKey)redraw();});load();
 })();
