@@ -46,6 +46,7 @@ var storeKey = function () { return "aiglish_study_sheets_" + uid();};
 var sheetsCache = null;
 var openSheetId = null;
 var browsing = false; // showing みんなの暗記シート
+var folderView = null; // the folder open in the list (null: the top)
 var browseNote = "";
 var selected = null; // { word, entry}
 var indexCache = null; // { byWord: Map, books: [...]}
@@ -302,8 +303,8 @@ btnShared.append(icon("users"), document.createTextNode(" みんなの暗記シ�
 btnShared.onclick = function () { browsing = true; window.renderStudySheets(); };
 r.appendChild(btnShared);
 }
-var list = loadSheets().slice().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0);});
-if (!list.length) {
+var all = loadSheets().slice().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0);});
+if (!all.length) {
 var empty = el("div", "sheet-empty");
 empty.append(
 el("p", "sheet-empty-title", "まだシートがありません"),
@@ -312,6 +313,43 @@ el("p", "sheet-empty-text", "プロンプトをコピーして、いつものAI�
 r.appendChild(empty);
 return;
 }
+// Folders (10.250), like the bookshelf's: the top shows the folders, then the sheets in none (未分類).
+if (folderView !== null && sheetFolders().indexOf(folderView) < 0) folderView = null;
+if (folderView === null) {
+var bar = el("div", "sheet-folder-bar");
+var add = el("button", "sheet-btn");
+add.type = "button";
+add.append(icon("folder-plus"), document.createTextNode(" フォルダを作る"));
+add.onclick = function () { folderNameDialog("新しいフォルダ", "", function (name) { addFolder(name); folderView = name; window.renderStudySheets(); }); };
+bar.append(add);
+r.appendChild(bar);
+sheetFolders().forEach(function (name) {
+var n = all.filter(function (x) { return folderOf(x) === name; }).length;
+var row = el("button", "sheet-row sheet-folder-row");
+row.type = "button";
+row.dataset.folder = name;
+var main = el("span", "sheet-row-main");
+main.append(el("span", "sheet-row-title", "📁 " + name), el("span", "sheet-row-meta", n + "枚"));
+row.append(main);
+row.onclick = function () { folderView = name; window.renderStudySheets(); };
+r.appendChild(row);
+});
+} else {
+var fhead = el("div", "sheet-detail-head");
+var up = el("button", "sheet-btn");
+up.type = "button";
+up.append(icon("chevron-left"), document.createTextNode(" すべて"));
+up.onclick = function () { folderView = null; window.renderStudySheets(); };
+var manage = el("button", "sheet-btn");
+manage.type = "button";
+manage.append(icon("more-horizontal"));
+manage.setAttribute("aria-label", "フォルダの管理");
+manage.onclick = function () { folderActions(folderView); };
+fhead.append(up, el("span", "sheet-title", "📁 " + folderView), manage);
+r.appendChild(fhead);
+}
+var list = all.filter(function (x) { return folderOf(x) === (folderView || ""); });
+if (!list.length) r.appendChild(el("p", "sheet-hint", folderView === null ? "フォルダに入っていないシートはありません。" : "このフォルダは空です。シートの「フォルダ」ボタンから入れられます。"));
 list.forEach(function (s) {
 var masks = masksOf(s.text);
 var matched = 0, seen = {};
@@ -328,15 +366,108 @@ meta.push("単語帳に " + matched);
 main.append(el("span", "sheet-row-meta", meta.join(" ・ ")));
 row.append(main);
 row.onclick = function () { openSheetId = s.id; selected = null; window.renderStudySheets();};
+var move = el("button", "sheet-row-del sheet-row-move");
+move.type = "button";
+move.append(icon("folder-input", 16));
+move.title = "フォルダに入れる";
+move.setAttribute("aria-label", (s.title || "無題のシート") + "をフォルダに入れる");
+move.onclick = function () { moveDialog(s); };
 var del = el("button", "sheet-row-del");
 del.type = "button";
 del.append(icon("trash-2", 16));
 del.title = "削除";
 del.setAttribute("aria-label", "削除");
 del.onclick = function () { confirmDelete(s);};
-wrap.append(row, del);
+wrap.append(row, move, del);
 r.appendChild(wrap);
 });
+}
+
+// ---- Folders (10.250) ----
+// The folder names, kept per account ("aiglish_study_sheet_folders_<id>"), plus any a sheet names (so none is lost).
+var foldersKey = function () { return "aiglish_study_sheet_folders_" + uid(); };
+function folderOf(sheet) { return sheet && typeof sheet.folder === "string" ? sheet.folder : ""; }
+function storedFolders() {
+try { var v = JSON.parse(localStorage.getItem(foldersKey()) || "[]"); return Array.isArray(v) ? v.filter(function (x) { return typeof x === "string" && x; }) : []; } catch (e) { return []; }
+}
+function writeFolders(list) {
+try { localStorage.setItem(foldersKey(), JSON.stringify(list)); } catch (e) {}
+if (window.queueBackgroundSave) window.queueBackgroundSave();
+}
+function sheetFolders() {
+var out = storedFolders().slice();
+loadSheets().forEach(function (x) { var f = folderOf(x); if (f && out.indexOf(f) < 0) out.push(f); });
+return out;
+}
+function addFolder(name) { var list = storedFolders(); if (list.indexOf(name) < 0) { list.push(name); writeFolders(list); } }
+function folderNameDialog(title, value, done) {
+var modal = window.openLibraryDialog(title,
+'<input type="text" class="sheet-input" data-sheet-field="folder" maxlength="40" placeholder="例：日本史・英文法" value="' + escapeHtml(value) + '">' +
+'<p class="library-editor-error" role="alert"></p>' +
+'<div class="library-editor-actions"><button type="button" data-library-close>キャンセル</button>' +
+'<button type="button" class="library-editor-primary" data-sheet-folder="ok">OK</button></div>');
+var input = modal.querySelector('[data-sheet-field="folder"]'), error = modal.querySelector(".library-editor-error");
+modal.querySelector('[data-sheet-folder="ok"]').onclick = function () {
+var name = input.value.replace(/\s+/g, " ").trim().slice(0, 40);
+if (!name) { error.textContent = "名前を入れてください。"; return; }
+if (name === "未分類") { error.textContent = "「未分類」は使えません。"; return; }
+if (name !== value && sheetFolders().indexOf(name) >= 0) { error.textContent = "同じ名前のフォルダがあります。"; return; }
+window.closeLibraryDialog();
+done(name);
+};
+}
+function moveDialog(sheet) {
+var current = folderOf(sheet);
+var options = ['<option value="">未分類</option>'].concat(sheetFolders().map(function (f) { return '<option value="' + escapeHtml(f) + '"' + (f === current ? " selected" : "") + ">" + escapeHtml(f) + "</option>"; }));
+options.push('<option value="__new_folder__">＋ 新しいフォルダ…</option>');
+var modal = window.openLibraryDialog("フォルダに入れる",
+'<p class="library-editor-hint">「' + escapeHtml(sheet.title || "無題のシート") + '」</p>' +
+'<select class="sheet-input" data-sheet-field="move">' + options.join("") + '</select>' +
+'<input type="text" class="sheet-input" data-sheet-field="newFolder" maxlength="40" placeholder="新しいフォルダの名前" hidden>' +
+'<p class="library-editor-error" role="alert"></p>' +
+'<div class="library-editor-actions"><button type="button" data-library-close>キャンセル</button>' +
+'<button type="button" class="library-editor-primary" data-sheet-move="ok">入れる</button></div>');
+var select = modal.querySelector('[data-sheet-field="move"]'), fresh = modal.querySelector('[data-sheet-field="newFolder"]'), error = modal.querySelector(".library-editor-error");
+select.onchange = function () { fresh.hidden = select.value !== "__new_folder__"; if (!fresh.hidden) fresh.focus(); };
+modal.querySelector('[data-sheet-move="ok"]').onclick = function () {
+var target = select.value;
+if (target === "__new_folder__") {
+target = fresh.value.replace(/\s+/g, " ").trim().slice(0, 40);
+if (!target || target === "未分類") { error.textContent = "フォルダの名前を入れてください。"; return; }
+addFolder(target);
+}
+sheet.folder = target;
+saveSheets();
+window.closeLibraryDialog();
+window.renderStudySheets();
+};
+}
+function folderActions(name) {
+var count = loadSheets().filter(function (x) { return folderOf(x) === name; }).length;
+var modal = window.openLibraryDialog("📁 " + name,
+'<div class="library-editor-actions sheet-folder-actions"><button type="button" data-sheet-fa="rename">名前を変える</button>' +
+'<button type="button" data-sheet-fa="remove" class="library-editor-danger">フォルダを消す</button><button type="button" data-library-close>閉じる</button></div>' +
+'<p class="library-editor-hint">' + (count ? "消すと、中のシート" + count + "枚は「未分類」に移ります（シートは消えません）。" : "空のフォルダです。") + '</p>');
+modal.querySelector('[data-sheet-fa="rename"]').onclick = function () {
+window.closeLibraryDialog();
+folderNameDialog("フォルダの名前を変える", name, function (next) {
+var names = storedFolders(), at = names.indexOf(name);
+if (at >= 0) names[at] = next; else names.push(next);
+writeFolders(names.filter(function (f, i) { return names.indexOf(f) === i; }));
+loadSheets().forEach(function (x) { if (folderOf(x) === name) x.folder = next; });
+saveSheets();
+folderView = next;
+window.renderStudySheets();
+});
+};
+modal.querySelector('[data-sheet-fa="remove"]').onclick = function () {
+writeFolders(storedFolders().filter(function (f) { return f !== name; }));
+loadSheets().forEach(function (x) { if (folderOf(x) === name) x.folder = ""; });
+saveSheets();
+folderView = null;
+window.closeLibraryDialog();
+window.renderStudySheets();
+};
 }
 
 function confirmDelete(sheet) {
@@ -385,7 +516,8 @@ title: titleInput.value.trim() || parsed.title || now.toLocaleDateString("ja-JP"
 text: parsed.text,
 choices: parsed.choices || {},
 createdAt: now.getTime(),
-open: []
+open: [],
+folder: folderView || ""
 };
 loadSheets().push(sheet);
 saveSheets();

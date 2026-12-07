@@ -104,7 +104,8 @@
         const gate=document.getElementById('auth-gate-screen');if(gate&&getComputedStyle(gate).display!=='none')return false;
         if(manual||window.WordDuel?.isPlaying()||window.WeakReview?.isPlaying()||document.querySelector(".flash-warmup-dialog[open]:not(.warmup-start-ready)"))return true;
         if(currentActiveTabId==='vocab')return visible('vocabBookContents')||visible('workbookContents');
-        if(currentActiveTabId==='reader')return visible('text-reader-view');
+        // (暗記シート, 10.250: a sheet open, or its test, counts like an open text.)
+        if(currentActiveTabId==='reader')return visible('text-reader-view')||(visible('readerSheetSection')&&!!document.querySelector('#studySheetRoot .sheet-body,#studySheetRoot .sheet-quiz-q'));
         return visible('flashcard-play-screen')||!!(window.__loadQuiz&&window.__loadQuiz.active);
     }
     function unlock(){if(release){release();release=null;}if(fallbackLease&&user){try{const key='aiglish_study_lease_'+user,lease=JSON.parse(localStorage.getItem(key)||'null');if(lease&&lease.tab===tabId)localStorage.removeItem(key);}catch(e){}}leader=false;fallbackLease=false;}
