@@ -41,3 +41,15 @@ test("two questions from one sentence never come one after another while another
   // Four from one sentence and two from another: a b a b a a (the best there is), whatever the order given.
   assert.deepEqual(spread([{ group: "b" }, { group: "a" }, { group: "a" }, { group: "a" }, { group: "b" }, { group: "a" }]).map((x) => x.group).join(""), "ababaa");
 });
+
+test("choices the AI did not give: words that look like the answer come first (10.248)", () => {
+  const c = { window: {} };
+  vm.runInNewContext(src.slice(src.indexOf("function scriptOf"), src.indexOf("function buildOptions")) + "\nwindow.like = likeness;", c);
+  const like = c.window.like;
+  const rank = (answer, list) => list.slice().sort((a, b) => like(answer, b) - like(answer, a));
+  assert.equal(rank("寛政の改革", ["新思潮", "享保の改革", "ポルトガル人", "鉄砲"])[0], "享保の改革");
+  assert.deepEqual(rank("田沼意次", ["ポルトガル人", "松平定信", "manuscript"]).slice(0, 1), ["松平定信"]);
+  assert.equal(rank("could", ["国学", "would", "Edo period"])[0], "would");
+  assert.equal(like("鉄砲", "鉄砲伝来"), -Infinity, "a word inside the answer is never a choice");
+  assert.equal(like("鉄砲", "鉄砲"), -Infinity);
+});
