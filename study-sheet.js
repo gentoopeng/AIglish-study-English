@@ -64,6 +64,8 @@ function saveSheets() {
 try { localStorage.setItem(storeKey(), JSON.stringify(loadSheets()));}
 catch (e) { if (window.showToast) window.showToast("保存できませんでした（容量不足の可能性があります）", "error");}
 }
+// Writes a changed sheet back (one of this account's own; a followed folder's sheet keeps its state elsewhere).
+function persist(sheet) { if (sheet && sheet.remote && window.StudySheetFollow) window.StudySheetFollow.saveState(sheet); else saveSheets(); }
 function sheetById(id) { return loadSheets().find(function (s) { return s.id === id;}) || null;}
 function masksOf(text) {
 var out = [], re = /「([^」]+)」/g, m;
@@ -324,12 +326,14 @@ add.onclick = function () { folderNameDialog("新しいフォルダ", "", functi
 bar.append(add);
 r.appendChild(bar);
 sheetFolders().forEach(function (name) {
-var n = all.filter(function (x) { return folderOf(x) === name; }).length;
+var inside = all.filter(function (x) { return folderOf(x) === name; }), n = inside.length;
+var fg = sumGauges(inside.map(gaugeOf));
 var row = el("button", "sheet-row sheet-folder-row");
 row.type = "button";
 row.dataset.folder = name;
 var main = el("span", "sheet-row-main");
-main.append(el("span", "sheet-row-title", "📁 " + name), el("span", "sheet-row-meta", n + "枚"));
+main.append(el("span", "sheet-row-title", "📁 " + name), el("span", "sheet-row-meta", [n + "枚", gaugeText(fg)].filter(Boolean).join(" ・ ")));
+if (fg.total) main.append(gaugeBar(fg));
 row.append(main);
 row.onclick = function () { folderView = name; window.renderStudySheets(); };
 r.appendChild(row);
@@ -363,7 +367,10 @@ var meta = [];
 if (s.createdAt) meta.push(new Date(s.createdAt).toLocaleDateString("ja-JP"));
 meta.push("重要語 " + masks.length);
 meta.push("単語帳に " + matched);
+var g = gaugeOf(s);
+if (g.total) meta.push(gaugeText(g));
 main.append(el("span", "sheet-row-meta", meta.join(" ・ ")));
+if (g.total) main.append(gaugeBar(g));
 row.append(main);
 row.onclick = function () { openSheetId = s.id; selected = null; window.renderStudySheets();};
 var move = el("button", "sheet-row-del sheet-row-move");
@@ -650,6 +657,39 @@ window.renderStudySheets();
 };
 }
 
+// ---- Per-sheet understanding (10.251) ----
+// A sheet keeps its own ○△✕ per hidden word: marks = { word: { s: "ok"|"so"|"bad", at } }. Every hidden word can be
+// rated (a word also in a word book still rates the book too); a test answer marks ok or bad.
+function markOf(sheet, word) {
+var m = sheet && sheet.marks && sheet.marks[word];
+return m && (m.s === "ok" || m.s === "so" || m.s === "bad") ? m.s : "none";
+}
+function setMark(sheet, word, status) {
+if (!sheet) return;
+var marks = sheet.marks && typeof sheet.marks === "object" ? sheet.marks : {};
+if (status === "none") delete marks[word];
+else marks[word] = { s: status, at: Date.now() };
+sheet.marks = marks;
+}
+// The gauge: how many of the sheet's different hidden words are ○, △, ✕ or not rated yet.
+function gaugeOf(sheet) {
+var seen = {}, g = { ok: 0, so: 0, bad: 0, none: 0, total: 0 };
+masksOf(sheet && sheet.text).forEach(function (w) { if (!seen[w]) { seen[w] = 1; g[markOf(sheet, w)]++; g.total++; } });
+return g;
+}
+function sumGauges(list) {
+return list.reduce(function (a, g) { return { ok: a.ok + g.ok, so: a.so + g.so, bad: a.bad + g.bad, none: a.none + g.none, total: a.total + g.total }; }, { ok: 0, so: 0, bad: 0, none: 0, total: 0 });
+}
+function gaugeBar(g) {
+var bar = el("span", "sheet-gauge");
+bar.setAttribute("role", "img");
+bar.setAttribute("aria-label", "理解度 ⚪︎" + g.ok + " △" + g.so + " ✕" + g.bad + " 未" + g.none);
+["ok", "so", "bad", "none"].forEach(function (k) { if (g[k]) { var i = el("i", "sheet-gauge-" + k); i.style.flexGrow = String(g[k]); bar.appendChild(i); } });
+return bar;
+}
+function gaugeText(g) { return g.total ? "⚪︎" + Math.round(g.ok / g.total * 100) + "%" : ""; }
+window.StudySheetMarks = { markOf: markOf, setMark: setMark, gaugeOf: gaugeOf };
+
 function overallClass(w) {
 if (!w ||!w.meanings ||!w.meanings.length) return "st-none";
 if (!w.meanings.some(function (m) { return m.history && m.history.length;})) return "st-none";
@@ -675,14 +715,21 @@ titleBtn.title = "タイトルを変更";
 titleBtn.onclick = function () { renameDialog(sheet);};
 head.append(back, titleBtn);
 r.appendChild(head);
+// The sheet's understanding (10.251), like a word book's gauge.
+var gauge = gaugeOf(sheet);
+if (gauge.total) {
+var gbox = el("div", "sheet-gauge-box");
+gbox.append(gaugeBar(gauge), el("span", "sheet-gauge-text", "⚪︎" + gauge.ok + " △" + gauge.so + " ✕" + gauge.bad + " 未" + gauge.none));
+r.appendChild(gbox);
+}
 // ツールバー
 var bar = el("div", "sheet-toolbar");
 var btnHide = el("button", "sheet-btn", "全部隠す");
 btnHide.type = "button";
-btnHide.onclick = function () { sheet.open = []; saveSheets(); window.renderStudySheets();};
+btnHide.onclick = function () { sheet.open = []; persist(sheet); window.renderStudySheets();};
 var btnShow = el("button", "sheet-btn", "全部出す");
 btnShow.type = "button";
-btnShow.onclick = function () { sheet.open = masks.map(function (_, i) { return i;}); saveSheets(); window.renderStudySheets();};
+btnShow.onclick = function () { sheet.open = masks.map(function (_, i) { return i;}); persist(sheet); window.renderStudySheets();};
 var count = el("span", "sheet-count", openSet.size + " / " + masks.length + " 語を表示中");
 var btnQuiz = el("button", "sheet-btn sheet-btn-primary", "テスト開始");
 btnQuiz.type = "button";
@@ -713,19 +760,19 @@ var idx = occ++;
 var entry = lookupWord(index, word);
 var mask = el("button", "sheet-mask" + (openSet.has(idx)? " open": "") + (entry? " matched": ""));
 mask.type = "button";
-if (openSet.has(idx) && entry) mask.classList.add(overallClass(entry.word));
+if (openSet.has(idx)) { var mk = markOf(sheet, word); if (mk !== "none") mask.classList.add("st-" + mk); else if (entry) mask.classList.add(overallClass(entry.word)); }
 var inner = el("span", "sheet-mask-word", word);
 mask.appendChild(inner);
 (function (maskEl, occIdx, w, ent) {
 maskEl.onclick = function () {
-var s = sheetById(sheet.id);
-if (!s) return;
+var s = sheet;
 var set = new Set(s.open || []);
-if (!set.has(occIdx)) { set.add(occIdx); if (ent) selected = { word: w, entry: ent};}
-else if (ent && !(selected && selected.word === w)) { selected = { word: w, entry: ent};}
-else { set.delete(occIdx); if (selected && selected.word === w) selected = null;}
+// Every word can be rated now (10.251), not only one in a word book.
+if (!set.has(occIdx)) { set.add(occIdx); selected = { word: w, entry: ent};}
+else if (!(selected && selected.word === w)) { selected = { word: w, entry: ent};}
+else { set.delete(occIdx); selected = null;}
 s.open = Array.from(set);
-saveSheets();
+persist(s);
 window.renderStudySheets();
 };
 })(mask, idx, word, entry);
@@ -737,34 +784,38 @@ body.appendChild(lineEl);
 });
 r.appendChild(body);
 // 評価バー
-if (selected && selected.entry) {
-var w = selected.entry.word;
+if (selected) {
 var barEl = el("div", "sheet-ratebar");
 var topRow = el("div", "sheet-rate-top");
 var info = el("div", "sheet-rate-info");
-info.append(el("span", "sheet-rate-word", selected.word), el("span", "sheet-rate-book", selected.entry.bookName));
+info.append(el("span", "sheet-rate-word", selected.word), el("span", "sheet-rate-book", selected.entry ? selected.entry.bookName : "このシート"));
 var btns = el("div", "sheet-rate-btns");
+// The sheet's own mark (and the word book's too, for a word in one).
+var rate = function (status) { setMark(sheet, selected.word, status); persist(sheet); if (selected.entry) rateWord(selected.entry, status); window.renderStudySheets(); };
 [["ok", "⚪︎"], ["so", "△"], ["bad", "✕"]].forEach(function (pair) {
 var b = el("button", "sheet-rate-btn rate-" + pair[0], pair[1]);
 b.type = "button";
-if (w && window.wordOverallStatus && window.wordOverallStatus(w) === pair[0]) b.classList.add("active");
-b.onclick = function () { rateWord(selected.entry, pair[0]); window.renderStudySheets();};
+if (markOf(sheet, selected.word) === pair[0]) b.classList.add("active");
+b.onclick = function () { rate(pair[0]); };
 btns.appendChild(b);
 });
 var clear = el("button", "sheet-rate-btn rate-clear", "消");
 clear.type = "button";
 clear.title = "評価を消す";
-clear.onclick = function () { rateWord(selected.entry, "none"); window.renderStudySheets();};
-var jump = el("button", "sheet-btn sheet-rate-jump", "単語帳で開く");
-jump.type = "button";
-jump.onclick = function () { openInBook(selected.entry);};
+clear.onclick = function () { rate("none"); };
 var close = el("button", "sheet-rate-close", "×");
 close.type = "button";
 close.onclick = function () { selected = null; window.renderStudySheets();};
 btns.append(clear);
 topRow.append(info, close);
 var btnRow = el("div", "sheet-rate-row");
-btnRow.append(btns, jump);
+btnRow.append(btns);
+if (selected.entry) {
+var jump = el("button", "sheet-btn sheet-rate-jump", "単語帳で開く");
+jump.type = "button";
+jump.onclick = function () { openInBook(selected.entry);};
+btnRow.append(jump);
+}
 barEl.append(topRow, btnRow);
 r.appendChild(barEl);
 }
@@ -783,13 +834,10 @@ chip.type = "button";
 chip.append(el("span", "sheet-chip-word", w), el("span", "sheet-chip-book", entry.bookName));
 chip.onclick = function () {
 selected = { word: w, entry: entry};
-var s = sheetById(sheet.id);
-if (s) {
-var set = new Set(s.open || []);
+var set = new Set(sheet.open || []);
 masks.forEach(function (mw, i) { if (mw === w) set.add(i);});
-s.open = Array.from(set);
-saveSheets();
-}
+sheet.open = Array.from(set);
+persist(sheet);
 window.renderStudySheets();
 };
 chips.appendChild(chip);
@@ -918,6 +966,8 @@ q.picked = opt;
 var correct = opt === q.word;
 if (correct) quiz.score++;
 if (q.entry) rateWord(q.entry, correct ? "ok" : "bad");
+var qs = sheetById(quiz.sheetId);
+if (qs) { setMark(qs, q.word, correct ? "ok" : "bad"); persist(qs); }
 }
 function nextQuiz() {
 if (quiz.at < quiz.questions.length - 1) quiz.at++;
