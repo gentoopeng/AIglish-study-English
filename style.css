@@ -3608,3 +3608,9 @@ body.fc-wide-active .fc-swipe-hint{display:none !important;}
 .vocab-card-tail .vocab-sticky-button svg{width:18px;height:18px;stroke-width:2;}
 .vocab-card-tail .vocab-sticky-button[aria-pressed="true"]{color:#e4cc91;}
 .vocab-card-tail :is(.card-edit-btn,.card-delete-btn){height:36px;display:inline-grid;place-items:center;}
+/* Leaving the account (10.249): a guest's way to the login screen, and ログアウト at the end of 設定. */
+.sidebar-item.is-guest-login{color:#a5f3fc;border:1px solid rgba(0,240,255,.35);background:rgba(0,240,255,.08)}
+.settings-account-note{margin:0 0 8px;font-size:12px;color:#cbd5e1}
+.settings-account-note:empty{display:none}
+.settings-logout{width:100%;color:#fda4af!important;border-color:rgba(253,164,175,.45)!important}
+.sidebar-item.is-guest-login[hidden]{display:none!important}
