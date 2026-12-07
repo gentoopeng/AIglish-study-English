@@ -972,7 +972,25 @@ var count = el("span", "sheet-count", openSet.size + " / " + masks.length + " �
 var btnQuiz = el("button", "sheet-btn sheet-btn-primary", "テスト開始");
 btnQuiz.type = "button";
 btnQuiz.onclick = function () { startQuiz(sheet, index); window.renderStudySheets();};
-bar.append(btnHide, btnShow, btnQuiz, count);
+bar.append(btnHide, btnShow);
+// A test stopped half way (10.253): 「続きから」 next to a new one.
+var saved = savedRun(sheet);
+if (saved) {
+var btnResume = el("button", "sheet-btn sheet-btn-primary sheet-btn-resume", saved.answered >= saved.run.questions.length ? "続きから（結果を見る）" : "続きから（" + (saved.answered + 1) + "/" + saved.run.questions.length + "問目）");
+btnResume.type = "button";
+btnResume.onclick = function () { resumeQuiz(sheet, index); window.renderStudySheets(); };
+bar.append(btnResume);
+btnQuiz.className = "sheet-btn";
+btnQuiz.textContent = "最初から";
+}
+bar.append(btnQuiz);
+var past = testsOf(sheet.id).history;
+var btnRecord = el("button", "sheet-btn sheet-btn-record");
+btnRecord.type = "button";
+var lastWhole = past.filter(function (x) { return x.mode !== "wrong"; }).pop();
+btnRecord.append(icon("line-chart"), document.createTextNode(" 記録" + (lastWhole ? "（前回 " + lastWhole.pct + "%）" : "")));
+btnRecord.onclick = function () { historyDialog(sheet); };
+bar.append(btnRecord, count);
 // A followed folder's sheet (10.251): it can be copied to one's own sheets, not shared or changed.
 if (sheet.remote) {
 var btnCopy = el("button", "sheet-btn sheet-btn-copy");
@@ -1211,12 +1229,82 @@ text = (from > 0 ? "…" : "") + text.slice(from, to).trim() + (to < text.length
 }
 return text.replace(mark, "（　　）");
 }
-function startQuiz(sheet, index) {
+// ---- Test records (10.253): a test stopped half way, and the results so far, per sheet ----
+// aiglish_sheet_tests_<id>: { sheetId: { run: { h, count, at, score, ms, mode, questions: [{ word, context, group, options,
+//   picked }] }, history: [{ at, ok, total, pct, ms, mode, wrong: [word] }] } }   (in the cloud save; 30 results a sheet)
+// `h` is the sheet's text hash: a test saved before the text changed is not resumed.
+var testsKey = function () { return "aiglish_sheet_tests_" + uid(); };
+function textHash(t) { var h = 5381; t = String(t || ""); for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+function readTests() {
+try { var v = JSON.parse(localStorage.getItem(testsKey()) || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch (e) { return {}; }
+}
+function testsOf(sheetId) {
+var all = readTests();
+var t = Object.prototype.hasOwnProperty.call(all, sheetId) && all[sheetId] && typeof all[sheetId] === "object" ? all[sheetId] : {};
+return { run: t.run && Array.isArray(t.run.questions) ? t.run : null, history: Array.isArray(t.history) ? t.history.filter(function (x) { return x && Number.isFinite(x.pct); }) : [] };
+}
+function writeTests(sheetId, value) {
+if (oddKey(String(sheetId))) return;
+var all = readTests();
+all[sheetId] = { run: value.run || null, history: (value.history || []).slice(-30), at: Date.now() };
+// At most 200 sheets' records: the ones touched longest ago go first.
+var ids = Object.keys(all);
+if (ids.length > 200) ids.sort(function (a, b) { return (all[a].at || 0) - (all[b].at || 0); }).slice(0, ids.length - 200).forEach(function (id) { delete all[id]; });
+try { localStorage.setItem(testsKey(), JSON.stringify(all)); } catch (e) {}
+if (window.queueBackgroundSave) window.queueBackgroundSave();
+}
+// The test in progress, saved after every answer (stopping or closing the app keeps it).
+function saveRun() {
+if (!quiz) return;
+var sheet = sheetById(quiz.sheetId);
+if (!sheet) return;
+tick();
+var t = testsOf(quiz.sheetId);
+t.run = quiz.graded ? null : { h: textHash(sheet.text), count: quiz.count, at: quiz.at, score: quiz.score, ms: quiz.ms, mode: quiz.mode, questions: quiz.questions.map(function (q) { return { word: q.word, context: q.context, group: q.group, options: q.options, picked: q.picked }; }) };
+writeTests(quiz.sheetId, t);
+}
+// Time spent: counted while answering, a long pause (over 3 minutes) counts as 3 minutes.
+function tick() { if (!quiz) return; var now = Date.now(); quiz.ms = (quiz.ms || 0) + Math.min(180000, Math.max(0, now - (quiz.tick || now))); quiz.tick = now; }
+function savedRun(sheet) {
+var run = testsOf(sheet.id).run;
+if (!run || run.h !== textHash(sheet.text) || !run.questions.length) return null;
+var answered = run.questions.filter(function (q) { return q && q.picked; }).length;
+return { run: run, answered: answered }; // all answered: stopped before 結果を見る, the results come next
+}
+function resumeQuiz(sheet, index) {
+var saved = savedRun(sheet);
+if (!saved) return startQuiz(sheet, index);
+var r = saved.run;
+quiz = { sheetId: sheet.id, count: r.count, mode: r.mode === "wrong" ? "wrong" : "all", at: Math.min(Math.max(0, r.at | 0), r.questions.length - 1), score: r.score | 0, ms: Number(r.ms) || 0, tick: Date.now(), graded: false,
+questions: r.questions.map(function (q) { return { word: String(q.word), context: String(q.context || ""), group: String(q.group || ""), options: Array.isArray(q.options) ? q.options.map(String) : [String(q.word)], picked: q.picked ? String(q.picked) : null, entry: lookupWord(index, String(q.word)) }; }) };
+// Stopped on an answered question: go on to the next one.
+if (quiz.questions[quiz.at].picked) nextQuiz();
+// (A run saved with an unanswered question before its place: go back to the first one left.)
+var left = quiz.questions.findIndex(function (q) { return !q.picked; });
+if (!quiz.graded && left >= 0 && left < quiz.at) quiz.at = left;
+}
+// The results: the score kept with the ones before (for the graph and the comparison).
+function finishQuiz() {
+tick();
+var total = quiz.questions.length;
+var wrong = quiz.questions.filter(function (q) { return q.picked !== q.word; }).map(function (q) { return q.word; });
+var t = testsOf(quiz.sheetId);
+var before = t.history.filter(function (x) { return x.mode !== "wrong"; });
+quiz.previous = before.length ? before[before.length - 1] : null;
+quiz.best = before.reduce(function (m, x) { return Math.max(m, x.pct); }, -1);
+quiz.result = { at: Date.now(), ok: quiz.score, total: total, pct: total ? Math.round(quiz.score / total * 100) : 0, ms: Math.round(quiz.ms || 0), mode: quiz.mode, wrong: wrong.slice(0, 100) };
+t.history.push(quiz.result);
+t.run = null;
+writeTests(quiz.sheetId, t);
+}
+function startQuiz(sheet, index, only) {
 var count = quizCount();
 var seen = {}, words = [];
 masksOf(sheet.text).forEach(function (w) { if (!seen[w]) { seen[w] = 1; words.push(w);} });
+// "間違えた問題だけ": only these words are asked (the choices still come from the whole sheet).
+var asked = only && only.length ? words.filter(function (w) { return only.indexOf(w) >= 0; }) : words;
 var lines = String(sheet.text).split(/\r?\n/);
-var questions = words.map(function (w) {
+var questions = asked.map(function (w) {
 var li = lines.findIndex(function (l) { return l.indexOf("「" + w + "」") >= 0;});
 var line = li >= 0 ? lines[li] : "";
 var context = quizContext(line, w);
@@ -1224,7 +1312,8 @@ var entry = lookupWord(index, w);
 var sentence = String(line).split(/(?<=[。．！？!?])|(?<=\.)\s+/).find(function (t) { return t.indexOf("「" + w + "」") >= 0;}) || "";
 return { word: w, entry: entry, context: context, group: li + ":" + sentence, options: buildOptions(sheet, index, w, entry, count, words), picked: null };
 });
-quiz = { sheetId: sheet.id, count: count, questions: spread(shuffle(questions)), at: 0, graded: false, score: 0 };
+quiz = { sheetId: sheet.id, count: count, mode: only && only.length ? "wrong" : "all", questions: spread(shuffle(questions)), at: 0, graded: false, score: 0, ms: 0, tick: Date.now() };
+saveRun();
 }
 // Questions from the same sentence do not come one after another (the one just answered would show the next one's
 // answer): each next question is taken from another sentence while there is one.
@@ -1249,10 +1338,11 @@ if (correct) quiz.score++;
 if (q.entry) rateWord(q.entry, correct ? "ok" : "bad");
 var qs = sheetById(quiz.sheetId);
 if (qs) { setMark(qs, q.word, correct ? "ok" : "bad"); persist(qs); }
+saveRun();
 }
 function nextQuiz() {
-if (quiz.at < quiz.questions.length - 1) quiz.at++;
-else quiz.graded = true;
+if (quiz.at < quiz.questions.length - 1) { quiz.at++; saveRun(); }
+else if (!quiz.graded) { quiz.graded = true; finishQuiz(); }
 }
 window.StudySheetQuiz = { context: quizContext, spread: spread };
 function renderQuiz(r, sheet, index) {
@@ -1260,8 +1350,9 @@ r.innerHTML = "";
 var head = el("div", "sheet-detail-head");
 var back = el("button", "sheet-btn");
 back.type = "button";
-back.append(icon("chevron-left"), document.createTextNode(" やめる"));
-back.onclick = function () { quiz = null; window.renderStudySheets(); };
+back.append(icon("chevron-left"), document.createTextNode(quiz.graded ? " 戻る" : " 中断"));
+// Stopping keeps the test: 「続きから」 on the sheet starts it again where it was.
+back.onclick = function () { if (!quiz.graded) saveRun(); quiz = null; window.renderStudySheets(); };
 var title = el("span", "sheet-title", "テスト：" + (sheet.title || "無題のシート"));
 head.append(back, title);
 r.appendChild(head);
@@ -1318,20 +1409,103 @@ next.onclick = function () { nextQuiz(); window.renderStudySheets(); };
 foot.appendChild(next);
 }
 } else {
-var pct = quiz.questions.length? Math.round(quiz.score / quiz.questions.length * 100): 0;
-var banner = el("div", "sheet-quiz-score", "スコア " + quiz.score + " / " + quiz.questions.length + "（" + pct + "%）");
-var note = el("p", "sheet-hint", "単語帳にある語は、正解=⚪︎・不正解=✕として単語帳に反映しました。");
-r.append(banner, note);
-quiz.questions.forEach(function (q, qi) { r.appendChild(card(q, qi, true)); });
+var res = quiz.result || { ok: quiz.score, total: quiz.questions.length, pct: 0, ms: 0, wrong: [] };
+var banner = el("div", "sheet-quiz-score sheet-quiz-result");
+banner.append(el("span", "sheet-quiz-pct", res.pct + "%"), el("span", "sheet-quiz-of", "正解 " + res.ok + " / " + res.total + (res.ms ? " ・ " + duration(res.ms) : "") + (quiz.mode === "wrong" ? " ・ 間違えた問題だけ" : "")));
+// Compared with the test before (whole tests only) and the best so far.
+if (quiz.mode !== "wrong" && quiz.previous) {
+var diff = res.pct - quiz.previous.pct;
+banner.append(el("span", "sheet-quiz-diff " + (diff > 0 ? "is-up" : diff < 0 ? "is-down" : ""), "前回 " + quiz.previous.pct + "% → 今回 " + res.pct + "%（" + (diff > 0 ? "+" : "") + diff + "）"));
+}
+if (quiz.mode !== "wrong" && quiz.best >= 0) banner.append(el("span", "sheet-quiz-best", res.pct > quiz.best ? "自己ベスト更新！" : "自己ベスト " + quiz.best + "%"));
+r.append(banner);
+var hist = testsOf(quiz.sheetId).history.filter(function (x) { return x.mode !== "wrong"; });
+if (hist.length >= 2) r.appendChild(scoreChart(hist));
+r.appendChild(el("p", "sheet-hint", "単語帳にある語は、正解=⚪︎・不正解=✕として単語帳に反映しました。"));
+// The questions answered wrong first; all of them on request.
+var wrongQs = quiz.questions.filter(function (q) { return q.picked !== q.word; });
+r.appendChild(el("p", "sheet-section-label", wrongQs.length ? "間違えた問題（" + wrongQs.length + "）" : "全問正解です"));
+wrongQs.forEach(function (q) { r.appendChild(card(q, quiz.questions.indexOf(q), true)); });
+if (wrongQs.length < quiz.questions.length) {
+var showAll = el("button", "sheet-btn sheet-quiz-all", "全問を見る");
+showAll.type = "button";
+showAll.onclick = function () {
+showAll.remove();
+quiz.questions.forEach(function (q, qi) { if (q.picked === q.word) foot.before(card(q, qi, true)); });
+};
+r.appendChild(showAll);
+}
 var again = el("button", "sheet-btn", "もう一度");
 again.type = "button";
 again.onclick = function () { startQuiz(sheet, index); window.renderStudySheets(); };
+if (wrongQs.length) {
+var retry = el("button", "sheet-btn sheet-quiz-retry", "間違えた問題だけ");
+retry.type = "button";
+retry.onclick = function () { startQuiz(sheet, index, wrongQs.map(function (q) { return q.word; })); window.renderStudySheets(); };
+foot.append(retry);
+}
 var done = el("button", "sheet-btn sheet-btn-primary", "シートに戻る");
 done.type = "button";
 done.onclick = function () { quiz = null; window.renderStudySheets(); };
 foot.append(again, done);
 }
 r.appendChild(foot);
+}
+
+function duration(ms) { var s = Math.round(ms / 1000); return s < 60 ? s + "秒" : Math.floor(s / 60) + "分" + (s % 60 ? (s % 60) + "秒" : ""); }
+// The scores of the whole tests, oldest to newest (the last 20), as a line on a 0–100% grid. Numbers only go into it.
+function scoreChart(list) {
+var pts = list.slice(-20), W = 300, H = 120, L = 28, R = 8, T = 10, B = 18;
+var x = function (i) { return L + (pts.length === 1 ? (W - L - R) / 2 : i * (W - L - R) / (pts.length - 1)); };
+var y = function (p) { return T + (100 - Math.max(0, Math.min(100, p))) * (H - T - B) / 100; };
+var NS = "http://www.w3.org/2000/svg";
+var svg = document.createElementNS(NS, "svg");
+svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+svg.setAttribute("class", "sheet-chart");
+svg.setAttribute("role", "img");
+svg.setAttribute("aria-label", "正答率の記録：" + pts.map(function (p) { return p.pct + "%"; }).join("、"));
+var add = function (tag, attrs, text) { var n = document.createElementNS(NS, tag); Object.keys(attrs).forEach(function (k) { n.setAttribute(k, String(attrs[k])); }); if (text != null) n.textContent = text; svg.appendChild(n); return n; };
+[0, 50, 100].forEach(function (g) { add("line", { x1: L, x2: W - R, y1: y(g), y2: y(g), class: "sheet-chart-grid" }); add("text", { x: L - 4, y: y(g) + 3, "text-anchor": "end", class: "sheet-chart-axis" }, g + "%"); });
+add("polyline", { points: pts.map(function (p, i) { return x(i) + "," + y(p.pct); }).join(" "), class: "sheet-chart-line" });
+pts.forEach(function (p, i) {
+add("circle", { cx: x(i), cy: y(p.pct), r: i === pts.length - 1 ? 4 : 3, class: "sheet-chart-dot" + (i === pts.length - 1 ? " is-last" : "") });
+if (i === pts.length - 1 || pts.length <= 8) add("text", { x: x(i), y: y(p.pct) - 7, "text-anchor": "middle", class: "sheet-chart-label" }, p.pct + "%");
+});
+add("text", { x: L, y: H - 4, class: "sheet-chart-axis" }, "1回目");
+if (pts.length > 1) add("text", { x: W - R, y: H - 4, "text-anchor": "end", class: "sheet-chart-axis" }, (list.length) + "回目");
+var box = el("div", "sheet-chart-box");
+box.appendChild(svg);
+return box;
+}
+// 記録: the graph, the recent results and the words missed most often.
+function historyDialog(sheet) {
+var hist = testsOf(sheet.id).history;
+var modal = window.openLibraryDialog("記録：" + (sheet.title || "無題のシート"), '<div data-sheet-history></div><div class="library-editor-actions"><button type="button" data-library-close>閉じる</button></div>');
+var box = modal.querySelector("[data-sheet-history]");
+var whole = hist.filter(function (x) { return x.mode !== "wrong"; });
+if (!hist.length) { box.appendChild(el("p", "sheet-hint", "まだ記録がありません。テストを最後まで解くと、ここに残ります。")); return; }
+if (whole.length) {
+var best = whole.reduce(function (m, x) { return Math.max(m, x.pct); }, 0), avg = Math.round(whole.reduce(function (a, x) { return a + x.pct; }, 0) / whole.length);
+box.appendChild(el("p", "sheet-history-sum", whole.length + "回 ・ 最高 " + best + "% ・ 平均 " + avg + "% ・ 前回 " + whole[whole.length - 1].pct + "%"));
+box.appendChild(scoreChart(whole));
+}
+// The words missed most (in the last 10 results).
+var miss = {};
+hist.slice(-10).forEach(function (x) { (x.wrong || []).forEach(function (w) { if (typeof w === "string" && !oddKey(w)) miss[w] = (miss[w] || 0) + 1; }); });
+var top = Object.keys(miss).sort(function (a, b) { return miss[b] - miss[a]; }).slice(0, 8);
+if (top.length) {
+box.appendChild(el("p", "sheet-section-label", "よく間違える語"));
+var chips = el("div", "sheet-history-miss");
+top.forEach(function (w) { chips.appendChild(el("span", "sheet-history-chip", w + " ×" + miss[w])); });
+box.appendChild(chips);
+}
+box.appendChild(el("p", "sheet-section-label", "最近の結果"));
+var list = el("ol", "sheet-history-list");
+hist.slice(-10).reverse().forEach(function (x) {
+var d = new Date(x.at);
+list.appendChild(el("li", "", (d.getMonth() + 1) + "/" + d.getDate() + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + "　" + x.pct + "%（" + x.ok + "/" + x.total + "）" + (x.ms ? "　" + duration(x.ms) : "") + (x.mode === "wrong" ? "　間違えた問題だけ" : "")));
+});
+box.appendChild(list);
 }
 
 function openInBook(entry) {

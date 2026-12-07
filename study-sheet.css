@@ -96,3 +96,24 @@
 .sheet-section-label { font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--text-sub); margin: 14px 0 0; }
 .sheet-follow-row .sheet-row-title { color: #bae6fd; }
 .sheet-folder-preview { margin: 6px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.7; color: var(--text-sub); }
+/* Test results and records (10.253) */
+.sheet-quiz-result { display: grid; gap: 4px; justify-items: center; }
+.sheet-quiz-pct { font-size: 34px; font-weight: 900; line-height: 1.1; }
+.sheet-quiz-of { font-size: 12px; font-weight: 600; color: var(--text-sub); }
+.sheet-quiz-diff { font-size: 13px; font-weight: 700; color: var(--text-sub); }
+.sheet-quiz-diff.is-up { color: #6ee7b7; }
+.sheet-quiz-diff.is-down { color: #fca5a5; }
+.sheet-quiz-best { font-size: 12px; color: #fde68a; }
+.sheet-quiz-all { width: 100%; margin-top: 8px; }
+.sheet-chart-box { margin: 8px 0; padding: 8px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.03); }
+.sheet-chart { display: block; width: 100%; height: auto; }
+.sheet-chart-grid { stroke: rgba(255,255,255,.12); stroke-width: 1; }
+.sheet-chart-axis { fill: var(--text-sub, #94a3b8); font-size: 9px; }
+.sheet-chart-line { fill: none; stroke: #38bdf8; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.sheet-chart-dot { fill: #0f172a; stroke: #38bdf8; stroke-width: 2; }
+.sheet-chart-dot.is-last { fill: #38bdf8; }
+.sheet-chart-label { fill: #e2e8f0; font-size: 9px; font-weight: 700; }
+.sheet-history-sum { margin: 0 0 6px; font-size: 13px; font-weight: 700; }
+.sheet-history-miss { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.sheet-history-chip { padding: 3px 8px; border-radius: 999px; font-size: 12px; background: rgba(248,113,113,.15); color: #fecaca; }
+.sheet-history-list { margin: 6px 0 0; padding-left: 20px; font-size: 12px; line-height: 1.8; color: var(--text-sub); }
