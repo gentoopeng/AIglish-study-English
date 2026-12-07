@@ -41,16 +41,16 @@ const { chromium } = require("playwright"), assert = require("node:assert/strict
 
     // Add two photos.
     await dlg.locator("[data-add]").setInputFiles([file, file]);
-    await page.waitForFunction(() => document.querySelectorAll("#adminBackgroundsDialog .admin-background-row").length === 2);
+    await page.waitForFunction(() => document.querySelectorAll("#adminBackgroundsDialog [data-list] .admin-background-row").length === 2);
     const stored = await page.evaluate(() => BackgroundCatalog.readCache().backgrounds.map((b) => [b.id.startsWith("shared-"), /^data:image\/jpeg;base64,/.test(b.image), /^data:image\/jpeg;base64,/.test(b.preview), b.image.length < 1000000]));
     assert.deepEqual(stored, [[true, true, true, true], [true, true, true, true]]);
 
     // Delete one: the first press only asks again; the second removes it.
-    const del = dlg.locator(".admin-background-row button").first();
+    const del = dlg.locator("[data-list] .admin-background-row button").first();
     await del.click();
-    assert.equal(await dlg.locator(".admin-background-row").count(), 2);
+    assert.equal(await dlg.locator("[data-list] .admin-background-row").count(), 2);
     await del.click();
-    await page.waitForFunction(() => document.querySelectorAll("#adminBackgroundsDialog .admin-background-row").length === 1);
+    await page.waitForFunction(() => document.querySelectorAll("#adminBackgroundsDialog [data-list] .admin-background-row").length === 1);
     assert.equal(await page.evaluate(() => window.__published.at(-1).remove.length), 1);
 
     // The ones shipped with the app are never in this list, and closing the admin tools closes this too.
@@ -61,7 +61,8 @@ const { chromium } = require("playwright"), assert = require("node:assert/strict
     await page.locator('.admin-players-dialog [data-close]').click({ force: true }).catch(() => {});
     await page.evaluate(() => document.querySelector(".admin-players-dialog")?.close());
     await page.waitForFunction(() => document.getElementById("adminBackgroundsDialog").open === false);
-    // Once the admin rights are off, publishing is refused.
+    // Once the admin rights are off (the close event runs a moment after the dialog closes), publishing is refused.
+    await page.waitForFunction(() => window.isAdmin === false, null, { timeout: 5000 });
     assert.equal(await page.evaluate(() => BackgroundCatalog.publish({ remove: ["x"] }).then(() => "ok", () => "refused")), "refused");
     assert.deepEqual(errors, []);
     console.log("admin backgrounds smoke passed");

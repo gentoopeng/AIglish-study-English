@@ -166,7 +166,7 @@ async function refresh(){
  const staked=confirmButton('全員の今日の賭け済み額を0に戻す','もう一度押すと、全員の今日の賭け済み額が0に戻ります',()=>resetStaked(null),'戻しました。各端末が、次にカジノを開いたときに反映します。');staked.className='admin-casino-reset';
  // Stamps: the store with the 運営's tools (what waits for approval, approve / reject, stop, remove). The 運営's rights are on only while this dialog is open, so the store is opened from here.
  const backgrounds=element('button','背景の追加・削除');backgrounds.type='button';backgrounds.className='admin-backgrounds-button';backgrounds.onclick=()=>{try{backgroundTool();}catch(error){message(error.message);}};
- const songs=element('button','曲の追加・削除');songs.type='button';songs.className='admin-backgrounds-button admin-music-button';songs.onclick=()=>{try{musicTool();}catch(error){message(error.message);}};
+ const songs=element('button','曲の追加・削除');songs.type='button';songs.className='admin-music-button';songs.onclick=()=>{try{musicTool();}catch(error){message(error.message);}};
  const stamps=element('button','スタンプの審査・管理');stamps.type='button';stamps.className='admin-stamps-button';stamps.onclick=()=>{try{guard();if(!window.Stamps)throw Error('スタンプを使えません。');window.Stamps.store();}catch(error){message(error.message);}};
  const perPlayer=element('button','すごろくビンゴのボールをプレイヤーごとに消す');perPlayer.type='button';perPlayer.className='admin-sugoroku-players-button';perPlayer.onclick=ballsByPlayer;
  body.append(refresh,books,notices,sent,stamps,backgrounds,songs,bingo,perPlayer,gate,tester,staked);message('プレイヤーを読み込み中…');
