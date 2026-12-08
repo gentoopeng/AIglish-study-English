@@ -24,7 +24,7 @@ async function load(group,{signal,now=Date.now()}={}){
    const missing=recent.filter(item=>!summary(item.data));
    if(missing.length){const extras=await read(':batchGet',{documents:missing.map(item=>item.document.name),mask:{fieldPaths:legacy}});const byName=new Map(extras.filter(item=>item.found).map(item=>[item.found.name,fields(item.found.fields)]));for(const item of missing)Object.assign(item.data,byName.get(item.document.name)||{});}
   }
-  recent.forEach(item=>root.ProfileIdentityCache?.remember(item.id,item.data));
+  recent.forEach(item=>{if(root.SelfIdentity)item.data=root.SelfIdentity.patch(item.id,item.data);root.ProfileIdentityCache?.remember(item.id,item.data);});
   result.push(...recent.map(({id,data})=>({id,data})));cursor=page[page.length-1];
   if(page.length<20)break;
   await new Promise(resolve=>setTimeout(resolve,0));

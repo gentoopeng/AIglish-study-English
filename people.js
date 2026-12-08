@@ -313,6 +313,7 @@
   // Everyone follows the same rule since 10.241: the old "friends stay listed even when
   // quiet" exception went away with the friend feature.
   function makePerson(id, data) {
+    data = window.SelfIdentity?.patch(id, data) ?? data; // (10.257) this player: the name and look of this device
     const stats = window.StudyTimeModel.readStats(data),
       time = timestamp(data.lastActiveAt || stats.lastLoginAt || data.lastLoginAt || data.updatedAt);
     if (!(time > 0 && time <= Date.now() && Date.now() - time <= WEEK)) return null;

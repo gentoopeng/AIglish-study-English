@@ -179,7 +179,7 @@
         likes = Object.keys(item.reactions || {}).length,
         liked = !!item.reactions?.[account],
         react = document.createElement("button"),
-        name = state.group.members?.[item.owner]?.name || item.name || "";
+        name = window.SelfIdentity?.name(item.owner, state.group.members?.[item.owner]?.name || item.name || "") ?? (state.group.members?.[item.owner]?.name || item.name || "");
       row.className = "group-chat-event";
       text.textContent = (name ? name + " · " : "") + item.text;
       time.textContent = clock(item.sentAt);
@@ -221,10 +221,11 @@
         const row = document.createElement("article");
         row.className =
           "group-chat-message" + (item.ownerId === account ? " is-self" : "");
-        const name =
+        const stored =
             state.group.members?.[item.ownerId]?.name ||
             item.name ||
             item.ownerId,
+          name = window.SelfIdentity?.name(item.ownerId, stored) ?? stored,
           copy = document.createElement("div"),
           author = document.createElement("small"),
           body = document.createElement("p"),

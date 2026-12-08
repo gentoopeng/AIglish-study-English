@@ -6000,3 +6000,21 @@ Fix:
 Tests（意図した変更のあとで古くなっていたもの）:
 - casino / sugoroku / sugoroku-shared（10.188 で SUPER JACKPOT が 30,000 から・2%）、sugoroku（10.226 で「あと◯マス」）、notices / personal-notices（10.178 でボーナスが上、10.194 でお知らせは1回だけ）、people / pwa-directory-background（10.241 でフレンドをやめた：昔のフレンドは一覧に残らない）、vocab-master-recovery（10.242 でカードのふちの描き方）、cloud-usage-admin（データとバックアップは設定に移った）。
 - まだ通らないもの：friends / people-friends / people-recent（10.241 でなくなったフレンドの画面のテスト。消すかどうかはオーナーに確認）、reader-shelf-sync（同じ端末にほかのアカウントの本棚があるときの扱い。以前から）、daifugo（時間切れ。以前から）、reader-questions・term-battle（main でもときどき落ちる）。
+
+## 10.257.00.00 — 自分の名前を、どこでも最新に
+
+What the user saw:
+- 自分の名前が、場所によって違っていた（メニュー・ステータス・ユーザー一覧・ランキング・グループなど）。
+
+Cause:
+- 名前の出どころが3つあった。端末のプロフィール（`nickname`、いちばん新しい）、クラウドの `playerName`（同期が済むまで古い。ほかの端末で変えた分はまだ読んでいないことも）、一覧を読んだときのコピー（プロフィールの写真・名前のキャッシュ、グループの参加者の名前など、その時の名前を持ったまま）。
+- メニューとステータスは端末の名前を、ユーザー一覧・ランキング・「一緒に勉強中」・グループはクラウドやコピーの名前を使っていた。
+- 古いクラウド保存を戻すと、そこに入っていた名前（`myName`）がいったん使われていた。
+
+Fix:
+- profile.js: `SelfIdentity.patch(id, data)` を追加。自分の行だけ、名前・名前の色・フレーム・写真をこの端末の今のものに置きかえる（ほかの人はそのまま）。`SelfIdentity.name(id, 名前)` はグループの参加者の名前用。
+- 自分の行が入ってくる所で使う：user-directory.js（scan / recent / byIds）、ranking-query.js、people.js（一覧と、いま勉強中の人のライブ更新）、friends.js（「一緒に勉強中」）、ranking.js、profile-identity-cache.js（自分は常に今の名前）、group-chat.js、study-groups.js。
+- save-system.js: クラウド保存を戻したあと、プロフィールの名前（時刻つき）を当て直す。
+- status-board.js は 10.256 で名前の変化で描き直すようにしてある。
+
+Tests: `tests/self-name.smoke.cjs`（クラウドに古い名前が残っていても、メニュー・ステータス・ユーザー一覧・名前のキャッシュ・グループの参加者で新しい名前、ほかの人の名前は変わらない）。ranking-sync（自分の行は端末の名前）を合わせた。

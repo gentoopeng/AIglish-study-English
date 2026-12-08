@@ -16,7 +16,7 @@ function scan(visit,isCurrent=()=>true){
    let timer;const snapshot=await Promise.race([window.fbGetDocs(ref),new Promise((_,reject)=>timer=setTimeout(()=>reject(Error('通信が完了しませんでした。')),Math.max(1,expires-Date.now())))]).finally(()=>clearTimeout(timer));
    if(!active())throw Error('読み込みを中止しました。');
    const docs=snapshot.docs||[];if(!snapshot.docs)snapshot.forEach(doc=>docs.push(doc));
-   for(const doc of docs){if(!active())throw Error('読み込みを中止しました。');const data=doc.data();window.ProfileIdentityCache?.remember(doc.id,data);await visit(doc.id,data);await new Promise(resolve=>setTimeout(resolve,0));}
+   for(const doc of docs){if(!active())throw Error('読み込みを中止しました。');const data=window.SelfIdentity?.patch(doc.id,doc.data())??doc.data();window.ProfileIdentityCache?.remember(doc.id,data);await visit(doc.id,data);await new Promise(resolve=>setTimeout(resolve,0));}
    cursor=docs[docs.length-1];if(!paged||docs.length<10)break;
   }while(active());
   if(!active())throw Error('通信が完了しませんでした。');
@@ -42,7 +42,7 @@ async function recent(since,ids=[],{signal,fields}={}){
   const structuredQuery={from:[{collectionId:'users'}],select,where:{fieldFilter:{field:{fieldPath:'lastActiveAt'},op:'GREATER_THAN_OR_EQUAL',value:{stringValue:from}}},orderBy:[{field:{fieldPath:'lastActiveAt'},direction:'ASCENDING'},{field:{fieldPath:'__name__'},direction:'ASCENDING'}],limit:50};
   if(cursor)structuredQuery.startAt={values:[cursor.fields.lastActiveAt,{referenceValue:cursor.name}],before:false};
   const page=(await read(':runQuery',{structuredQuery})).filter(item=>item.document).map(item=>item.document);
-  for(const document of page){const id=document.name.split('/').pop(),data=decode(document.fields);if(mask===LIST_FIELDS)window.ProfileIdentityCache?.remember(id,data);found.set(id,data);}
+  for(const document of page){const id=document.name.split('/').pop(),data=window.SelfIdentity?.patch(id,decode(document.fields))??decode(document.fields);if(mask===LIST_FIELDS)window.ProfileIdentityCache?.remember(id,data);found.set(id,data);}
   cursor=page[page.length-1];
   if(page.length<50)break;
  }while(!signal?.aborted);
@@ -50,7 +50,7 @@ async function recent(since,ids=[],{signal,fields}={}){
  if(missing.length&&!signal?.aborted){
   const root='projects/'+project+'/databases/(default)/documents/users/';
   const extras=await read(':batchGet',{documents:missing.map(id=>root+encodeURIComponent(id)),mask:{fieldPaths:mask}});
-  for(const item of extras)if(item.found){const id=decodeURIComponent(item.found.name.split('/').pop()),data=decode(item.found.fields);if(mask===LIST_FIELDS)window.ProfileIdentityCache?.remember(id,data);found.set(id,data);}
+  for(const item of extras)if(item.found){const id=decodeURIComponent(item.found.name.split('/').pop()),data=window.SelfIdentity?.patch(id,decode(item.found.fields))??decode(item.found.fields);if(mask===LIST_FIELDS)window.ProfileIdentityCache?.remember(id,data);found.set(id,data);}
  }
  if(signal?.aborted)throw new DOMException('中止しました','AbortError');
  return [...found].map(([id,data])=>({id,data}));
@@ -64,7 +64,7 @@ async function byIds(ids,{signal,fields}={}){
  const base='https://firestore.googleapis.com/v1/projects/'+project+'/databases/(default)/documents',root='projects/'+project+'/databases/(default)/documents/users/';
  const request=async body=>{const response=await fetch(base+':batchGet',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal});const data=await response.json();if(!response.ok||!Array.isArray(data)){const error=Error(data.error?.message||'ユーザーを取得できませんでした。');error.code=response.status===429?'resource-exhausted':data.error?.status;throw error;}return data;};
  const read=window.FirestoreReadGuard?.wrap?.(request)||request,out=[];
- for(let i=0;i<list.length;i+=100){const items=await read({documents:list.slice(i,i+100).map(id=>root+encodeURIComponent(id)),mask:{fieldPaths:fields}});for(const item of items)if(item.found)out.push({id:decodeURIComponent(item.found.name.split('/').pop()),data:decode(item.found.fields)});}
+ for(let i=0;i<list.length;i+=100){const items=await read({documents:list.slice(i,i+100).map(id=>root+encodeURIComponent(id)),mask:{fieldPaths:fields}});for(const item of items)if(item.found){const id=decodeURIComponent(item.found.name.split('/').pop());out.push({id,data:window.SelfIdentity?.patch(id,decode(item.found.fields))??decode(item.found.fields)});}}
  return out;
 }
 window.UserDirectory={scan,recent,byIds};
