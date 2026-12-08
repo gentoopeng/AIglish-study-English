@@ -66,7 +66,8 @@ const { chromium } = require("playwright"),
     await signIn();
     await page.locator("#nav-community").click();
     await page.getByRole("button", { name: "最近の人のプロフィール" }).waitFor();
-    await page.getByRole("button", { name: "昔のフレンドのプロフィール" }).waitFor();
+    // (10.241 retired friends: a friend quiet for a month is no longer looked up or listed)
+    assert.equal(await page.getByRole("button", { name: "昔のフレンドのプロフィール" }).count(), 0);
     assert.equal(await page.getByRole("button", { name: "消えた人のプロフィール" }).count(), 0);
     assert.equal(await page.evaluate(() => window.__scans), 0);
     // One query: active this week, only the list's fields, 50 a page.
@@ -80,9 +81,8 @@ const { chromium } = require("playwright"),
     const fields = q.select.fields.map((f) => f.fieldPath);
     assert.ok(fields.includes("playerName") && fields.includes("avatar"));
     assert.ok(!fields.includes("saves") && !fields.includes("wordMemory"));
-    // The quiet friend comes from one batch read of just that user.
-    assert.equal(gets.length, 1);
-    assert.deepEqual(gets[0].documents, ["projects/test-proj/databases/(default)/documents/users/friend-old"]);
+    // No batch read for quiet friends any more.
+    assert.equal(gets.length, 0);
 
     // Next launch: the list kept on the device shows at once, before the cloud answers.
     let release;
@@ -95,7 +95,7 @@ const { chromium } = require("playwright"),
     await signIn();
     await page.locator("#nav-community").click();
     await page.getByRole("button", { name: "最近の人のプロフィール" }).waitFor({ timeout: 3000 });
-    assert.equal(await page.locator("#usersCount").innerText(), "2人");
+    assert.equal(await page.locator("#usersCount").innerText(), "1人");
     assert.equal(queries.length, 2);
     release();
     await page.waitForFunction(() => !document.getElementById("usersStatus")?.textContent);
