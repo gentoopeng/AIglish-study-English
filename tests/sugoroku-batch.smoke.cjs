@@ -50,7 +50,7 @@ const SAVE = "aiglish_sugoroku_GUEST-000_practice";
       page.evaluate(
         ([name, at, extra]) => {
           const s = JSON.parse(localStorage.getItem(name)) || window.SugorokuModel.newState();
-          Object.assign(s, { pos: at - 1, pending: null, queue: [], bonus: [], items: [], hell: 0, jpWait: [] }, extra);
+          Object.assign(s, { pos: at - 1, pending: null, queue: [], bonus: [], items: [], hell: 0, jpWait: [], layout: undefined }, extra);
           localStorage.setItem(name, JSON.stringify(s));
         },
         [SAVE, rules.eventAt, extra],
@@ -88,7 +88,8 @@ const SAVE = "aiglish_sugoroku_GUEST-000_practice";
     // ---- Three rolls: onto the ★ square (the dice game), then two quiet ×0 squares ------------------
     const before = await saved(),
       chips0 = await chips();
-    await fix([0, 1, 0, rules.zero, 0, rules.zero]);
+    // (10.262: the die 2 then 4, onto the next two roulette squares: the square right after the ★ is a ＋ one)
+    await fix([0, 1, 1, rules.zero, 3, rules.zero]);
     await screen.locator('[data-sg-batch="go"]').click();
     await screen.locator('[data-sg-batch="next"]').waitFor({ timeout: 30000 });
     const after = await saved();
@@ -125,7 +126,7 @@ const SAVE = "aiglish_sugoroku_GUEST-000_practice";
       el.value = "2";
       el.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await fix([0, 1, 0, rules.zero]);
+    await fix([0, 1, 1, rules.zero]);
     await screen.locator('[data-sg-batch="go"]').click();
     await screen.locator('[data-sg-batch="next"]').waitFor({ timeout: 30000 });
     assert.equal((await saved()).queue.length, 1);

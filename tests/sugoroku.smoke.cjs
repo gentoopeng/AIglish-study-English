@@ -234,7 +234,7 @@ const SAVE = "aiglish_sugoroku_GUEST-000_practice",
       await settled();
       return (await saved()).won - before;
     };
-    assert.equal(await chinGame([4, 5, 6], [2, 2, 2]), 400, "a child's 3-3-3 against シゴロ: ×3, 400 back");
+    assert.equal(await chinGame([4, 5, 6], [2, 2, 2]), 500, "a child's 3-3-3 against シゴロ: ×3, 400 back and a ball (100 since 10.262)");
     assert.equal(await chinGame([3, 3, 4], [0, 1, 2]), -100, "a child's ヒフミ: ×2 lost, the bet (already paid) and 100 more");
     assert.equal(await chinGame([4, 5, 6], [3, 3, 4]), -100, "a point against シゴロ loses ×2 as well (the parent's シゴロ)");
 
@@ -280,13 +280,16 @@ const SAVE = "aiglish_sugoroku_GUEST-000_practice",
     await screen.locator(".sg-card").first().waitFor();
     const before = await saved(),
       beforeCard = await card();
-    // Die 1 onto START (a ball), START's wheel on its ×0 slot.
+    // Die 1 onto START (10.262: the squares laid out again from one draw, the START wheel on 1 ball), START's wheel on its
+    // ×0 slot. A ball on an open number pays 100 (as every ball) and fills the gauge by one.
     const zeroAt = await page.evaluate(() => window.SugorokuModel.RULES.normal[100].findIndex((x) => x.x === 0 && !x.ball && !x.game && !x.event && !x.kakuhen && !x.item));
-    await fix([0, missNo - 1, zeroAt]);
+    await fix([0, 0, 0, missNo - 1, zeroAt]);
     await screen.locator("[data-sg-roll]").click();
     await settled();
     const missed = await saved();
-    assert.equal(missed.won - before.won, 150);
+    assert.equal(missed.won - before.won, 100);
+    assert.equal(missed.gauge, (before.gauge || 0) + 1);
+    assert.notEqual(missed.layout, before.layout, "laid out again");
     assert.deepEqual((await card()).owners, beforeCard.owners);
     // The special number: the ball is gold, the SPECIAL BALL wheel spins and pays its multiple (×10 here).
     await page.getByRole("button", { name: "すごろくビンゴを閉じる" }).click();
@@ -300,7 +303,7 @@ const SAVE = "aiglish_sugoroku_GUEST-000_practice",
     await screen.locator(".sg-card").first().waitFor();
     const tenSpecial = await page.evaluate(() => window.SugorokuModel.RULES.wheels.special.findIndex((x) => x.x === 10));
     const specialBefore = await saved();
-    await fix([0, specialNo - 1, tenSpecial, zeroAt]);
+    await fix([0, 0, 0, specialNo - 1, tenSpecial, zeroAt]);
     await page.evaluate(() => {
       window.__layers2 = [];
       const layer = document.querySelector(".sg-layer");
@@ -309,14 +312,15 @@ const SAVE = "aiglish_sugoroku_GUEST-000_practice",
     await screen.locator("[data-sg-roll]").click();
     await settled();
     assert.ok((await page.evaluate(() => window.__layers2)).some((c) => c.includes("is-special")), "the special wheel spun");
-    assert.equal((await saved()).won - specialBefore.won, 1000);
+    assert.equal((await saved()).won - specialBefore.won, 100 + 1000, "the ball's 100 and the wheel's ×10");
     assert.deepEqual((await card()).owners, beforeCard.owners, "the special number opens no cell");
     // Items: kept as a count and not sold. ダブルダイス is used on the next roll
     // (two dice, the sum moves the piece) and gone afterwards; ぴったり needs a face before the roll.
     await page.getByRole("button", { name: "すごろくビンゴを閉じる" }).click();
     await page.evaluate((name) => {
       const s = JSON.parse(localStorage.getItem(name));
-      Object.assign(s, { pos: 21, items: [] });
+      // (back to the first layout: the rolls above passed START and laid the squares out again)
+      Object.assign(s, { pos: 21, items: [], layout: undefined });
       localStorage.setItem(name, JSON.stringify(s));
     }, SAVE);
     await tab.locator(".casino-game.mode-sugoroku").click();
@@ -370,11 +374,11 @@ const SAVE = "aiglish_sugoroku_GUEST-000_practice",
     await screen.locator("[data-sg-roll]").click();
     await settled();
     assert.equal((await saved()).pos, 26, "exactly 5");
-    // The three ways of moving do not go together: choosing one lets go of the others, and a roll with 倍がけ
-    // besides (and a ガード in the bag) is not stuck.
+    // The three ways of moving do not go together: choosing one lets go of the others. 倍がけ goes alone (10.262):
+    // choosing it lets go of the others, choosing another lets go of it. A ガード in the bag does not get stuck.
     await page.evaluate((name) => {
       const s = JSON.parse(localStorage.getItem(name));
-      Object.assign(s, { pos: 30, items: ["dice2", "dice3", "exact", "guard", "x2"] });
+      Object.assign(s, { pos: 25, items: ["dice2", "dice3", "exact", "guard", "x2"] });
       localStorage.setItem(name, JSON.stringify(s));
     }, SAVE);
     await page.getByRole("button", { name: "すごろくビンゴを閉じる" }).click();
@@ -384,14 +388,17 @@ const SAVE = "aiglish_sugoroku_GUEST-000_practice",
     assert.deepEqual(await pressed(), ["exact"], "only the last way of moving stays");
     await screen.locator('.sg-item[data-item="dice3"]').click();
     await screen.locator('.sg-item[data-item="guard"]').click();
+    assert.deepEqual(await pressed(), ["dice3"], "ガード cannot be pressed before a roll");
     await screen.locator('.sg-item[data-item="x2"]').click();
-    assert.deepEqual(await pressed(), ["dice3", "x2"], "ガード cannot be pressed before a roll");
+    assert.deepEqual(await pressed(), ["x2"], "倍がけ alone");
+    await screen.locator('.sg-item[data-item="dice3"]').click();
+    assert.deepEqual(await pressed(), ["dice3"], "another lets go of 倍がけ");
     await fix([0, 1, 2, zeroAt]);
     await screen.locator("[data-sg-roll]").click();
     await settled();
     const mixed = await saved();
-    assert.equal(mixed.pos, 30 + 6, "dice 1 + 2 + 3");
-    assert.deepEqual(mixed.items, ["dice2", "exact", "guard"], "only the two used are gone; the ガード is kept");
+    assert.equal(mixed.pos, 25 + 6, "dice 1 + 2 + 3 (onto a normal square)");
+    assert.deepEqual(mixed.items, ["dice2", "exact", "guard", "x2"], "only the one used is gone; the ガード is kept");
     // The item slot of the normal wheel spins the item wheel and the bag gets the item.
     await page.evaluate((name) => {
       const s = JSON.parse(localStorage.getItem(name));
@@ -405,7 +412,8 @@ const SAVE = "aiglish_sugoroku_GUEST-000_practice",
     await screen.locator("[data-sg-roll]").click();
     // The ITEM roulette shows pictures (one or more per slice), not the item names.
     await screen.locator(".sg-wheel svg image").first().waitFor({ state: "attached", timeout: 15000 });
-    assert.ok((await screen.locator(".sg-wheel svg image").count()) >= 11, "a picture on every slice");
+    assert.ok((await screen.locator(".sg-wheel svg image").count()) >= 11, "a picture on every slice (but the ハズレ)");
+    assert.equal(await screen.locator(".sg-wheel svg text:has-text('ハズレ')").count(), 3, "three ハズレ (10.262)");
     assert.equal(await screen.locator(".sg-wheel svg text:has-text('ダブルダイス')").count(), 0, "no item names on the wheel");
     await settled();
     assert.deepEqual((await saved()).items, ["guard"]);
@@ -463,7 +471,7 @@ const SAVE = "aiglish_sugoroku_GUEST-000_practice",
     // Die 1 onto START: the lap ball completes the row; the prize roulette stops on × 3, the bonus roulette on × 10.
     const wheelAt = (test, wheel = "bingo") => page.evaluate(([src, name]) => window.SugorokuModel.RULES.wheels[name].findIndex(Function("x", "return " + src)), [test, wheel]);
     const before20 = await saved();
-    await fix([0, lastNo - 1, await wheelAt("x.x === 3", "prize"), await wheelAt("x.x === 10")]);
+    await fix([0, 0, 0, lastNo - 1, await wheelAt("x.x === 3", "prize"), await wheelAt("x.x === 10")]);
     // Every look the wheel layer takes is noted (with reduced motion the bingo wheel is gone again
     // within a few milliseconds, before START's own wheel).
     await page.evaluate(() => {
@@ -501,7 +509,7 @@ const SAVE = "aiglish_sugoroku_GUEST-000_practice",
     await tab.locator(".casino-game.mode-sugoroku").click();
     await screen.locator(".sg-card").first().waitFor();
     // Then START's own wheel on a plain ×0.
-    await fix([0, nextNo - 1, await wheelAt("x.x === 1", "prize"), await wheelAt('x.game === "timer"'), zeroAt]);
+    await fix([0, 0, 0, nextNo - 1, await wheelAt("x.x === 1", "prize"), await wheelAt('x.game === "timer"'), zeroAt]);
     const beforeMini = await saved();
     await screen.locator("[data-sg-roll]").click();
     // amy's balls share the line: the split pop-up comes first (amy's six balls, 100 each, and the guest's one).
@@ -529,15 +537,16 @@ const SAVE = "aiglish_sugoroku_GUEST-000_practice",
     assert.ok(afterMini.won - beforeMini.won >= 100);
     assert.deepEqual((await card()).owed, { amy: 600 });
 
-    // The normal squares' quick games. ストップ: stopped at once, the light is at the left end: a
-    // miss, 0. ハイ＆ロー: 5 then 9 and HIGH: a win, 1.25× the bet.
-    const quickGame = async (game, play) => {
+    // The normal squares' quick games. ストップ (10.262: once, the gold part in the middle): stopped at once, a miss
+    // (0) or, by luck, a clear (125). ハイ＆ロー (gone from the wheel in 10.262, kept for a save that has one waiting):
+    // 5 then 9 and HIGH: a win, 1.25× the bet.
+    const quickGame = async (game, play, extra = {}) => {
       await page.getByRole("button", { name: "すごろくビンゴを閉じる" }).click();
-      await page.evaluate(([name, game]) => {
+      await page.evaluate(([name, game, extra]) => {
         const s = JSON.parse(localStorage.getItem(name));
-        s.bonus = [{ game, mult: 1 }];
+        s.bonus = [{ game, mult: 1, ...extra }];
         localStorage.setItem(name, JSON.stringify(s));
-      }, [SAVE, game]);
+      }, [SAVE, game, extra]);
       const before = await saved();
       await tab.locator(".casino-game.mode-sugoroku").click();
       await play();
@@ -548,9 +557,20 @@ const SAVE = "aiglish_sugoroku_GUEST-000_practice",
       await mini.locator('[data-sg-game="start"]').click();
       await mini.locator('[data-sg-game="stop"]').click();
       await mini.locator(".sg-mini.is-over").waitFor();
-      assert.match(await mini.locator(".sg-game-line").innerText(), /→　(200|75|0)枚/);
+      assert.match(await mini.locator(".sg-game-line").innerText(), /→　(125|0)枚/);
     });
-    assert.ok([0, 75, 200].includes(stopWon), String(stopWon));
+    assert.ok([0, 125].includes(stopWon), String(stopWon));
+    // STOP five times in a row: the rounds are counted; a miss on the first ends it at 0.
+    const stop5 = await quickGame("stop", async () => {
+      await mini.locator('[data-sg-game="start"]').waitFor();
+      assert.match(await mini.locator(".sg-game-line").innerText(), /5回連続成功で 1,000枚/);
+      assert.match(await mini.locator(".sg-stop-count").innerText(), /○ ○ ○ ○ ○　1\/5回目/);
+      await mini.locator('[data-sg-game="start"]').click();
+      // Left alone for 5 seconds: a miss (the result shows only a moment with reduced motion: caught as it comes).
+      const over = await page.waitForFunction(() => document.querySelector(".sg-mini.is-over .sg-game-line")?.textContent, null, { timeout: 9000, polling: "raf" });
+      assert.match(await over.jsonValue(), /時間切れ　→　0枚/);
+    }, { bet: 100, level: 5 });
+    assert.equal(stop5, 0);
     const hiloWon = await quickGame("hilo", async () => {
       await fix([4, 8]);
       await mini.locator('[data-sg-game="flip"]').click();
@@ -642,7 +662,7 @@ const SAVE = "aiglish_sugoroku_GUEST-000_practice",
         const s = JSON.parse(localStorage.getItem(name)),
           M = window.SugorokuModel,
           at = M.RULES.board.indexOf("n", 1);
-        Object.assign(s, { pos: at - 1, items: ["guard", "guard"], pending: null, bonus: [], hell: 0 });
+        Object.assign(s, { pos: at - 1, items: ["guard", "guard"], pending: null, bonus: [], hell: 0, layout: undefined });
         localStorage.setItem(name, JSON.stringify(s));
       }, SAVE);
       await tab.locator(".casino-game.mode-sugoroku").click();
@@ -653,6 +673,9 @@ const SAVE = "aiglish_sugoroku_GUEST-000_practice",
       await screen.locator("[data-sg-roll]").click();
       await screen.locator('[data-sg-game="guard-' + choice + '"]').waitFor({ timeout: 15000 });
       assert.match(await screen.locator(".sg-ask-what").innerText(), /−200/);
+      assert.match(await screen.locator(".sg-layer.is-ask").innerText(), /必ず効くとは限りません/);
+      // The ガード's own draw (10.262: 75 in 100 it works): a 0, it works.
+      await fix([0]);
       await screen.locator('[data-sg-game="guard-' + choice + '"]').click();
       await settled();
       const after = await saved();
@@ -660,42 +683,20 @@ const SAVE = "aiglish_sugoroku_GUEST-000_practice",
     };
     assert.deepEqual(await guardGame("yes"), { won: 0, items: ["guard"] }, "ガード spent: no minus, one left");
     assert.deepEqual(await guardGame("no"), { won: -200, items: ["guard", "guard"] }, "not spent: the minus is paid");
-    // The super accident square is on the board once (the red !!); ヘルモード turns the squares round and shows how long is left.
+    // The board (10.262): 30 roulette squares, 5 ★, 14 !, one !!, 28 ＋, 20 −, one ↩; no ヘルモード (an old save's is let go).
     await page.locator("dialog.casino-screen.is-sugoroku .cs-close").evaluate((b) => b.click());
-    const counts = () => page.evaluate(() => Object.fromEntries(["normal", "accident", "event", "super"].map((k) => [k, document.querySelectorAll(".sg-sq.is-" + k).length])));
+    const counts = () => page.evaluate(() => Object.fromEntries(["start", "normal", "accident", "event", "super", "blue", "red", "home"].map((k) => [k, document.querySelectorAll(".sg-sq.is-" + k).length])));
     await page.evaluate((name) => {
       const s = JSON.parse(localStorage.getItem(name));
-      Object.assign(s, { hell: 0, pending: null, bonus: [], items: [] });
+      Object.assign(s, { hell: 60, pending: null, bonus: [], items: [] });
       localStorage.setItem(name, JSON.stringify(s));
     }, SAVE);
     await tab.locator(".casino-game.mode-sugoroku").click();
     await screen.locator(".sg-card").first().waitFor();
-    const calmCounts = await counts();
-    assert.equal(calmCounts.super, 1);
+    assert.deepEqual(await counts(), { start: 1, normal: 30, accident: 14, event: 5, super: 1, blue: 28, red: 20, home: 1 });
     assert.equal(await screen.locator(".sg-sq.is-super b").innerText(), "!!");
-    assert.equal(await screen.locator(".sg-hell").isVisible(), false);
-    await page.locator("dialog.casino-screen.is-sugoroku .cs-close").evaluate((b) => b.click());
-    await page.evaluate((name) => {
-      const s = JSON.parse(localStorage.getItem(name));
-      s.hell = 60;
-      localStorage.setItem(name, JSON.stringify(s));
-    }, SAVE);
-    await tab.locator(".casino-game.mode-sugoroku").click();
-    await screen.locator(".sg-card").first().waitFor();
-    const hellCounts = await counts();
-    assert.equal(hellCounts.super, 1);
-    assert.equal(hellCounts.accident, calmCounts.normal, "normal squares are ! now");
-    assert.equal(hellCounts.normal, calmCounts.accident + calmCounts.event, "! and ★ squares are normal now");
-    assert.equal(hellCounts.event, 0);
-    assert.match(await screen.locator(".sg-hell").innerText(), /ヘルモード あと\d+マス/ /* 10.226: squares left instead of laps */);
-    await page.locator("dialog.casino-screen.is-sugoroku .cs-close").evaluate((b) => b.click());
-    await page.evaluate((name) => {
-      const s = JSON.parse(localStorage.getItem(name));
-      s.hell = 0;
-      localStorage.setItem(name, JSON.stringify(s));
-    }, SAVE);
-    await tab.locator(".casino-game.mode-sugoroku").click();
-    await screen.locator(".sg-card").first().waitFor();
+    assert.equal(await screen.locator(".sg-hell").count(), 0);
+    assert.match(await screen.locator(".sg-gauge").textContent(), /自分のボール \d+個　ゲージ\d+\/10/);
     // One screen exactly, at small phone sizes too, with the bag full, ガード on and ぴったり's faces open.
     for (const [w, h] of [[320, 568], [360, 640], [375, 667], [390, 844]]) {
       await page.setViewportSize({ width: w, height: h });

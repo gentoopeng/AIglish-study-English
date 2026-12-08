@@ -32,20 +32,29 @@
     let i = 0;
     return (n) => (i < tape.length ? tape[i++] : draw32()) % n;
   };
+  // The same draws, and any new ones put on the tape too (10.262: a guarded roll draws the ガード's own result past the
+  // end of the unguarded roll's tape; the cloud's re-run must see that same draw, or it could pay another result).
+  const extend = (tape) => {
+    let i = 0;
+    return (n) => {
+      if (i >= tape.length) tape.push(draw32());
+      return tape[i++] % n;
+    };
+  };
   const node = (tag, cls, text) => {
     const el = document.createElement(tag);
     if (cls) el.className = cls;
     if (text !== undefined) el.textContent = text;
     return el;
   };
-  const SQUARE = { start: "START", normal: "", event: "★", accident: "!", super: "!!" };
+  const SQUARE = { start: "START", normal: "", event: "★", accident: "!", super: "!!", blue: "+", red: "−", home: "↩" };
   const GAME_NAMES = { blackjack: "ブラックジャック", dice: "ダイスポーカー", chinchiro: "チンチロ", ball: "ボール確定" };
   const ITEM_INFO = {
     dice2: { n: "ダブルダイス", d: "サイコロ2個の合計だけ進む", img: "die", dice: 2 },
     dice3: { n: "トリプルダイス", d: "サイコロ3個の合計だけ進む", img: "die", dice: 3 },
     exact: { n: "ぴったり", d: "出目を選べる", img: "die-gold" },
     guard: { n: "ガード", d: "マイナスを1回だけ防ぐ", img: "shield" },
-    x2: { n: "倍がけ", d: "この回の増減が2倍（最大で賭け額の10倍まで）", img: "potion" },
+    x2: { n: "倍がけ", d: "この回の増減が何倍かに（ほかのアイテム・ガードとはいっしょに使えません）", img: "potion" },
   };
   // An item's picture: the dice are stacked (two or three of the same die, a little turned).
   function itemIcon(id) {
@@ -67,7 +76,7 @@
     }
     return icon;
   }
-  const WHEEL_NAMES = { item: "ITEM ROULETTE", event: "EVENT", accident: "ACCIDENT", prize: "BINGO ROULETTE", bingo: "BINGO BONUS", sjp: "SUPER JACKPOT CHANCE", kakuhen: "BONUS", special: "SPECIAL BALL", super: "SUPER ACCIDENT" };
+  const WHEEL_NAMES = { lapballs: "START BALL", item: "ITEM ROULETTE", event: "EVENT", accident: "ACCIDENT", prize: "BINGO ROULETTE", bingo: "BINGO BONUS", sjp: "SUPER JACKPOT CHANCE", kakuhen: "BONUS", special: "SPECIAL BALL", super: "SUPER ACCIDENT" };
   const HOT = new Set(["prize", "bingo", "sjp", "kakuhen", "special"]);
   const MINI = { timer: "10秒ぴったり", tap: "連打", tapex: "連打EX", dice: "サイコロ", math: "暗算", stop: "ストップ", hilo: "ハイ＆ロー" };
   // The normal squares' quick games (paid in multiples of the bet, in the wallet's unit).
@@ -75,16 +84,21 @@
   const LOG_NAMES = { bingo: "BINGO", jp: "JACKPOT", sjp: "SUPER JACKPOT" };
   const RULES_TEXT = [
     "賭けは1回100。ログイン中はポイント、ゲストとオフラインは練習チップです。",
-    "通常マス：ルーレット（−2〜+2倍）。BJ・DICE・チンチロはそのゲームを1回、●はボール、STOP・H&Lはミニゲーム。たまにBONUS。足りないポイントは借金になります。",
-    "★：ブラックジャック・ダイスポーカー・チンチロ・確定ボールのどれか。カジノと同じルールで、勝つと配当とボール、引き分けは賭けが戻ります。",
-    "！：2〜6倍が引かれる、3マス戻る、STARTに戻るなど。",
-    "！！：盤面に1つ。踏むと大事故かも。ヘルモードは1周の間、通常マスが！に、！と★が通常マスに入れ替わります。",
-    "STARTを通るとボールが1個出ます。",
-    "ビンゴカードは2枚で全員共通（左右にスワイプ）。ボールは1〜99の抽選で、空いた番号なら自分のボールが入り、開いた番号なら1.5倍がもらえます。★の数字はスペシャルルーレット。",
-    "1列そろうと、ルーレットが2回まわります。1つ目は「ビンゴルーレット」で、ビンゴ賞金（700）の1〜10倍。ボール1個につき100×倍が、その列のボールの持ち主に、置いたときの賭け額に応じて配られます（2列同時や自分のボールだけの列のボーナスはここだけ）。ほかの人の分は次に遊んだときに届き、30日で消えます。2つ目は「ビンゴボーナス」で、ジャックポット2枠、スーパージャックポットチャンス、ミニゲーム、×10・×30・×50などの10項目。こちらはそろえた人だけのものです。",
-    "アイテム：ITEMのルーレットで1個（ガードと倍がけの2個の枠も）と150pt。ダブルダイス（サイコロ2個）・トリプルダイス（3個）・ぴったり（出目を選ぶ）・倍がけ（この回の増減と、その回で始まるゲームの結果が2倍）は振る前に押します。ガードは、マイナスが出たときに1回だけ使えます。",
+    "マスの並びは、STARTを通るたびに入れ替わります。",
+    "ルーレットマス：ルーレット（−2〜+2倍）。DICE・チンチロはそのゲームを1回、●はボール、STOPはミニゲーム。たまにBONUS。足りないポイントは借金になります。",
+    "＋（青）マス：ポイントがもらえます。−（赤）マス：ポイントが引かれます。どちらも金額はルーレットで決まります。",
+    "★：ラッキールーレット。ブラックジャック・ダイスポーカー・チンチロ・確定ボールのどれか。カジノと同じルールで、勝つと配当とボール、引き分けは賭けが戻ります。",
+    "！：赤いルーレット。何倍かが引かれる、3マス戻る、STARTに戻るなど。！！：盤面に1つ。踏むと大事故かも。↩：盤面に1つ。STARTに戻ります（ガードは使えません）。",
+    "STARTを通ると、ルーレットで決まった数（1〜5個）のボールが出ます。",
+    "ビンゴカードは2枚で全員共通（左右にスワイプ）。ボールは1〜99の抽選で、1個出るたびに100もらえます。空いた番号なら自分のボールが入ります。★の数字はスペシャルルーレット。",
+    "ボールゲージ：もう開いている番号が出ると1つたまります。10たまると、次のボールは必ず空いている番号に入ります。",
+    "1列そろうと、ルーレットが2回まわります。1つ目は「ビンゴルーレット」で、ビンゴ賞金（700）の1〜10倍。ボール1個につき100×倍が、その列のボールの持ち主に、置いたときの賭け額に応じて配られます（2列同時や自分のボールだけの列のボーナスはここだけ）。ほかの人の分は次に遊んだときに届き、30日で消えます。2つ目は「ビンゴボーナス」で、ジャックポット、スーパージャックポットチャンス、ミニゲーム、×10・×30・×50など。こちらはそろえた人だけのものです。",
+    "STOP：止める回数（1回・2回連続・5回連続）は、始まるときに決まります。回数が多いほど、もらえる額も大きくなります。",
+    "アイテム：ITEMのルーレットで1個（ガードと倍がけの2個の枠、ハズレも）と150pt。ダブルダイス（サイコロ2個）・トリプルダイス（3個）・ぴったり（出目を選ぶ）は振る前に押します。",
+    "倍がけ：振る前に押すと、この回の増減と、この回で始まるゲームの結果が何倍かになります（倍率は振ったときに決まります）。ボールとアイテムは2倍出ます。ほかのアイテムやガードとはいっしょに使えません。",
+    "ガード：マイナスが出たときに使えます。ただし、必ず効くとは限りません。",
     "ジャックポットは、カジノの賭けから貯まります。",
-    "盤面をタップすると、演出を飛ばせます。",
+    "盤面をタップするか「スキップ」で、演出を飛ばせます（結果は同じです）。",
   ];
 
   // ---- Saving ----------------------------------------------------------------------------
@@ -121,9 +135,8 @@
   // played twice from two devices), and otherwise at most every 30 seconds and when the page is
   // hidden, to keep cloud writes few.
   const cloud = { key: null, at: 0, timer: 0, state: null, id: null };
-  // ヘルモード starting or ending is written at once too (before 10.148 it waited up to 30 seconds, and a game carried on
-  // from another device in that time came back without it).
-  const gate = (state) => JSON.stringify([state.pending || null, state.queue || [], state.bonus || [], state.jpWait || [], state.items || [], state.hell > 0]);
+  // (ヘルモード, written at once too from 10.148, ended in 10.262.)
+  const gate = (state) => JSON.stringify([state.pending || null, state.queue || [], state.bonus || [], state.jpWait || [], state.items || []]);
   function saveCloud() {
     clearTimeout(cloud.timer);
     cloud.timer = 0;
@@ -141,7 +154,7 @@
   function save(state) {
     if (bound && !sameMode()) return void freeze();
     const where = bound || { key: saveName(), real: api.real(), id: api.uid() };
-    // Every change that matters across devices (a game, a mini game, a jackpot, an item, ヘルモード) makes the save newer
+    // Every change that matters across devices (a game, a mini game, a jackpot, an item) makes the save newer
     // (rev), so an older copy on another device is never taken for the newer one and played again.
     if (lastSaved && lastSaved.id === where.id && lastSaved.key === where.key && gate(lastSaved.state) !== gate(state) && S.revOf(state) <= S.revOf(lastSaved.state)) state.rev = S.revOf(lastSaved.state) + 1;
     lastSaved = { id: where.id, key: where.key, state };
@@ -651,7 +664,7 @@
     if (testMode) body.prepend(node("p", "sg-testbanner", "テスト版：練習チップで遊びます。ポイントは動きません。"));
     // Opened on practice chips only because the cloud limit has paused the cloud: the player's own game is kept as it was.
     else if (!bound.real && api.uid() !== "GUEST-000" && window.FirestoreReadGuard?.paused?.())
-      body.prepend(node("p", "sg-testbanner", "クラウドの利用上限のため、いまは練習チップで表示しています。自分のすごろく（位置・ヘルモード・アイテム）は消えていません。5分ほどたってから開き直してください。"));
+      body.prepend(node("p", "sg-testbanner", "クラウドの利用上限のため、いまは練習チップで表示しています。自分のすごろく（位置・アイテム）は消えていません。5分ほどたってから開き直してください。"));
     listen();
     setTimeout(notify, 0);
     // A game played further on another device takes over, if nothing is going on here.
@@ -710,24 +723,18 @@
     else if (view?.state.queue?.length) await playQueue();
     else await collectNow();
   }
-  // ヘルモード turns the squares round (normal → !, ! → normal, ★ → normal): redrawn when it starts and ends.
+  // The squares as laid out now (10.262: laid out again each time the piece passes START), redrawn when that changes.
   function paintKinds() {
-    const hell = Math.max(0, Number(view.state.hell) || 0);
-    view.body.classList.toggle("is-hell", hell > 0);
-    if (view.hellEl) {
-      view.hellEl.hidden = !hell;
-      view.hellEl.textContent = hell ? "ヘルモード あと" + hell + "マス" : "";
-    }
-    const key = hell > 0 ? "hell" : "";
-    if (view.hellKinds === key) return;
-    view.hellKinds = key;
+    const key = S.layoutOf(view.state);
+    if (view.layoutKey === key) return;
+    view.layoutKey = key;
     view.squares.forEach((sq, i) => {
-      const kind = S.kindNow(i, hell);
-      sq.className = sq.className.replace(/\bis-(start|normal|event|accident|super)\b/, "is-" + kind);
+      const kind = S.kindAt(i, view.state);
+      sq.className = sq.className.replace(/\bis-(start|normal|event|accident|super|blue|red|home)\b/, "is-" + kind);
       sq.lastChild.textContent = SQUARE[kind];
     });
   }
-  // One screen, exactly: the card takes the height the other parts leave (they change: the hell badge,
+  // One screen, exactly: the card takes the height the other parts leave (they change: the gauge row,
   // the bag, the study hint, who else plays), so its width is measured and set again whenever the
   // layout changes. (The CSS width is only the first guess.)
   let fitFrame = 0;
@@ -816,7 +823,7 @@
       view.scrollTimer = setTimeout(syncTabs, 90);
     });
     view.say = node("p", "sg-say");
-    view.hellKinds = "";
+    view.layoutKey = "";
     view.say.setAttribute("role", "status");
     view.cardWrap = cardWrap;
     cardWrap.append(tabs, slider, view.say);
@@ -826,7 +833,7 @@
     const track = node("div", "sg-track");
     const lane = node("div", "sg-lane");
     view.squares = Array.from({ length: S.SIZE }, (_, i) => {
-      const kind = S.kindAt(i),
+      const kind = S.kindAt(i, view.state),
         sq = node("div", "sg-sq is-" + kind);
       sq.append(node("small", "", String(i)), node("b", "", SQUARE[kind]));
       sq.setAttribute("role", "button");
@@ -845,6 +852,17 @@
     board.append(view.die.box, track);
     board.onclick = () => view.busy && (view.fast = true);
     cardWrap.onclick = board.onclick;
+    // スキップ (10.262): the same as a tap on the board, shown while a roll plays (the result is already decided).
+    view.skip = node("button", "sg-skip", "スキップ ▶▶");
+    view.skip.type = "button";
+    view.skip.dataset.sgSkip = "";
+    view.skip.hidden = true;
+    view.skip.onclick = (e) => {
+      e.stopPropagation();
+      if (view.busy) view.fast = true;
+      view.skip.hidden = true;
+    };
+
 
     view.armed = { ids: [], face: 0 };
     view.itemBar = node("div", "sg-items");
@@ -853,9 +871,9 @@
     view.info = node("p", "sg-status");
     // The status line and, while ガード lasts, its badge share one row (no extra height).
     view.statusRow = node("div", "sg-statusrow");
-    view.hellEl = node("p", "sg-hell");
-    view.hellEl.hidden = true;
-    view.statusRow.append(view.info, view.hellEl);
+    // The player's balls on the card and the ball gauge (10.262).
+    view.gaugeEl = node("p", "sg-gauge");
+    view.statusRow.append(view.info, view.gaugeEl);
     view.hereEl = node("p", "sg-here");
     view.hereEl.hidden = true;
     view.hereEl.setAttribute("aria-label", "いっしょにプレイ中の人");
@@ -877,7 +895,7 @@
 
     view.layer = node("div", "sg-layer");
     view.layer.hidden = true;
-    body.replaceChildren(pots, view.hereEl, cardWrap, board, view.statusRow, view.itemBar, view.facePick, controls, view.studyEl, view.layer);
+    body.replaceChildren(pots, view.hereEl, cardWrap, board, view.statusRow, view.itemBar, view.facePick, controls, view.studyEl, view.layer, view.skip);
     paintCard();
     paintHere();
     hud();
@@ -1033,8 +1051,10 @@
     if (ids.includes(id)) view.armed.ids = ids.filter((x) => x !== id);
     else {
       // The three ways of moving (ダブル, トリプル, ぴったり) do not go together: choosing one drops the others.
+      // 倍がけ goes alone (10.262): choosing it drops the others, choosing another drops it.
       const MOVES = ["dice2", "dice3", "exact"];
-      view.armed.ids = [...ids.filter((x) => !(MOVES.includes(id) && MOVES.includes(x))), id];
+      view.armed.ids = id === "x2" ? ["x2"] : [...ids.filter((x) => x !== "x2" && !(MOVES.includes(id) && MOVES.includes(x))), id];
+      if (id === "x2") say("倍がけ：ほかのアイテムとガードは使えません", "is-ball");
     }
     hud();
   }
@@ -1073,6 +1093,16 @@
       refill = short && !api.real() && !!api.resetPractice,
       // On points, today's bets are limited by today's study (see Casino.allowance).
       study = !short && api.real() && !!api.allowance && api.allowance() < view.cost;
+    if (view.gaugeEl) {
+      const mine = view.card.owners.filter((o) => o && o === api.uid()).length,
+        g = Math.max(0, Math.min(S.RULES.gaugeMax, Number(state.gauge) || 0)),
+        bar = node("i", "sg-gauge-bar");
+      bar.style.setProperty("--g", String(g / S.RULES.gaugeMax));
+      view.gaugeEl.replaceChildren(node("span", "", "自分のボール "), node("b", "", mine + "個"), node("span", "", "　ゲージ"), bar, node("b", "", g + "/" + S.RULES.gaugeMax));
+      view.gaugeEl.classList.toggle("is-full", g >= S.RULES.gaugeMax);
+      view.gaugeEl.title = "もう開いている番号が出るとたまります。満タンになると、次のボールは必ず空いている番号に入ります";
+    }
+    if (view.skip && !view.busy) view.skip.hidden = true;
     paintItems();
     paintKinds();
     fitCard();
@@ -1102,7 +1132,7 @@
   // The piece sits on its square; the strip slides so the piece stays a little left of centre.
   // Tapping a square tells how many squares it is from the piece, and what kind it is (not during a roll:
   // a tap there skips to the end of it).
-  const KIND_NAMES = { start: "START（ボールが1個出ます）", normal: "通常マス", event: "★イベントマス", accident: "！アクシデントマス", super: "！！マス" };
+  const KIND_NAMES = { start: "START（通るとボールが出ます）", normal: "ルーレットマス", event: "★ラッキールーレット", accident: "！赤ルーレット", super: "！！マス", blue: "＋マス（ポイントがもらえる）", red: "−マス（ポイントが引かれる）", home: "↩マス（STARTに戻る）" };
   function squareTip(i) {
     if (!view || view.busy) return;
     const sq = view.squares[i],
@@ -1110,7 +1140,7 @@
     view.tip?.remove();
     clearTimeout(view.tipTimer);
     const tip = node("div", "sg-tip");
-    tip.append(node("b", "", away ? "あと" + away + "マス" : "いまここ"), node("small", "", KIND_NAMES[S.kindNow(i, view.state.hell)] + (view.state.hell > 0 && S.kindNow(i, view.state.hell) !== S.kindAt(i) ? "（ヘルモード中）" : "")));
+    tip.append(node("b", "", away ? "あと" + away + "マス" : "いまここ"), node("small", "", KIND_NAMES[S.kindAt(i, view.state)]));
     tip.style.left = sq.offsetLeft + sq.offsetWidth / 2 + "px";
     view.lane.append(tip);
     view.tip = tip;
@@ -1216,7 +1246,8 @@
         }
         api.round("sugoroku-jackpot").pay(amount);
       }
-      out.state = { ...out.state, jpWait: out.state.jpWait.slice(1) };
+      // 10.262: a jackpot paid counts in 戻った合計 and 収支 of 記録 (it did not before).
+      out.state = { ...out.state, jpWait: out.state.jpWait.slice(1), ...(api.real() ? { won: (Number(out.state.won) || 0) + amount, best: Math.max(Number(out.state.best) || 0, amount) } : {}) };
       save(out.state);
       const show = shows.shift();
       if (show) show.amount = amount;
@@ -1224,13 +1255,14 @@
   }
   // The question when a minus comes and a ガード is in the bag: use it (once) or not.
   function askGuard(minus) {
+    if (view.skip) view.skip.hidden = true;
     return new Promise((resolve) => {
       const layer = view.layer;
       layer.className = "sg-layer is-game is-ask";
       layer.hidden = false;
-      const what = minus.amount ? "−" + fmt(minus.amount) + api.unit() : minus.back ? minus.back + "マス戻る" : minus.start ? "STARTに戻る" : minus.balls ? "自分のボールが全部消える" : minus.items ? "アイテムが全部消える" : "ヘルモード";
+      const what = minus.amount ? "−" + fmt(minus.amount) + api.unit() : minus.back ? minus.back + "マス戻る" : minus.start ? "STARTに戻る" : minus.balls ? "自分のボールが全部消える" : minus.items ? "アイテムが全部消える" : "マイナス";
       const box = node("div", "sg-game");
-      box.append(node("p", "sg-wheel-title", "ガードを使う？"), node("p", "sg-ask-what", what));
+      box.append(node("p", "sg-wheel-title", "ガードを使う？"), node("p", "sg-ask-what", what), node("p", "sg-game-rule", "ガードは必ず効くとは限りません（使うと1個減ります）"));
       const row = node("div", "sg-game-actions"),
         yes = node("button", "sg-game-btn", "使う（残り" + S.itemsOf(view.state).filter((id) => id === "guard").length + "個）"),
         no = node("button", "sg-game-btn", "使わない");
@@ -1460,14 +1492,15 @@
       liveEarly = { ...state, stake: state.stake + cost };
     // A minus came and a ガード is held: the roll is shown up to the wheel's result, then the player chooses.
     // (Choosing "use" works the same roll out again with the same draws: everything before the minus is the same.)
-    const minusAt = S.itemsOf(state).includes("guard") ? local.events.findIndex((e) => e.t === "minus") : -1;
+    // (not with 倍がけ: it goes alone, ガード included)
+    const minusAt = S.itemsOf(state).includes("guard") && !use.items.includes("x2") ? local.events.findIndex((e) => e.t === "minus") : -1;
     if (minusAt >= 0 && batch) {
       // In a batch nobody is asked: the ガード is spent on a big minus (4 times the bet or more, the player's own balls or
-      // items lost, ヘルモード) and kept for the small ones, the same draws worked out again with it.
+      // items lost) and kept for the small ones, the same draws worked out again with it.
       const m = local.events[minusAt];
-      if ((m.amount || 0) >= 4 * cost || m.balls || m.items || m.hell) {
+      if ((m.amount || 0) >= 4 * cost || m.balls || m.items) {
         use.guard = true;
-        local = S.roll(state, view.card, cost, replay(tape), me, use);
+        local = S.roll(state, view.card, cost, extend(tape), me, use);
         opts.guarded = (opts.guarded || 0) + 1;
       }
     } else if (minusAt >= 0) {
@@ -1482,7 +1515,7 @@
       }
       if (await askGuard(local.events[minusAt])) {
         use.guard = true;
-        local = S.roll(state, view.card, cost, replay(tape), me, use);
+        local = S.roll(state, view.card, cost, extend(tape), me, use);
       }
     }
     // A ball, or anything else that changes the card (ボール消 takes the player's own balls off), goes to the shared
@@ -1650,6 +1683,7 @@
     el.classList.add("is-on");
   }
   async function show(events, live) {
+    if (view?.skip && events.length) view.skip.hidden = !!view.fast || calm();
     for (const e of events) {
       if (!view?.body.isConnected) return;
             if (e.t === "line" || e.t === "jackpot") view.hot = true;
@@ -1662,12 +1696,24 @@
       } else if (e.t === "itemGet") {
         say(ITEM_INFO[e.id].n + (e.full ? "（持ちきれません）" : "") + (e.amount ? "　+" + fmt(e.amount) + api.unit() : ""), e.full ? "is-gain" : "is-hot");
         await wait(e.twice ? 900 : 1200);
+      } else if (e.t === "mult") {
+        say("倍がけ ×" + e.m + (e.m >= 5 ? "！！" : "！"), e.m > 2 ? "is-hot" : "is-gain");
+        await wait(e.m > 2 ? 1500 : 1000);
       } else if (e.t === "x2") {
-        say(e.later ? "倍がけ　ゲームの結果が2倍" : "倍がけ　" + (e.amount >= 0 ? "+" : "−") + fmt(Math.abs(e.amount)) + api.unit(), e.amount >= 0 ? "is-gain" : "is-hot");
+        const m = e.m || 2;
+        say(e.later && !e.amount ? "倍がけ　ゲームの結果が" + m + "倍" : "倍がけ ×" + m + "　" + (e.amount >= 0 ? "+" : "−") + fmt(Math.abs(e.amount)) + api.unit(), e.amount >= 0 ? "is-gain" : "is-hot");
         await wait(1000);
       } else if (e.t === "guarded") {
-        say("ガードで、マイナスは無効", "is-gain");
+        say(e.super ? "スーパーガード！　マイナス無効でラッキールーレット" : "ガードで、マイナスは無効", e.super ? "is-hot" : "is-gain");
+        await wait(e.super ? 1500 : 1000);
+      } else if (e.t === "guardFail") {
+        say("ガード失敗…", "is-loss");
         await wait(1000);
+      } else if (e.t === "itemMiss") {
+        say("ハズレ", "is-loss");
+        await wait(800);
+      } else if (e.t === "reel") {
+        await reel(e);
       } else if (e.t === "die") {
         say("");
         if (e.values) {
@@ -1684,7 +1730,17 @@
         hud();
         await wait(190);
       } else if (e.t === "lap") {
-        say("START通過　ボール", "is-ball");
+        // The squares are laid out again.
+        if (e.layout) {
+          // (view.state is the copy shown during the roll: changed in place)
+          live.layout = e.layout;
+          view.state.layout = e.layout;
+          paintKinds();
+          view.track.classList.remove("is-shuffle");
+          void view.track.offsetWidth;
+          view.track.classList.add("is-shuffle");
+        }
+        say("START通過　マスが入れ替わった！", "is-ball");
         await wait(900);
       } else if (e.t === "land") {
         const sq = view.squares[e.square];
@@ -1718,16 +1774,6 @@
       } else if (e.t === "itemsLost") {
         say(e.count ? "アイテムがぜんぶなくなった" : "アイテムはなかった", "is-loss");
         await wait(1000);
-      } else if (e.t === "hell") {
-        view.state = { ...view.state, hell: S.RULES.hellLaps * S.SIZE };
-        paintKinds();
-        say("ヘルモード　" + e.laps + "周", "is-hot");
-        await wait(1400);
-      } else if (e.t === "hellEnd") {
-        view.state = { ...view.state, hell: 0 };
-        paintKinds();
-        say("ヘルモード終了", "is-gain");
-        await wait(1000);
       } else if (e.t === "reset") {
         // The finished lines start again: their balls leave (the numbers stay).
         for (const c of e.cells) {
@@ -1743,19 +1789,20 @@
         say("ビンゴ賞金　+" + fmt(e.amount) + api.unit() + (e.total > e.amount ? "（みんなに " + fmt(e.total - e.amount) + "）" : ""), "is-gain");
         await wait(1000);
       } else if (e.t === "bonus") {
-        say("ミニゲーム：" + MINI[e.game], "is-hot");
+        say("ミニゲーム：" + MINI[e.game] + (e.level > 1 ? "（" + e.level + "連続）" : ""), "is-hot");
         await wait(900);
       } else if (e.t === "give") {
         say("アクシデント　+" + fmt(e.amount) + api.unit(), "is-gain");
         await wait(900);
       } else if (e.t === "take") {
+        if (e.red) continue;
         say("アクシデント　−" + fmt(e.amount) + api.unit(), "is-loss");
         await wait(900);
       } else if (e.t === "back") {
         live.pos = e.to;
         place(e.to);
         hud();
-        say(e.by ? e.by + "マス戻る" : "STARTに戻る", "is-loss");
+        say(e.by ? e.by + "マス戻る" : e.home ? "↩ STARTに戻る" : "STARTに戻る", "is-loss");
         await wait(900);
       } else if (e.t === "sure") {
         say("ボール確定　+" + fmt(e.amount) + api.unit(), "is-gain");
@@ -1768,6 +1815,47 @@
         await jackpot(e.kind, e.amount);
       }
     }
+  }
+
+  // ---- The ＋ / − squares (10.262): a reel of digits rolls and stops on the amount ---------------
+  async function reel(e) {
+    const layer = view.layer,
+      blue = e.kind === "blue";
+    layer.className = "sg-layer is-reel is-" + e.kind;
+    layer.hidden = false;
+    const box = node("div", "sg-wheel sg-reelbox");
+    box.append(node("p", "sg-wheel-title", blue ? "＋ PLUS" : "− MINUS"));
+    const digits = String(e.amount).split(""),
+      row = node("div", "sg-reel");
+    row.append(node("span", "sg-reel-sign", blue ? "+" : "−"));
+    const cols = digits.map((d, k) => {
+      const col = node("span", "sg-reel-col"),
+        strip = node("span", "sg-reel-strip");
+      // Each column runs through 0–9 a few times and stops on its digit; the later columns stop later.
+      for (let r = 0; r < 3; r++) for (let n = 0; n < 10; n++) strip.append(node("i", "", String(n)));
+      strip.append(node("i", "", d));
+      strip.style.setProperty("--n", String(30));
+      strip.style.setProperty("--k", String(k));
+      col.append(strip);
+      row.append(col);
+      return strip;
+    });
+    row.append(node("span", "sg-reel-unit", api.unit()));
+    const out = node("p", "sg-wheel-out");
+    box.append(row, out);
+    layer.replaceChildren(box);
+    void row.offsetWidth;
+    const time = 1200 * pace();
+    cols.forEach((strip, k) => {
+      strip.style.transition = time ? "transform " + (time + k * 350 * pace()) + "ms cubic-bezier(.2,.7,.2,1)" : "none";
+      strip.style.transform = "translateY(calc(-30 * var(--h)))";
+    });
+    await wait(1200 + digits.length * 350 + 100);
+    out.className = "sg-wheel-out " + (blue ? "is-gold" : "is-worst");
+    out.textContent = (blue ? "+" : "−") + fmt(e.amount) + api.unit();
+    box.classList.add("is-done");
+    await wait(1000);
+    layer.hidden = true;
   }
 
   // ---- The ball draw: a numbered ball rolls in from the right; on the card it flies into its
@@ -1785,7 +1873,8 @@
     view.cardWrap.append(ball);
     if (e.cell >= 0) turnTo(cardOf(e.cell), true);
     if (e.special) ball.classList.add("is-special");
-    say(e.special ? "SPECIAL BALL ★" : onReach ? "リーチの番号！" : "", e.special ? "is-hot" : onReach ? "is-hot" : "");
+    if (e.sure) ball.classList.add("is-sure");
+    say(e.special ? "SPECIAL BALL ★" : e.sure ? "ゲージ満タン！空いている番号へ" : onReach ? "リーチの番号！" : e.amount ? "ボール +" + fmt(e.amount) + api.unit() : "", e.special || e.sure || onReach ? "is-hot" : "is-ball");
     ball.classList.add("is-in");
     await wait(onReach ? 1600 : 1100);
     if (e.special) {
@@ -1795,7 +1884,11 @@
     }
     if (e.miss) {
       ball.classList.add("is-miss");
-      say("もう開いている " + e.number + "　×2 +" + fmt(e.amount) + api.unit(), "is-gain");
+      say("もう開いている " + e.number + "　+" + fmt(e.amount) + api.unit() + "　ゲージ " + (e.gauge ?? 0) + "/" + S.RULES.gaugeMax, "is-gain");
+      if (Number.isInteger(e.gauge)) {
+        view.state.gauge = e.gauge;
+        hud();
+      }
       await wait(900);
       ball.remove();
       return;
@@ -1814,7 +1907,8 @@
     setTimeout(() => cell.classList.remove("is-new"), 1300);
     // A new reach is called out.
     const more = S.reach(view.card).length > reachBefore.length;
-    say(e.number + " にボール" + (more ? "　リーチ！" : ""), more ? "is-hot" : "is-ball");
+    say(e.number + " にボール" + (e.amount ? "　+" + fmt(e.amount) + api.unit() : "") + (more ? "　リーチ！" : ""), more ? "is-hot" : "is-ball");
+    if (Number.isInteger(e.gauge)) view.state.gauge = e.gauge;
     hud();
     await wait(more ? 1000 : 700);
     view.hot = hot;
@@ -1824,10 +1918,11 @@
   // The colour says what a slot is worth before the label is read.
   function tone(wheel, slot) {
     if (wheel === "event") return slot === "ball" ? "ball" : "game-" + slot;
-    if (wheel === "super") return slot.lucky ? "gold" : slot.hell ? "worst" : slot.take >= 20 ? "worst" : slot.take || slot.resetBalls || slot.resetItems ? "bad" : "safe";
+    if (wheel === "lapballs") return slot >= 4 ? "gold" : slot >= 3 ? "champagne" : slot >= 2 ? "high" : "mid";
+    if (wheel === "super") return slot.lucky ? "gold" : slot.take >= 10 ? "worst" : slot.take || slot.resetBalls || slot.resetItems ? "bad" : "safe";
     if (wheel === "accident") return slot.super ? "worst" : slot.give ? (slot.give >= 5 ? "gold" : "high") : slot.start ? "worst" : slot.back ? "bad" : slot.take >= 4 ? "worst" : slot.take ? "bad" : "safe";
     if (slot.kakuhen) return "zero";
-    if (wheel === "item") return slot.twice ? "gold" : slot.item === "ball" ? "gold" : slot.item === "exact" ? "champagne" : "high";
+    if (wheel === "item") return slot.miss ? "zero" : slot.twice ? "gold" : slot.item === "ball" ? "gold" : slot.item === "exact" ? "champagne" : "high";
     if (slot.item === true) return "gold";
     if (wheel === "prize") return slot.x >= 5 ? "gold" : slot.x >= 3 ? "champagne" : slot.x >= 2 ? "high" : "mid";
     if (wheel === "special") return slot.balls ? "ball" : slot.x >= 30 ? "gold" : slot.x >= 15 ? "champagne" : "high";
@@ -1841,11 +1936,12 @@
   }
   function slotLabel(wheel, slot) {
     if (wheel === "event") return slot === "ball" ? "BALL" : { blackjack: "BJ", dice: "DICE", chinchiro: "チンチロ" }[slot];
-    if (wheel === "super") return slot.lucky ? "LUCKY" : slot.hell ? "HELL" : slot.resetBalls ? "ボール消" : slot.resetItems ? "アイテム消" : slot.take ? "−×" + slot.take : "SAFE";
+    if (wheel === "lapballs") return "●×" + slot;
+    if (wheel === "super") return slot.lucky ? "LUCKY" : slot.resetBalls ? "ボール消" : slot.resetItems ? "アイテム消" : slot.take ? "−×" + slot.take : "SAFE";
     if (wheel === "accident") return slot.super ? "!!" : slot.give ? "+×" + slot.give : slot.start ? "START" : slot.back ? "−" + slot.back + "マス" : slot.take ? "−×" + slot.take : "SAFE";
     // Looks like any ×0 slot: the player finds out when the bonus effect starts.
     if (slot.kakuhen) return "×0";
-    if (wheel === "item") return slot.twice ? "2個" : ITEM_INFO[slot.item].n;
+    if (wheel === "item") return slot.miss ? "ハズレ" : slot.twice ? "2個" : ITEM_INFO[slot.item].n;
     if (slot.item === true) return "ITEM";
     if (slot.balls) return "●×" + slot.balls;
     if (slot.ball) return "●×1";
@@ -1896,7 +1992,7 @@
       const text = el("text", { transform: "translate(" + dx + " " + dy + ") rotate(" + (dense ? mid - 90 : mid) + ")", class: "sg-seg-text is-" + tone(e.wheel, slot) + (dense ? " is-dense" : (label.length > 4 ? " is-long" : "") + (n > 12 ? " is-many" : "")) });
       text.textContent = label;
       // The ITEM roulette shows each item's picture (dice stacked as in the bag), not its name.
-      if (e.wheel === "item") {
+      if (e.wheel === "item" && !slot.miss) {
         const pics = slot.twice ? slot.items.map((id) => ITEM_INFO[id].img) : Array(ITEM_INFO[slot.item].dice || 1).fill(ITEM_INFO[slot.item].img),
           size = pics.length > 2 ? 21 : pics.length > 1 ? 24 : 32,
           group = el("g", { transform: "translate(" + tx + " " + ty + ") rotate(" + mid + ")", class: "sg-seg-pic" });
@@ -1931,10 +2027,10 @@
     if (e.mult > 1 && e.wheel === "prize") box.append(node("p", "sg-wheel-base", "列のボーナス ×" + Math.round(e.mult * 100) / 100));
     layer.replaceChildren(box);
     const n = e.slots.length,
-      turns = { normal: 4, event: 4, accident: 4, super: 5, prize: 4, bingo: 5, jp: 6, sjp: 7, kakuhen: 5, special: 5, item: 4 }[e.wheel],
+      turns = { lapballs: 4, normal: 4, event: 4, accident: 4, super: 5, prize: 4, bingo: 5, jp: 6, sjp: 7, kakuhen: 5, special: 5, item: 4 }[e.wheel],
       jitter = (random(60) - 30) / 100,
       angle = turns * 360 - ((e.index + 0.5 + jitter * 0.8) * 360) / n;
-    const full = { normal: 1700, event: 2000, accident: 2000, super: 2600, prize: 2800, bingo: 3000, jp: 3800, sjp: 4600, kakuhen: 3200, special: 3200, item: 2200 }[e.wheel],
+    const full = { lapballs: 1800, normal: 1700, event: 2000, accident: 2000, super: 2600, prize: 2800, bingo: 3000, jp: 3800, sjp: 4600, kakuhen: 3200, special: 3200, item: 2200 }[e.wheel],
       time = full * pace();
     box.classList.add("is-spinning");
     disc.style.transition = time ? "transform " + time + "ms cubic-bezier(.15,.6,.1,1)" : "none";
@@ -1950,9 +2046,7 @@
         : e.wheel === "super"
           ? slot.lucky
             ? "LUCKY！ボーナスルーレット"
-            : slot.hell
-              ? "ヘルモード！"
-              : slot.resetBalls
+            : slot.resetBalls
                 ? "ボールリセット"
                 : slot.resetItems
                   ? "アイテムリセット"
@@ -1969,8 +2063,10 @@
               : slot.take
                 ? "−" + fmt(Math.round(e.base * slot.take)) + api.unit()
                 : "セーフ"
+          : e.wheel === "lapballs"
+            ? "ボール " + slot + "個！"
           : e.wheel === "item"
-            ? slot.twice ? slot.items.map((id) => ITEM_INFO[id].n).join("と") + "！" : ITEM_INFO[slot.item].n
+            ? slot.miss ? "ハズレ" : slot.twice ? slot.items.map((id) => ITEM_INFO[id].n).join("と") + "！" : ITEM_INFO[slot.item].n
           : e.wheel === "prize"
             ? "ボール1個につき " + fmt(Math.round(e.base * slot.x * (e.mult || 1))) + api.unit() + "（×" + slot.x + "）　+" + fmt(e.amount) + api.unit() + (e.total > e.amount ? "（みんなに " + fmt(e.total - e.amount) + "）" : "")
           : slot.item === true
@@ -2290,7 +2386,7 @@
     tapex: "10秒間、できるだけ連打。1回15点（100回まで）。",
     dice: "サイコロ3個の合計×50点。",
     math: "むずかしさを選んで、時間内に答えます。正解で、かんたん600点・ふつう1,000点・むずかしい3,000点（むずかしいは30秒）。",
-    stop: "動く光を、まん中の金色で止めると2倍、銀色なら0.75倍。外れは0。5秒で外れです。",
+    stop: "動く光を、金色のところで止めます。決められた回数を続けて成功すると賞金。1回でも外すと0です（1回5秒まで）。",
     hilo: "めくったカード（A〜K）より\n次が大きい（HIGH）か小さい（LOW）か、\nまったく同じ数（ぴったり）かを当てます。\nHIGH・LOW当たり ×1.25　ぴったり当たり ×10　はずれ 0",
   };
   async function bonus() {
@@ -2314,6 +2410,7 @@
   }
   // The frame every mini game is played in; resolves with what was done.
   function miniShell(item, build) {
+    if (view.skip) view.skip.hidden = true;
     return new Promise((resolve) => {
       const layer = view.layer;
       layer.className = "sg-layer is-game is-mini";
@@ -2321,7 +2418,7 @@
       view.busy = true;
       hud();
       const box = node("div", "sg-game sg-mini");
-      box.append(node("p", "sg-wheel-title", MINI[item.game] + (item.mult > 1 ? "　×" + item.mult : "") + (item.x2 ? "　倍がけ×2" : "")), node("p", "sg-game-rule", RULE_TEXT[item.game]));
+      box.append(node("p", "sg-wheel-title", MINI[item.game] + (item.mult > 1 ? "　×" + item.mult : "") + (item.x2 ? "　倍がけ×" + (item.xm || 2) : "")), node("p", "sg-game-rule", RULE_TEXT[item.game]));
       // The bingo wheels' games pay at least a floor (a miss included).
       const least = S.bonusGain(item, 0);
       if (least > 0) box.append(node("p", "sg-game-rule", "最低でも " + fmt(least) + "点"));
@@ -2351,7 +2448,7 @@
     go.type = "button";
     go.dataset.sgGame = "start";
     box.append(show, line, go);
-    const score = (done) => S.bonusGain(item, S.gameScore(item.game, done, item.bet || 100));
+    const score = (done) => S.bonusGain(item, S.gameScore(item.game, done, item.bet || 100, item.level || 1));
     const end = (done, text) => {
       go.remove();
       // A normal square's quick game pays in chips or points; the bigger games score points.
@@ -2420,44 +2517,115 @@
         end(taps, taps + "回");
       };
     } else if (item.game === "stop") {
-      // A light runs left and right (once across in 0.7 s); stopped within 5% of the middle is
-      // perfect, within 20% good. Where it is comes from the clock, not from the screen.
-      const bar = node("div", "sg-stopbar"),
-        light = node("i", "sg-stoplight");
-      bar.append(node("b", "is-good"), node("b", "is-perfect"), light);
-      show.replaceWith(bar);
-      let t0 = 0,
+      // 10.262: STOP is cleared by stopping the light on the gold part a number of times in a row (item.level: 1, 2
+      // or 5, drawn when the square was landed on). Once: the bar as before. Twice: the bar, then a ring. Five times:
+      // four of the bar (its gold part not always in the middle) or the ring, then a very fast bar. Where the light is
+      // comes from the clock, not from the screen; a round left for 5 seconds is a miss.
+      const level = S.RULES.games.stop.levels[item.level] ? item.level : 1,
+        plan = level === 1 ? [{ ring: false, mid: 0.5, period: 1400 }] : level === 2 ? [{ ring: false, mid: 0.5, period: 1400 }, { ring: true, period: 1600 }] : [...Array(4)].map(() => (random(2) ? { ring: true, period: 1500 } : { ring: false, mid: random(2) ? 0.5 : 0.2 + random(61) / 100, period: 1300 })).concat([{ ring: false, mid: 0.5, period: 520 }]);
+      line.textContent = level + "回" + (level > 1 ? "連続" : "") + "成功で " + fmt(score("clear")) + api.unit();
+      if (level > 1) box.querySelector(".sg-wheel-title")?.append(node("small", "sg-stop-level", "　" + level + "連続チャレンジ"));
+      const stage = node("div", "sg-stopstage"),
+        count = node("p", "sg-stop-count", "");
+      show.replaceWith(stage);
+      stage.after(count);
+      let round = 0,
+        t0 = 0,
         frame = 0,
-        timer = 0;
-      const at = () => {
-        const phase = ((performance.now() - t0) / 1400) % 1;
-        return phase < 0.5 ? phase * 2 : 2 - phase * 2;
+        timer = 0,
+        light = null,
+        at = null,
+        judge = null;
+      const paint = () => {
+        count.textContent = plan.map((_, k) => (k < round ? "●" : "○")).join(" ") + (plan.length > 1 ? "　" + (round + 1) + "/" + plan.length + "回目" : "");
       };
-      const stop = (p) => {
+      const setup = () => {
+        const p = plan[round];
+        stage.replaceChildren();
+        if (p.ring) {
+          // A ring: the light runs round it; the gold arc (44°) sits anywhere.
+          const ring = node("div", "sg-stopring"),
+            centre = random(360);
+          light = node("i", "sg-stoplight");
+          ring.style.setProperty("--a", centre - 22 + "deg");
+          ring.append(light);
+          stage.append(ring);
+          at = () => (((performance.now() - t0) / p.period) % 1) * 360;
+          const place = (deg) => (light.style.transform = "rotate(" + deg + "deg) translateY(calc(-1 * var(--r)))");
+          judge = (deg) => {
+            place(deg);
+            const off = Math.abs(((deg - centre + 540) % 360) - 180);
+            return off <= 22;
+          };
+          light.place = place;
+          place(0);
+        } else {
+          // The bar: the gold part is 24% wide, round p.mid.
+          const bar = node("div", "sg-stopbar"),
+            gold = node("b", "is-perfect");
+          gold.style.left = (p.mid - 0.12) * 100 + "%";
+          gold.style.width = "24%";
+          light = node("i", "sg-stoplight");
+          bar.append(gold, light);
+          if (p.period < 1000) bar.classList.add("is-fast");
+          stage.append(bar);
+          at = () => {
+            const phase = ((performance.now() - t0) / p.period) % 1;
+            return phase < 0.5 ? phase * 2 : 2 - phase * 2;
+          };
+          light.place = (x) => (light.style.left = x * 100 + "%");
+          judge = (x) => {
+            light.place(x);
+            return Math.abs(x - p.mid) <= 0.12;
+          };
+        }
+        paint();
+      };
+      const finishWith = (ok, text) => {
         cancelAnimationFrame(frame);
         clearTimeout(timer);
-        light.style.left = p * 100 + "%";
-        const off = Math.abs(p - 0.5),
-          zone = p < 0 ? "miss" : off <= 0.05 ? "perfect" : off <= 0.2 ? "good" : "miss";
-        bar.dataset.zone = zone;
-        end(zone, { perfect: "ぴったり！", good: "おしい", miss: p < 0 ? "時間切れ" : "はずれ" }[zone]);
+        stage.dataset.zone = ok ? "perfect" : "miss";
+        end(ok ? "clear" : "miss", text);
       };
+      const stopAt = (x) => {
+        cancelAnimationFrame(frame);
+        clearTimeout(timer);
+        if (x === null) return finishWith(false, "時間切れ");
+        if (!judge(x)) return finishWith(false, round ? round + "回成功、" + (round + 1) + "回目ではずれ" : "はずれ");
+        round++;
+        paint();
+        if (round >= plan.length) return finishWith(true, level > 1 ? level + "回連続成功！" : "成功！");
+        // The next round starts by itself after a moment.
+        go.disabled = true;
+        stage.dataset.zone = "perfect";
+        setTimeout(() => {
+          if (!stage.isConnected) return;
+          delete stage.dataset.zone;
+          setup();
+          go.disabled = false;
+          run();
+        }, calm() ? 150 : 650);
+      };
+      const run = () => {
+        t0 = performance.now();
+        const tick = () => {
+          light.place(at());
+          frame = requestAnimationFrame(tick);
+        };
+        tick();
+        timer = setTimeout(() => stopAt(null), S.RULES.games.stop.seconds * 1000);
+      };
+      setup();
       go.onclick = (e) => {
-        if (!e.isTrusted) return;
+        if (!e.isTrusted || go.disabled) return;
         if (!t0) {
           started(item);
-          t0 = performance.now();
           go.textContent = "ストップ";
           go.dataset.sgGame = "stop";
-          const tick = () => {
-            light.style.left = at() * 100 + "%";
-            frame = requestAnimationFrame(tick);
-          };
-          tick();
-          timer = setTimeout(() => stop(-1), S.RULES.games.stop.seconds * 1000);
+          run();
           return;
         }
-        stop(at());
+        stopAt(at());
       };
     } else if (item.game === "hilo") {
       const face = (n) => ({ 1: "A", 11: "J", 12: "Q", 13: "K" })[n] || String(n);

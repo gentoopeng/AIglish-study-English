@@ -62,8 +62,28 @@
     // The bet of a roll: 50, 100 or 200. Every payout is a multiple of it, so nothing is better value at one
     // size than another; the bingo wheel's jackpot slots grow with it (bingoWheel) for the same reason.
     costs: [100],
-    // The ring: 100 squares, about 29 rolls a lap. S start, n normal, E event, A accident.
-    board: Array.from({ length: 100 }, (_, i) => (i === 0 ? "S" : i === 50 ? "X" : i % 9 === 4 ? "E" : i % 10 === 7 ? "A" : "n")).join(""),
+    // The ring: 100 squares, about 29 rolls a lap. S start, n roulette (normal), E ★ event, A accident (red roulette),
+    // X super (!!), B blue (plus), R red (minus), H back to START. 10.262: the squares are laid out at random again at
+    // every lap (state.layout); this is the first layout, and the counts every layout has.
+    boardCounts: { n: 30, E: 5, A: 14, X: 1, B: 28, R: 20, H: 1 },
+    board: "",
+    // Blue and red squares (10.262): a reel of points, any whole number in [min, max] (for a bet of 100; scaled by the bet).
+    blue: { min: 100, max: 500 },
+    red: { min: 50, max: 150 },
+    // Every ball pays this many times the bet, on a closed number or an open one (10.262; before: 0 / missPay).
+    ballPay: 1,
+    // The ball gauge: each ball on an already open number adds 1; at gaugeMax the next ball is a closed number.
+    gaugeMax: 10,
+    // Passing START: a wheel of how many balls come (1–5; 1 most often).
+    lapBalls: [1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 5],
+    // 倍がけ: the multiplier of the roll, drawn when it is used (×2 80%, ×3 13%, ×5 5%, ×10 2%), and the most the
+    // multiplier may add (times the bet) for each; a minus is made bigger by at most x2MinusCap times the bet.
+    x2Odds: [[2, 80], [3, 13], [5, 5], [10, 2]],
+    x2Caps: { 2: 5, 3: 8, 5: 12, 10: 20 },
+    x2MinusCap: 5,
+    // ガード (out of 100): blocks the minus 75, does not work 24 (the ガード is spent), スーパーガード 1 (blocks it and
+    // spins the 確変 wheel).
+    guardOdds: { block: 75, fail: 24, super: 1 },
     // The normal wheel: 40 slots from ×7 down to −×5 (one is a 確変 slot) (a minus takes that much more than the
     // bet). A ball slot gives a ball and nothing else (a ball that misses the card pays missPay);
     // a game slot starts a quick mini game paid in multiples of the bet; an event slot plays
@@ -80,7 +100,8 @@
         // (see the test "pays back about 0.90"). It was 0.95 with five ×2 slots more: players won too much, so two ×2 became ×1.5. 10.115: the games are now valued at a 65% win rate (players do win about that often), which lifted the wheel to about 0.985, so one ×1.5 slot became −2.
         ...N(-2, 5), ...N(-1), ...N(0, 2), ...ITEM(5),
         ...N(1, 2), ...N(1.5, 7), ...N(2, 5),
-        ...BALL(0, 2), ...GAME("stop", 2), ...GAME("hilo", 2), ...EVENT("blackjack"), ...EVENT("blackjack"), ...EVENT("dice"), ...EVENT("dice"), ...EVENT("chinchiro"), ...EVENT("chinchiro"),
+        // 10.262: the blackjack slots became ×1 and the ハイ＆ロー slots ×0.5 (about what they were worth).
+        ...BALL(0, 2), ...GAME("stop", 2), ...N(0.5, 2), ...N(1, 2), ...EVENT("dice"), ...EVENT("dice"), ...EVENT("chinchiro"), ...EVENT("chinchiro"),
       ]),
     },
     // Items: held as a count of each (itemMax in all). They are not sold. The item wheel decides
@@ -97,7 +118,8 @@
       guard: { name: "ガード" },
       x2: { name: "倍がけ" },
     },
-    itemWheel: spread([...GET("dice2", 4), ...GET("dice3"), ...GET("exact"), ...GET("guard", 2), ...GET("x2", 2), { twice: true, items: ["guard", "x2"] }]),
+    // (10.262: three ハズレ slots: no item and no itemCash.)
+    itemWheel: spread([...GET("dice2", 4), ...GET("dice3"), ...GET("exact"), ...GET("guard", 2), ...GET("x2", 2), { twice: true, items: ["guard", "x2"] }, { miss: true }, { miss: true }, { miss: true }]),
     // The 確変 wheel (after a 確変 slot of the normal wheel): x pays the bet × x; balls draws that
     // many balls one after another (each as any ball: it opens a number or pays missPay, and a
     // line made leads to the bingo wheels as usual). Tuned so the normal wheel as a whole pays
@@ -125,9 +147,8 @@
     // Accident wheel: take: multiples of the bet taken on top (0: safe), back: squares back, start: back to START.
     accident: [{ take: 5 }, { take: 4 }, { take: 3 }, { take: 2 }, { take: 3 }, { back: 3 }, { take: 2 }, { start: true }, { take: 3 }, { take: 0 }, { super: true }],
     // The super accident (the square on the board, and one slot of the accident wheel): −10 to −30 times the bet, the player's own balls off the card,
-    // the bag emptied, nothing (SAFE), the 確変 wheel (LUCKY), or ヘルモード for hellLaps times round the board (state.hell counts the squares left).
-    superAccident: spread([{ take: 3 }, { take: 4 }, { take: 5 }, { take: 5 }, { take: 5 }, { resetBalls: true }, { resetItems: true }, { take: 0 }, { lucky: true }, { hell: true }]),
-    hellLaps: 1,
+    // the bag emptied, nothing (SAFE), the 確変 wheel (LUCKY), or (10.262, in place of ヘルモード) −10 times the bet.
+    superAccident: spread([{ take: 3 }, { take: 4 }, { take: 5 }, { take: 5 }, { take: 5 }, { resetBalls: true }, { resetItems: true }, { take: 0 }, { lucky: true }, { take: 10 }]),
     // Wheels after a line. x: multiples of what was bet since the last line.
     // A line pays this many times the bet whatever the wheel gives (the "bingo prize").
     bingoPrize: 7,
@@ -154,7 +175,8 @@
       // (bingo, the bonus roulette) is the finisher's alone.
       prize: spread([{ x: 1 }, { x: 1 }, { x: 1 }, { x: 1 }, { x: 1 }, { x: 2 }, { x: 2 }, { x: 3 }, { x: 5 }, { x: 10 }]),
       bingo: null, // (see bingoWheel)
-      sjp: [{ jackpot: "sjp" }, { jackpot: "jp" }, { game: "tapex" }, { jackpot: "sjp" }, { back: true }],
+      // (10.262: one SUPER JACKPOT slot, the other a ハズレ.)
+      sjp: [{ jackpot: "sjp" }, { jackpot: "jp" }, { game: "tapex" }, { miss: true }, { back: true }],
     },
     // Mini games, scored in points (multiplied like the line's other prizes):
     // timer – stop at 10 seconds: 1,000 less 5 for every 0.01 s off; tap / tapex – taps in 10
@@ -165,29 +187,60 @@
     // light in the gold (perfect) or silver (good) part of the bar; say whether the next card is
     // higher or lower. In 早送り they are not played and pay `auto`.
     // The slots of the bingo wheel besides the jackpot and the super chance (each twice on the wheel).
-    wheelParts: { others: [{ game: "timer" }, { game: "tap" }, { game: "dice" }, { game: "math" }, { x: 10 }, { x: 30 }, { x: 50 }] },
-    games: { stop: { pay: { perfect: 2, good: 0.75, miss: 0 }, auto: 0.5, seconds: 5 }, hilo: { pay: { win: 1.25, tie: 10, lose: 0 }, auto: 0.5 }, timer: { target: 10, max: 1000, per: 5 }, tap: { seconds: 10, per: 10, max: 100 }, tapex: { seconds: 10, per: 15, max: 100 }, dice: { count: 3, per: 50 }, math: { easy: { seconds: 15, prize: 600 }, normal: { seconds: 15, prize: 1000 }, hard: { seconds: 30, prize: 3000 } } },
+    // (10.262: 暗算 is gone: its slot is a ハズレ.)
+    wheelParts: { others: [{ game: "timer" }, { game: "tap" }, { game: "dice" }, { miss: true }, { x: 10 }, { x: 30 }, { x: 50 }] },
+    // STOP (10.262): a level is drawn when it starts (70 / 25 / 5 in 100): stop once, twice in a row or five times in a
+    // row; cleared it pays levels[n] times the bet, a miss pays nothing. (The old perfect / good / miss still settle.)
+    games: { stop: { pay: { perfect: 2, good: 0.75, miss: 0, clear: 0 }, levels: { 1: 1.25, 2: 2, 5: 10 }, odds: [[1, 70], [2, 25], [5, 5]], auto: 0.5, seconds: 5 }, hilo: { pay: { win: 1.25, tie: 10, lose: 0 }, auto: 0.5 }, timer: { target: 10, max: 1000, per: 5 }, tap: { seconds: 10, per: 10, max: 100 }, tapex: { seconds: 10, per: 15, max: 100 }, dice: { count: 3, per: 50 }, math: { easy: { seconds: 15, prize: 600 }, normal: { seconds: 15, prize: 1000 }, hard: { seconds: 30, prize: 3000 } } },
   };
   RULES.normal[50] = RULES.normal[200] = RULES.normal[100];
   // The bonus roulette after the prize roulette: 10 slots, the finisher's alone (no line bonus on it).
   // Two JACKPOT slots; x pays the bet × x; the mini games score bingoGameBoost times their points.
   function bingoWheel(cost) {
     const others = RULES.wheelParts.others,
-      list = [{ jackpot: "jp" }, { jackpot: "jp" }, { next: "sjp" }];
-    for (const o of others) list.push(o.x ? { x: o.x } : { ...o, boost: RULES.bingoGameBoost });
+      // (10.262: one JACKPOT slot, the other a ハズレ.)
+      list = [{ jackpot: "jp" }, { miss: true }, { next: "sjp" }];
+    for (const o of others) list.push(o.x ? { x: o.x } : o.miss ? { miss: true } : { ...o, boost: RULES.bingoGameBoost });
     return spread(list);
   }
   RULES.wheels.bingo = bingoWheel(100);
+  // A layout: START at 0, then the counts of RULES.boardCounts in a random order (`random` given), or a fixed spread one.
+  // mulberry32: a small, evenly spread generator from one seed (random(n) gives 0..n-1).
+  const seeded = (seed) => (n) => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * n);
+  };
+  function makeLayout(random) {
+    const rest = [];
+    for (const [k, n] of Object.entries(RULES.boardCounts)) for (let i = 0; i < n; i++) rest.push(k);
+    if (random) {
+      for (let i = rest.length - 1; i > 0; i--) {
+        const j = random(i + 1);
+        [rest[i], rest[j]] = [rest[j], rest[i]];
+      }
+      return "S" + rest.join("");
+    }
+    return "S" + spread(rest.map((k) => ({ k }))).map((x) => x.k).join("");
+  }
+  RULES.board = makeLayout(null);
+  const validLayout = (layout) => {
+    if (typeof layout !== "string" || layout.length !== RULES.board.length || layout[0] !== "S") return false;
+    const count = {};
+    for (const ch of layout.slice(1)) count[ch] = (count[ch] || 0) + 1;
+    return Object.entries(RULES.boardCounts).every(([k, n]) => count[k] === n) && Object.keys(count).every((k) => k in RULES.boardCounts);
+  };
   const SIZE = RULES.board.length,
     CARD = 7,
     CARDS = 2,
     CELLS = CARD * CARD * CARDS;
-  const KIND = { S: "start", n: "normal", E: "event", A: "accident", X: "super" };
-  const kindAt = (i) => KIND[RULES.board[i]];
-  // ヘルモード: the squares' kinds are turned round (normal → accident, accident → normal, event → normal);
-  // START and the super accident square stay what they are.
-  const HELL_KIND = { normal: "accident", accident: "normal", event: "normal" };
-  const kindNow = (i, hell) => (hell > 0 ? HELL_KIND[kindAt(i)] || kindAt(i) : kindAt(i));
+  const KIND = { S: "start", n: "normal", E: "event", A: "accident", X: "super", B: "blue", R: "red", H: "home" };
+  // The kind of square i: on a player's own layout (state.layout, 10.262), or the first one.
+  const layoutOf = (state) => (state && validLayout(state.layout) ? state.layout : RULES.board);
+  const kindAt = (i, state) => KIND[layoutOf(state)[i]];
+  // (ヘルモード, which turned the squares round, is gone since 10.262: a state's `hell` is ignored.)
+  const kindNow = (i, hell, state) => kindAt(i, state);
   // 16 lines on each card (7 rows, 7 columns, 2 diagonals): 32 in all, cells numbered card by card.
   const LINES = (() => {
     const lines = [],
@@ -269,7 +322,7 @@
   // Which copy of a game is further on: counts a roll and a purchase (a save from before has only its rolls).
   const revOf = (state) => (Number.isFinite(state?.rev) && state.rev >= 0 ? state.rev : Number(state?.rolls) || 0);
   function newState() {
-    return { v: 3, pos: 0, stake: 0, laps: 0, rolls: 0, bet: 0, won: 0, balls: 0, bingos: 0, best: 0, jps: 0, sjps: 0, shared: 0, pending: null, queue: [], bonus: [], jpWait: [], items: [], hell: 0, rev: 0 };
+    return { v: 3, pos: 0, stake: 0, laps: 0, rolls: 0, bet: 0, won: 0, balls: 0, bingos: 0, best: 0, jps: 0, sjps: 0, shared: 0, pending: null, queue: [], bonus: [], jpWait: [], items: [], hell: 0, gauge: 0, rev: 0 };
   }
   // A player's own state; an older save (with its own card) keeps its place and counts.
   function valid(state) {
@@ -284,17 +337,28 @@
       Number.isFinite(state.won)
     );
   }
+  const okXm = (m) => Number.isInteger(m) && Object.hasOwn(RULES.x2Caps, m);
+  const okLevel = (l) => Number.isInteger(l) && Object.hasOwn(RULES.games.stop.levels, l);
   // The event games waiting in a batch: known games only, with a whole bet; anything else is dropped.
   const GAMES = ["blackjack", "dice", "chinchiro"];
   const cleanQueue = (queue) =>
     (Array.isArray(queue) ? queue : [])
       .filter((g) => g && GAMES.includes(g.game) && Number.isFinite(g.bet) && g.bet > 0 && g.bet <= 100000)
       .slice(0, 50)
-      .map((g) => ({ game: g.game, bet: Math.floor(g.bet), ...(g.plain === true ? { plain: true } : {}), ...(g.x2 === true ? { x2: true } : {}) }));
+      .map((g) => ({ game: g.game, bet: Math.floor(g.bet), ...(g.plain === true ? { plain: true } : {}), ...(g.x2 === true ? { x2: true, ...(okXm(g.xm) ? { xm: g.xm } : {}) } : {}) }));
+  // A game kept in a save (pending, bonus): a multiplier or a STOP level that is not one of the rules' own is dropped
+  // (a save is not trusted: an inherited name such as "constructor" would make the pay NaN).
+  const tidyGame = (g) => {
+    if (!g || typeof g !== "object" || Array.isArray(g)) return g;
+    const out = { ...g };
+    if ("xm" in out && !okXm(out.xm)) delete out.xm;
+    if ("level" in out && !okLevel(out.level)) delete out.level;
+    return out;
+  };
   function upgrade(state) {
-    const { card, marks, lines, cards, ...rest } = state;
+    const { card, marks, lines, cards, layout, ...rest } = state;
     const count = (k) => (Number.isFinite(rest[k]) && rest[k] >= 0 ? rest[k] : 0);
-    return { ...newState(), ...rest, v: 3, queue: cleanQueue(rest.queue), bingos: count("bingos"), best: count("best"), jps: count("jps"), sjps: count("sjps"), shared: count("shared"), bonus: Array.isArray(rest.bonus) ? rest.bonus : [], items: itemsOf({ items: [...itemsOf(rest), ...(count("guard") > 0 ? ["guard"] : [])] }), hell: Math.min(RULES.hellLaps * SIZE, count("hell")), rev: revOf(rest), jpWait: Array.isArray(rest.jpWait) ? rest.jpWait.filter((k) => k === "jp" || k === "sjp") : [] };
+    return { ...newState(), ...rest, v: 3, queue: cleanQueue(rest.queue), pending: rest.pending ? tidyGame(rest.pending) : rest.pending ?? null, bingos: count("bingos"), best: count("best"), jps: count("jps"), sjps: count("sjps"), shared: count("shared"), bonus: Array.isArray(rest.bonus) ? rest.bonus.map(tidyGame) : [], items: itemsOf({ items: [...itemsOf(rest), ...(count("guard") > 0 ? ["guard"] : [])] }), hell: 0, ...(validLayout(layout) ? { layout } : {}), gauge: Number.isInteger(rest.gauge) && rest.gauge >= 0 && rest.gauge <= RULES.gaugeMax ? rest.gauge : 0, rev: revOf(rest), jpWait: Array.isArray(rest.jpWait) ? rest.jpWait.filter((k) => k === "jp" || k === "sjp") : [] };
   }
   const isOpen = (card, i) => card.owners[i] !== "";
   const reach = (card) => LINES.map((_, i) => i).filter((i) => LINES[i].filter((c) => !isOpen(card, c)).length === 1);
@@ -306,25 +370,38 @@
   // A ball is drawn from 1–99. The special number spins the special wheel; any other number is on
   // a card: closed, it opens in the player's name and any finished lines pay; already open, it
   // pays missPay × the bet.
+  // 10.262: every ball pays ballPay × the bet (on a closed number, an open one or the special one), and the gauge:
+  // a ball on an open number fills it by 1; when it is full, the ball is drawn from the closed numbers (then it empties).
   function ball(state, card, me, random, events, bet) {
-    const number = random(RULES.numbers) + 1;
+    const pay = money(bet * RULES.ballPay);
+    let number = random(RULES.numbers) + 1,
+      sure = false;
+    const gauge = Number.isInteger(state.gauge) ? state.gauge : 0;
+    if (gauge >= RULES.gaugeMax) {
+      const closed = card.cells.filter((n, c) => !isOpen(card, c));
+      if (closed.length) {
+        number = closed[random(closed.length)];
+        sure = true;
+      }
+      state.gauge = 0;
+    }
     state.balls++;
     if (number === card.special) {
-      events.push({ t: "ball", number, cell: -1, special: true });
-      return spinSpecial(state, card, me, random, events, bet);
+      events.push({ t: "ball", number, cell: -1, special: true, amount: pay });
+      return pay + spinSpecial(state, card, me, random, events, bet);
     }
     const cell = card.cells.indexOf(number);
     if (isOpen(card, cell)) {
-      const amount = money(bet * RULES.missPay);
-      events.push({ t: "ball", number, cell: -1, miss: true, amount });
-      return amount;
+      state.gauge = Math.min(RULES.gaugeMax, (Number.isInteger(state.gauge) ? state.gauge : 0) + 1);
+      events.push({ t: "ball", number, cell: -1, miss: true, amount: pay, gauge: state.gauge });
+      return pay;
     }
     card.owners[cell] = me;
     card.bets = Array.isArray(card.bets) && card.bets.length === CELLS ? card.bets : Array(CELLS).fill(0);
     card.bets[cell] = bet;
-    events.push({ t: "ball", number, cell, owner: me });
+    events.push({ t: "ball", number, cell, owner: me, amount: pay, ...(sure ? { sure: true } : {}), gauge: state.gauge || 0 });
     const lines = LINES.map((_, i) => i).filter((i) => LINES[i].every((c) => isOpen(card, c)));
-    if (!lines.length) return 0;
+    if (!lines.length) return pay;
     const cleared = [...new Set(lines.flatMap((l) => LINES[l]))],
       solo = cleared.every((c) => card.owners[c] === me),
       mult = (lines.length > 1 ? lines.length + 1 : 1) * (solo ? RULES.soloBonus : 1);
@@ -347,7 +424,7 @@
       card.bets[c] = 0;
     }
     events.push({ t: "reset", cells: [...cleared] });
-    return gain;
+    return pay + gain;
   }
   // The special number: its own wheel. x pays the bet × x, balls draws that many more balls, a
   // jackpot waits for the screen to pay it (as after a line).
@@ -431,7 +508,7 @@
 
   // Points for a mini game from what was done: seconds stopped at, taps, the face, right or not.
   // `bet`: the bet of the roll that started the game (every score is a multiple of the bet / 100).
-  function gameScore(game, done, bet = 100) {
+  function gameScore(game, done, bet = 100, level = 1) {
     const g = RULES.games[game],
       scale = bet / 100;
     if (game === "timer") return Number.isFinite(Number(done)) ? money(Math.max(0, g.max - Math.round(Math.abs(Number(done) - g.target) * 100) * g.per) * scale) : 0;
@@ -439,6 +516,7 @@
     // dice: the sum of the three dice (3 to 18); math: the level that was answered right (true = the old 500).
     if (game === "dice") return money(Math.min(6 * g.count, Math.max(0, Math.floor(Number(done) || 0))) * g.per * scale);
     if (game === "math") return done === true ? money(500 * scale) : Object.prototype.hasOwnProperty.call(g, done) ? money(g[done].prize * scale) : 0;
+    if (game === "stop" && done === "clear") return money(bet * g.levels[okLevel(level) ? level : 1]);
     if (game === "stop" || game === "hilo") return money(bet * (done === "auto" ? g.auto : g.pay[done] || 0));
     return 0;
   }
@@ -446,10 +524,13 @@
   // The games of the bingo wheels (timer, tap, tapex, dice, math) pay at least bingoGameMin × the bet; the normal
   // squares' quick games (stop, hilo) have no floor.
   const BINGO_GAMES = new Set(["timer", "tap", "tapex", "dice", "math"]);
+  // 10.262: × the multiplier drawn (xm: 2, 3, 5 or 10; an old save's is 2), the extra capped by x2Caps.
+  const xmOf = (game) => (okXm(game.xm) ? game.xm : 2);
+  const x2Extra = (net, m, bet) => Math.max(-RULES.x2MinusCap * bet, Math.min((RULES.x2Caps[m] || RULES.x2Cap) * bet, Math.round(net * (m - 1))));
   function bonusGain(game, score) {
     const floor = BINGO_GAMES.has(game.game) ? money(RULES.bingoGameMin * (game.bet || 100)) : 0,
       base = Math.max(floor, money(score * game.mult));
-    return game.x2 ? base + Math.min(base, money(RULES.x2Cap * (game.bet || 100))) : base;
+    return game.x2 ? base + x2Extra(base, xmOf(game), game.bet || 100) : base;
   }
   // The next event game of a batch: it moves from state.queue to state.pending (played and settled as any other).
   function nextQueued(before) {
@@ -467,7 +548,7 @@
     if (!before.bonus?.length) throw Error("no bonus");
     const state = clone(before),
       [game, ...rest] = state.bonus,
-      score = done === null ? 0 : gameScore(game.game, done, game.bet || 100),
+      score = done === null ? 0 : gameScore(game.game, done, game.bet || 100, game.level || 1),
       gain = bonusGain(game, score);
     state.bonus = rest;
     state.won += gain;
@@ -567,6 +648,37 @@
       state.items.splice(at, 1);
     }
     if ((picked.dice2 ? 1 : 0) + (picked.dice3 ? 1 : 0) + (picked.exact ? 1 : 0) > 1) throw Error("two kinds of dice");
+    // 倍がけ is used alone (10.262): no other item, not even a ガード on a minus.
+    if (picked.x2 && (Object.keys(picked).length > 1 || use?.guard === true)) throw Error("x2 alone");
+    // Its multiplier, drawn now: ×2 / ×3 / ×5 / ×10.
+    let mult = 1;
+    if (picked.x2) {
+      let r = random(100);
+      for (const [m, w] of RULES.x2Odds) {
+        if (r < w) {
+          mult = m;
+          break;
+        }
+        r -= w;
+      }
+      events.push({ t: "item", id: "x2" }, { t: "mult", m: mult });
+    }
+    // The balls this roll draws (and what they pay, lines included) are counted apart: 倍がけ doubles the balls, and
+    // does not multiply their money as well.
+    const dbl = picked.x2 ? 2 : 1;
+    let ballGain = 0;
+    // (returns what they paid; the caller adds it to gain — never `gain += f()` with an f that changes gain itself)
+    const balls = (n) => {
+      let got = 0;
+      for (let b = 0; b < n; b++) {
+        const g = ball(state, card, me, random, events, cost);
+        ballGain += g;
+        got += g;
+      }
+      return got;
+    };
+    // The balls of a 確変 wheel (its run, LUCKY, a スーパーガード) go the same way: doubled under 倍がけ, not multiplied.
+    const runBalls = (n) => balls(n * dbl);
     if (picked.exact && !(Number.isInteger(use.face) && use.face >= 1 && use.face <= 6)) throw Error("bad face");
     let die;
     if (picked.exact) {
@@ -588,65 +700,96 @@
     // when the player says so (use.guard): the minus does nothing and one ガード leaves the bag. A roll with no
     // minus keeps it. Every minus is announced with a `minus` event, so the player can be asked.
     if (use?.guard === true && !state.items.includes("guard")) throw Error("no such item");
+    // 10.262: a ガード works 75 times in 100, does not work 24 (it is spent all the same), and is a スーパーガード once
+    // (the minus does nothing and the 確変 wheel spins). note() returns whether the minus is blocked.
     const gate = {
       seen: false,
+      runBalls,
       open: () => !gate.seen && use?.guard === true && state.items.includes("guard"),
-      note(kind, info, blocked) {
+      note(kind, info, tried) {
         gate.seen = true;
         events.push({ t: "minus", kind, ...info });
-        if (blocked) {
-          state.items.splice(state.items.indexOf("guard"), 1);
+        if (!tried) return false;
+        state.items.splice(state.items.indexOf("guard"), 1);
+        const r = random(100),
+          odds = RULES.guardOdds;
+        if (r < odds.block) {
           events.push({ t: "guarded" });
+          return true;
         }
+        if (r < odds.block + odds.fail) {
+          events.push({ t: "guardFail" });
+          return false;
+        }
+        events.push({ t: "guarded", super: true });
+        gain += spinKakuhen(state, card, me, random, events, cost, runBalls);
+        return true;
       },
     };
+    state.hell = 0;
     for (let s = 0; s < die; s++) {
       state.pos = (state.pos + 1) % SIZE;
       events.push({ t: "step", to: state.pos });
-      // ヘルモード lasts hellLaps times round the board in squares moved (so a trip back does not make it longer).
-      if (state.hell > 0 && --state.hell === 0) events.push({ t: "hellEnd" });
       if (state.pos === 0) {
+        // Passing START (10.262): the squares are laid out again, and a wheel says how many balls come (1–5).
         state.laps++;
-        events.push({ t: "lap" });
-        gain += ball(state, card, me, random, events, cost);
+        // (one draw seeds the shuffle, so a roll's draws stay few and a test can fix them)
+        state.layout = makeLayout(seeded(random(2147483647)));
+        events.push({ t: "lap", layout: state.layout });
+        const k = pick(RULES.lapBalls, random);
+        events.push({ t: "wheel", wheel: "lapballs", slots: RULES.lapBalls, index: k.index, base: cost });
+        gain += balls(k.slot * dbl);
       }
     }
-    const kind = kindNow(state.pos, state.hell);
-    events.push({ t: "land", square: state.pos, kind, hell: state.hell > 0 || undefined });
+    const kind = kindAt(state.pos, state);
+    events.push({ t: "land", square: state.pos, kind });
     if (kind === "normal" || kind === "start") {
       const slots = RULES.normal[cost],
         { index, slot } = pick(slots, random);
       // A minus slot: the player may spend a ガード on it (it then pays nothing).
       const minus = slot.x < 0,
-        blocked = minus && gate.open(),
-        amount = blocked ? 0 : money(cost * slot.x),
-        spin = { t: "wheel", wheel: "normal", slots, index, base: cost, amount };
+        spin = { t: "wheel", wheel: "normal", slots, index, base: cost, amount: money(cost * slot.x) };
       events.push(spin);
-      if (minus && !gate.seen) gate.note("roulette", { amount: money(cost * -slot.x) }, blocked);
+      const blocked = minus && !gate.seen && gate.note("roulette", { amount: money(cost * -slot.x) }, gate.open());
+      const amount = blocked ? 0 : money(cost * slot.x);
+      spin.amount = amount;
       gain += amount;
-      if (slot.item) gain += spinItem(state, random, events, cost);
-      if (slot.ball) gain += ball(state, card, me, random, events, cost);
+      if (slot.item) gain += spinItem(state, random, events, cost, dbl);
+      if (slot.ball) gain += balls(dbl);
       if (slot.kakuhen) spin.chance = random(RULES.chanceOdds) === 0;
-      if (slot.kakuhen && spin.chance) gain += spinKakuhen(state, card, me, random, events, cost);
+      if (slot.kakuhen && spin.chance) gain += spinKakuhen(state, card, me, random, events, cost, runBalls);
       if (slot.game) {
         // 倍がけ used on this roll doubles the game's result (settleBonus), not only this roll's pay.
-        state.bonus = (state.bonus || []).concat([{ game: slot.game, mult: 1, bet: cost, ...(picked.x2 ? { x2: true } : {}) }]);
-        events.push({ t: "bonus", game: slot.game, mult: 1 });
+        // STOP (10.262): its level is drawn now (once, twice or five times in a row).
+        let level;
+        if (slot.game === "stop") {
+          let r = random(100);
+          for (const [l, w] of RULES.games.stop.odds) {
+            if (r < w) {
+              level = l;
+              break;
+            }
+            r -= w;
+          }
+        }
+        state.bonus = (state.bonus || []).concat([{ game: slot.game, mult: 1, bet: cost, ...(level ? { level } : {}), ...(picked.x2 ? { x2: true, xm: mult } : {}) }]);
+        events.push({ t: "bonus", game: slot.game, mult: 1, ...(level ? { level } : {}) });
       }
       if (slot.event) {
         // A plain game for the bet: a win pays as the game does, a loss takes the bet, no ball.
-        wait({ game: slot.event, bet: cost, plain: true, ...(picked.x2 ? { x2: true } : {}) });
+        wait({ game: slot.event, bet: cost, plain: true, ...(picked.x2 ? { x2: true, xm: mult } : {}) });
         events.push({ t: "game", game: slot.event, bet: cost, plain: true, ...(batch ? { queued: true } : {}) });
       }
     } else if (kind === "accident") {
       const { index, slot } = pick(RULES.accident, random);
       events.push({ t: "wheel", wheel: "accident", slots: RULES.accident, index, base: cost });
       const bad = slot.start || slot.back || slot.take;
-      const blocked = !slot.super && bad && gate.open();
-      if (!slot.super && bad) gate.note("accident", slot.take ? { amount: money(cost * slot.take) } : slot.back ? { back: slot.back } : { start: true }, blocked);
+      const blocked = !slot.super && bad ? gate.note("accident", slot.take ? { amount: money(cost * slot.take) } : slot.back ? { back: slot.back } : { start: true }, gate.open()) : false;
       if (slot.super) {
         // The accident wheel's own way to the super accident wheel.
-        gain += spinSuper(state, card, me, random, events, cost, gate);
+        // (gate.note may add a スーパーガード's wheel to gain while spinSuper runs: its result is added after)
+        const g = spinSuper(state, card, me, random, events, cost, gate);
+        gain += g;
       } else if (blocked) {
         // (ガード spent: nothing happens.)
       } else if (slot.start) {
@@ -661,7 +804,22 @@
         events.push({ t: "take", amount });
       }
     } else if (kind === "super") {
-      gain += spinSuper(state, card, me, random, events, cost, gate);
+      const g = spinSuper(state, card, me, random, events, cost, gate);
+      gain += g;
+    } else if (kind === "blue" || kind === "red") {
+      // 10.262: a reel of points (any whole number in the range, scaled by the bet).
+      const r = RULES[kind],
+        amount = money(((r.min + random(r.max - r.min + 1)) * cost) / 100);
+      events.push({ t: "reel", kind, amount });
+      if (kind === "blue") gain += amount;
+      else if (!gate.note("red", { amount }, gate.open())) {
+        gain -= amount;
+        events.push({ t: "take", amount, red: true });
+      }
+    } else if (kind === "home") {
+      // Back to START: no ガード, and it is not a lap (no balls, the layout stays).
+      state.pos = 0;
+      events.push({ t: "back", to: 0, home: true });
     } else {
       const { index, slot } = pick(RULES.events, random);
       events.push({ t: "wheel", wheel: "event", slots: RULES.events, index, base: cost });
@@ -669,17 +827,20 @@
         const amount = money(cost * RULES.eventPay.sure);
         gain += amount;
         events.push({ t: "sure", amount });
-        gain += ball(state, card, me, random, events, cost);
+        gain += balls(dbl);
       } else {
-        wait({ game: slot, bet: cost, ...(picked.x2 ? { x2: true } : {}) });
+        wait({ game: slot, bet: cost, ...(picked.x2 ? { x2: true, xm: mult } : {}) });
         events.push({ t: "game", game: slot, bet: cost, ...(batch ? { queued: true } : {}) });
       }
     }
     // 倍がけ: what this roll paid or took (the balls and wheels it ran; not a part of a line owed to
     // others, a jackpot, or an event game settled afterwards) counts twice, by at most x2Cap times the bet.
+    // 10.262: × the multiplier drawn (balls apart: they were doubled instead); the most it adds grows with it, a minus
+    // grows by at most x2MinusCap × the bet.
     if (picked.x2) {
-      const extra = Math.max(-RULES.x2Cap * cost, Math.min(RULES.x2Cap * cost, gain));
-      events.push({ t: "item", id: "x2" }, { t: "x2", amount: extra, ...(state.pending?.x2 || state.bonus?.some((b) => b.x2) ? { later: true } : {}) });
+      const rest = gain - ballGain,
+        extra = x2Extra(rest, mult, cost);
+      events.push({ t: "x2", m: mult, amount: extra, ...(state.pending?.x2 || state.bonus?.some((b) => b.x2) || (batch && state.queue?.some((g) => g.x2)) ? { later: true } : {}) });
       gain += extra;
     }
     state.won += gain;
@@ -691,11 +852,8 @@
     let gain = 0;
     const { index, slot } = pick(RULES.superAccident, random);
     events.push({ t: "wheel", wheel: "super", slots: RULES.superAccident, index, base: cost });
-    const bad = slot.take || slot.resetBalls || slot.resetItems || slot.hell;
-    if (bad && !gate.seen) {
-      gate.note("super", slot.take ? { amount: money(cost * slot.take) } : slot.resetBalls ? { balls: true } : slot.resetItems ? { items: true } : { hell: true }, gate.open());
-      if (events[events.length - 1].t === "guarded") return 0;
-    }
+    const bad = slot.take || slot.resetBalls || slot.resetItems;
+    if (bad && !gate.seen && gate.note("super", slot.take ? { amount: money(cost * slot.take) } : slot.resetBalls ? { balls: true } : { items: true }, gate.open())) return 0;
     if (slot.take) {
       const amount = money(cost * slot.take);
       gain -= amount;
@@ -712,30 +870,34 @@
       events.push({ t: "itemsLost", count: itemsOf(state).length });
       state.items = [];
     } else if (slot.lucky) {
-      gain += spinKakuhen(state, card, me, random, events, cost);
-    } else if (slot.hell) {
-      state.hell = RULES.hellLaps * SIZE;
-      events.push({ t: "hell", laps: RULES.hellLaps });
+      gain += spinKakuhen(state, card, me, random, events, cost, gate.runBalls);
     }
     return gain;
   }
   // The 確変 wheel: the bet × x, or a run of balls. (Started by the hidden slot of the normal wheel, or by LUCKY.)
-  function spinKakuhen(state, card, me, random, events, cost) {
+  function spinKakuhen(state, card, me, random, events, cost, runBalls = null) {
     const k = pick(RULES.kakuhen, random),
       pay = money(cost * k.slot.x);
     let gain = pay;
     events.push({ t: "wheel", wheel: "kakuhen", slots: RULES.kakuhen, index: k.index, base: cost, amount: pay });
-    for (let b = 0; b < (k.slot.balls || 0); b++) gain += ball(state, card, me, random, events, cost);
+    if (runBalls) gain += runBalls(k.slot.balls || 0);
+    else for (let b = 0; b < (k.slot.balls || 0); b++) gain += ball(state, card, me, random, events, cost);
     return gain;
   }
   // The item wheel: the item goes into the bag (counted ×n; a full bag gets none) and itemCash × the bet is paid besides.
-  function spinItem(state, random, events, cost) {
+  // `times`: 2 under 倍がけ (the item comes twice; the cash once, the multiplier counts it).
+  function spinItem(state, random, events, cost, times = 1) {
     const slots = RULES.itemWheel,
       { index, slot } = pick(slots, random),
       cash = money(cost * RULES.itemCash);
     events.push({ t: "wheel", wheel: "item", slots, index, base: 0 });
+    // A ハズレ (10.262): nothing, no cash either.
+    if (slot.miss) {
+      events.push({ t: "itemMiss" });
+      return 0;
+    }
     // The 「2個」 slot gives the two items it shows (ガード and 倍がけ).
-    const got = slot.twice ? slot.items : [slot.item];
+    const got = [].concat(...Array(times).fill(slot.twice ? slot.items : [slot.item]));
     got.forEach((id, k) => {
       const entry = { t: "itemGet", id, amount: k ? 0 : cash };
       if (state.items.length < RULES.itemMax) state.items.push(id);
@@ -756,14 +918,16 @@
       events = [],
       bet = state.pending.bet,
       plain = state.pending.plain === true,
-      x2 = state.pending.x2 === true;
+      x2 = state.pending.x2 === true,
+      xm = xmOf(state.pending);
     state.pending = null;
     let gain, gameNet;
     if (m > 0) {
       gain = money(bet * (1 + m));
       gameNet = gain - bet;
       events.push({ t: "result", outcome: "win", amount: gain, net: gain - bet });
-      if (!plain) gain += ball(state, card, me, random, events, bet);
+      // (a game started under 倍がけ gives two balls, as the roll's own balls come double)
+      if (!plain) for (let b = 0; b < (x2 ? 2 : 1); b++) gain += ball(state, card, me, random, events, bet);
     } else if (m === 0) {
       gain = money(bet * RULES.eventPay.push);
       gameNet = gain - bet;
@@ -777,9 +941,9 @@
     }
     // 倍がけ used on the roll that started the game: the game's own result (what it paid or took besides the bet) counts twice.
     if (x2) {
-      const extra = Math.max(-RULES.x2Cap * bet, Math.min(RULES.x2Cap * bet, gameNet));
+      const extra = x2Extra(gameNet, xm, bet);
       gain += extra;
-      events.push({ t: "x2", amount: extra });
+      events.push({ t: "x2", m: xm, amount: extra });
     }
     state.won += gain;
     state.best = Math.max(state.best || 0, gain);
@@ -833,7 +997,7 @@
     const same = (a, b) => JSON.stringify(a || null) === JSON.stringify(b || null);
     return !same(before.owners, after.owners) || !same(before.bets, after.bets) || !same(before.owed, after.owed);
   }
-  const api = { RULES, cardTouched, bingoSplit, bingoWheel, LINES, CARD, CARDS, CELLS, SIZE, kindAt, kindNow, itemsOf, revOf, newState, newCard, valid, validCard, collect, tidyOwed, upgrade, roll, settle, nextQueued, settleBonus, bonusGain, gameScore, sum, reach };
+  const api = { RULES, cardTouched, bingoSplit, bingoWheel, LINES, CARD, CARDS, CELLS, SIZE, kindAt, kindNow, makeLayout, validLayout, layoutOf, itemsOf, revOf, newState, newCard, valid, validCard, collect, tidyOwed, upgrade, roll, settle, nextQueued, settleBonus, bonusGain, gameScore, sum, reach };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.SugorokuModel = Object.freeze(api);
 })(typeof window !== "undefined" ? window : globalThis);
