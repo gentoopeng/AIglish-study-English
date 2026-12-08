@@ -498,7 +498,10 @@
   }
   async function refreshStudyingBar() {
     const now = Date.now();
-    if (studyingBar.busy || now - studyingBar.at < 55000) return;
+    // (10.255) Every 3 minutes at most, and not during a game or a card run: each look reads one document per player
+    // active in the last 20 minutes, from every open app (once a minute, that could use up the day's free reads).
+    if (studyingBar.busy || now - studyingBar.at < 175000) return;
+    if (document.body?.classList.contains("in-game-active") || document.body?.classList.contains("duel-screen-open")) return;
     if (uid() === "GUEST-000") return;
     studyingBar.busy = true;
     studyingBar.at = now;
@@ -568,11 +571,11 @@
   }
   setInterval(() => {
     if (document.visibilityState === "visible") refreshStudyingBar();
-  }, 60000);
+  }, 180000);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") refreshStudyingBar();
   });
-  setTimeout(refreshStudyingBar, 8000);
+  setTimeout(refreshStudyingBar, 30000);
 
   root.Friends = Object.freeze({ open });
 })(typeof window !== "undefined" ? window : globalThis);

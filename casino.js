@@ -287,7 +287,9 @@
         raw = snap.exists() ? snap.data()?.casinoStakedJson : null;
       if (!raw) {
         stakedSynced = true;
-        publishStaked(true);
+        // (10.255) Nothing in the cloud and nothing staked here: nothing to write.
+        if (!Object.keys(stakedDays()).length) stakedPublishedJson = JSON.stringify({ days: stakedDays(), resetMark: resetSeen() });
+        else publishStaked(true);
         return;
       }
       const cloud = JSON.parse(raw);
@@ -350,7 +352,9 @@
   const carriedLeft = () => (real() ? Math.max(0, carriedInto() - stakedToday()) : 0);
   // What can still be bet today (Infinity on practice chips).
   const allowance = () => {
-    syncStaked();
+    // (10.255) The bets made on other devices are read once the casino is opened: the header's 「賭け あと○pt」, shown
+    // while studying, uses this device's record until then (no cloud read while studying).
+    if (typeof currentActiveTabId === "undefined" || currentActiveTabId === "casino") syncStaked();
     if (!real()) return Infinity;
     const days = studyDays(),
       bets = stakedDays();

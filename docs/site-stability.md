@@ -5961,3 +5961,24 @@ Cause / Fix:
 Tests（古くなっていたもの。どれも意図した変更のあとで直していなかった）:
 - settings-fit（設定の項目が増えて縦に動くようになった・カードの形式）、compact-sidebar（メニューの項目）、vocab-card-wrap / vocab-notes-sticky（10.219 で右上のボタンが下へ）、flashcard-animation（10.229 でカードのゆれをやめた）、vocab-units-order（10.219 で番号の「#」をやめた・10.183 で単元はチェックボックス）、app-motion（長い一覧は最初の14行だけ動かす）、bundled-background / shared-backgrounds / sidebar-background / sound-effects（10.241 でヘッダーの背景ボタンがなくなった）、status-board（ランクの文）、admin-backgrounds。
 - tap-targets・sidebar-background は、アプリ側を直して通るようにした。
+
+## 10.255.00.00 — 通信の量を減らす（勉強中の書き込み・読み込み、「一緒に勉強中」）と、カジノのランキングのボタン
+
+What the user saw:
+- 目に見える不具合ではないが、無料枠（読み込み 1日5万件）を使い切ると、アプリ全体の保存・読み込みが止まる。テスト（end-only-save・learning-sync-budget・battle-save-quiet・casino-ranking）で、勉強中に余分な通信が見つかった。
+- 320px の画面で、カジノのランキングのゲームのボタン（「ルーレット」など）が欠けていた。
+
+Cause:
+- book-progress.js: 単語帳の進み具合を、勉強中も1〜1分半ごとにクラウドに書いていた（10.175）。
+- casino.js: 賭けた額の同期（10.244）が、上の「賭け あと○pt」を描くたびに最初の1回クラウドを読みに行き、何も賭けていなくても空の記録を書いていた。
+- autosave.js: 対戦のあと「20秒静かになってから」保存するのを2秒ごとの見回りで決めていたので、最大2秒早く始まることがあった（次の対戦と重なりうる）。
+- friends.js: 「一緒に勉強中」のバー（10.241）が、開いている全員の端末から1分ごとに「20分以内に動いた全員」を読んでいた。読み込みは返ってきた人数ぶん数えるので、同時に20人いれば1時間で約2万4千件になりうる（推定。実際の人数は見ていない）。
+
+Fix:
+- book-progress.js: 勉強中（`in-game-active`）は書かず、終わってから・アプリを閉じたときに書く。
+- casino.js: 他の端末で賭けた額は、カジノのタブを開いたとき（か賭けたとき）に読む。クラウドに無く、ここでも賭けていなければ書かない。
+- autosave.js: 対戦の画面やゲームが閉じた瞬間を（クラスの変化で）すぐ記録し、そこから20秒数える。
+- friends.js: 「一緒に勉強中」の確認は3分ごと（最初は起動の30秒後）、ゲーム中・対戦中は確かめない。
+- style.css: カジノのランキングのボタンは自分の幅を保ち、細い画面では間と余白を詰める。
+
+Tests: end-only-save・learning-sync-budget・battle-save-quiet・casino-ranking が通るようになった。

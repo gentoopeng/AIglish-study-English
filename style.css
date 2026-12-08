@@ -3641,3 +3641,7 @@ body.fc-wide-active .fc-swipe-hint{display:none !important;}
 /* 10.254: a word card with a mark in its corner keeps its title clear of it. */
 .word-row-container .word-main-line{position:relative;}
 .word-row-container .word-main-line:has(.vocab-word-markers:not(.with-admin):not(:empty)){padding-right:40px;}
+/* 10.255: on a 320px phone the casino ranking's seven game buttons were cut ("ルーレット"…): each keeps its own width
+   and the spacing gives way instead. */
+.casino-game-switch button{min-width:max-content;flex:1 0 auto;}
+@media (max-width:360px){.casino-game-switch{gap:0;padding:2px;}.casino-game-switch button{padding:5px 3px;letter-spacing:0;}}
