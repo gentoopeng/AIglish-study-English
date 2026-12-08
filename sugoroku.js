@@ -850,7 +850,7 @@
     view.track = track;
     view.lane = lane;
     board.append(view.die.box, track);
-    board.onclick = () => view.busy && (view.fast = true);
+    board.onclick = () => view.busy && skipNow();
     cardWrap.onclick = board.onclick;
     // スキップ (10.262): the same as a tap on the board, shown while a roll plays (the result is already decided).
     view.skip = node("button", "sg-skip", "スキップ ▶▶");
@@ -859,7 +859,7 @@
     view.skip.hidden = true;
     view.skip.onclick = (e) => {
       e.stopPropagation();
-      if (view.busy) view.fast = true;
+      if (view.busy) skipNow();
       view.skip.hidden = true;
     };
 
@@ -1202,7 +1202,26 @@
   // ---- A roll ----------------------------------------------------------------------------
   // How long things take: skipped (reduced motion, or a tap to skip), or in full.
   const pace = () => (calm() || view?.fast ? 0 : 1);
-  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, pace() ? ms * pace() : Math.min(ms, 20)));
+  // Every wait can be cut short: a skip ends the ones running now too (10.263; before, only the later ones were quick).
+  const waits = new Set();
+  const wait = (ms) =>
+    new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        waits.delete(done);
+        resolve();
+      };
+      const timer = setTimeout(done, pace() ? ms * pace() : Math.min(ms, 20));
+      waits.add(done);
+    });
+  // A skip (the スキップ button or a tap on the board): what plays now jumps to its end (the wheel or the reel shows where
+  // it stops at once, as the class drops their transitions), and the rest of the roll goes quickly.
+  function skipNow() {
+    if (!view) return;
+    view.fast = true;
+    view.body.classList.add("is-skip");
+    for (const done of [...waits]) done();
+  }
   // A roll (or a game's end) moves the wallet once: what came back (with any part of other
   // players' lines collected) less the bet. An accident can take more than there is: with points
   // the rest is owed to the casino (a 請求 in ポイントの貸し借り); on practice chips it stops at 0.
@@ -1388,6 +1407,7 @@
       if (view === target) {
         view.batching = false;
         view.fast = false;
+        view.body.classList.remove("is-skip");
       }
     }
     if (view !== target) return;
@@ -1508,6 +1528,7 @@
       preCount = ballFirst ? 0 : minusAt;
       if (preCount) {
         view.fast = false;
+        view.body.classList.remove("is-skip");
         view.hot = false;
         view.body.classList.add("is-spinning");
         view.state = liveEarly;
@@ -1531,6 +1552,7 @@
       const k = local.events.findIndex((e) => e.t === "ball");
       shownEarly = Math.max(preCount, k < 0 ? local.events.length : k);
       view.fast = batch;
+      view.body.classList.remove("is-skip");
       view.hot = false;
       view.body.classList.add("is-spinning");
       view.state = liveEarly;
@@ -1641,6 +1663,7 @@
     view.busy = true;
     if (!skip) {
       if (!view.batching) view.fast = false;
+      view.body.classList.remove("is-skip");
       view.hot = false;
     }
     view.body.classList.add("is-spinning");
