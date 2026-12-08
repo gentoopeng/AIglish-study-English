@@ -323,7 +323,7 @@ btnShared.append(icon("users"), document.createTextNode(" みんなの暗記シ�
 btnShared.onclick = function () { browsing = true; window.renderStudySheets(); };
 r.appendChild(btnShared);
 }
-var all = loadSheets().slice().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0);});
+var all = sortSheets(loadSheets());
 var FF = window.StudySheetFollow;
 var followed = FF ? FF.follows() : [];
 if (!all.length && !followed.length) {
@@ -398,9 +398,40 @@ r.appendChild(fhead);
 }
 var list = all.filter(function (x) { return folderOf(x) === (folderView || ""); });
 if (!list.length) r.appendChild(el("p", "sheet-hint", folderView === null ? "フォルダに入っていないシートはありません。" : "このフォルダは空です。シートの「フォルダ」ボタンから入れられます。"));
-list.forEach(function (s) {
+// 並び替え (10.258): the sheets of this list move up and down; their order is kept.
+if (list.length >= 2) {
+var sortBar = el("div", "sheet-sort-bar");
+var sortBtn = el("button", "sheet-btn sheet-sort-toggle" + (reordering ? " is-on" : ""));
+sortBtn.type = "button";
+sortBtn.append(icon(reordering ? "check" : "arrow-up-down"), document.createTextNode(reordering ? " 並び替えを終わる" : " 並び替え"));
+sortBtn.setAttribute("aria-pressed", String(reordering));
+sortBtn.onclick = function () { reordering = !reordering; window.renderStudySheets(); };
+sortBar.append(sortBtn);
+r.appendChild(sortBar);
+}
+list.forEach(function (s, i) {
 var wrap = el("div", "sheet-row-wrap");
 var row = sheetRow(s, index);
+if (reordering) {
+row.onclick = null;
+row.disabled = true;
+var up = el("button", "sheet-row-del sheet-row-up");
+up.type = "button";
+up.append(icon("arrow-up", 16));
+up.setAttribute("aria-label", (s.title || "無題のシート") + "を上へ");
+up.disabled = i === 0;
+up.onclick = function () { moveInList(list, i, -1); };
+var down = el("button", "sheet-row-del sheet-row-down");
+down.type = "button";
+down.append(icon("arrow-down", 16));
+down.setAttribute("aria-label", (s.title || "無題のシート") + "を下へ");
+down.disabled = i === list.length - 1;
+down.onclick = function () { moveInList(list, i, 1); };
+wrap.classList.add("is-sorting");
+wrap.append(row, up, down);
+r.appendChild(wrap);
+return;
+}
 var move = el("button", "sheet-row-del sheet-row-move");
 move.type = "button";
 move.append(icon("folder-input", 16));
@@ -416,6 +447,73 @@ del.onclick = function () { confirmDelete(s);};
 wrap.append(row, move, del);
 r.appendChild(wrap);
 });
+}
+// The order of the sheets (10.258): the ones moved by 並び替え keep their place (`pos`, small first); a sheet never
+// moved (a new one) comes first, newest first.
+var reordering = false;
+function sortSheets(list) {
+return list.slice().sort(function (a, b) {
+var pa = typeof a.pos === "number", pb = typeof b.pos === "number";
+if (pa !== pb) return pa ? 1 : -1;
+if (pa) return a.pos - b.pos;
+return (b.createdAt || 0) - (a.createdAt || 0);
+});
+}
+function moveInList(list, i, step) {
+var j = i + step;
+if (j < 0 || j >= list.length) return;
+var order = list.slice();
+var t = order[i]; order[i] = order[j]; order[j] = t;
+order.forEach(function (x, k) { x.pos = k; });
+saveSheets();
+window.renderStudySheets();
+}
+// A sheet as text again, for editing: the body, then its choices as 【選択肢】 lines (with the kind when known).
+var KIND_NAMES = { person: "人物", place: "地名", event: "出来事", law: "法令・制度", work: "作品", office: "役職", org: "団体", period: "時代", term: "用語", en: "英語" };
+function sheetAsText(sheet) {
+var out = String(sheet.text || "");
+var choices = sheet.choices && typeof sheet.choices === "object" ? sheet.choices : {}, kinds = sheet.kinds && typeof sheet.kinds === "object" ? sheet.kinds : {};
+var words = Object.keys(choices).filter(function (w) { return !oddKey(w) && Array.isArray(choices[w]) && choices[w].length; });
+if (words.length) out += "\n\n【選択肢】\n" + words.map(function (w) { var k = Object.prototype.hasOwnProperty.call(kinds, w) && KIND_NAMES[kinds[w]]; return w + (k ? " [" + k + "]" : "") + " :: " + choices[w].join(" / "); }).join("\n");
+return out;
+}
+// 編集 (10.258): the title, the text and the choices of one's own sheet. The ⚪︎△✕ of words still in it stay; the words
+// shown are hidden again (their places may have moved); a test stopped half way starts over (the text changed).
+function editDialog(sheet) {
+var modal = window.openLibraryDialog(
+"シートを編集",
+'<input type="text" class="sheet-input" data-sheet-field="title" maxlength="80" placeholder="タイトル" value="' + escapeHtml(sheet.title || "") + '">' +
+'<textarea class="sheet-textarea" data-sheet-field="body" rows="12"></textarea>' +
+'<p class="library-editor-hint">重要語は「」で囲みます。最後の【選択肢】の行（語 :: まちがい1 / まちがい2）はテストの選択肢です。</p>' +
+'<p class="library-editor-error" role="alert"></p>' +
+'<div class="library-editor-actions"><button type="button" data-library-close>キャンセル</button>' +
+'<button type="button" class="library-editor-primary" data-sheet-edit="ok">保存</button></div>'
+);
+var titleInput = modal.querySelector('[data-sheet-field="title"]'), bodyInput = modal.querySelector('[data-sheet-field="body"]'), error = modal.querySelector(".library-editor-error");
+bodyInput.value = sheetAsText(sheet);
+modal.querySelector('[data-sheet-edit="ok"]').onclick = function () {
+var parsed = parseInput(bodyInput.value);
+if (!parsed.text) { error.textContent = "本文が空です。"; return; }
+if (!parsed.masks.length) { error.textContent = "「」で囲まれた重要語がありません。"; return; }
+var changed = parsed.text !== sheet.text;
+sheet.title = titleInput.value.trim() || parsed.title || sheet.title || "無題のシート";
+sheet.text = parsed.text;
+sheet.choices = parsed.choices || {};
+sheet.kinds = parsed.kinds || {};
+if (changed) {
+sheet.open = [];
+var keep = {}, words = masksOf(parsed.text);
+Object.keys(sheet.marks || {}).forEach(function (w) { if (!oddKey(w) && words.indexOf(w) >= 0) keep[w] = sheet.marks[w]; });
+sheet.marks = keep;
+}
+sheet.updatedAt = Date.now();
+saveSheets();
+folderChanged(folderOf(sheet), putChange(sheet));
+selected = null;
+window.closeLibraryDialog();
+if (window.showToast) window.showToast(window.StudySheetShare && window.StudySheetShare.isShared(sheet.id) ? "保存しました。みんなの暗記シートには「共有中」から出し直すと反映されます。" : "保存しました。", "success");
+window.renderStudySheets();
+};
 }
 // A sheet in a list: its title, date, hidden words, words in the word books, and its gauge.
 function sheetRow(s, index) {
@@ -991,6 +1089,14 @@ var lastWhole = past.filter(function (x) { return x.mode !== "wrong"; }).pop();
 btnRecord.append(icon("line-chart"), document.createTextNode(" 記録" + (lastWhole ? "（前回 " + lastWhole.pct + "%）" : "")));
 btnRecord.onclick = function () { historyDialog(sheet); };
 bar.append(btnRecord, count);
+// 編集 (10.258): one's own sheet only.
+if (!sheet.remote) {
+var btnEdit = el("button", "sheet-btn sheet-btn-edit");
+btnEdit.type = "button";
+btnEdit.append(icon("pencil"), document.createTextNode(" 編集"));
+btnEdit.onclick = function () { editDialog(sheet); };
+bar.insertBefore(btnEdit, count);
+}
 // A followed folder's sheet (10.251): it can be copied to one's own sheets, not shared or changed.
 if (sheet.remote) {
 var btnCopy = el("button", "sheet-btn sheet-btn-copy");

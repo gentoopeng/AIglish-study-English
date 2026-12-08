@@ -117,7 +117,7 @@
             ":" +
             next,
           owner: id,
-          name: group.members[id]?.name || id,
+          name: window.SelfIdentity?.name(id, group.members[id]?.name || id) ?? (group.members[id]?.name || id),
           text: next * step + label,
           at,
           reactions: {},

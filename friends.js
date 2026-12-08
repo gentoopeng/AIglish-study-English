@@ -127,6 +127,7 @@
   const FIELDS = ["playerName", "avatar", "profileCustomizationJson", "friendList", "deleted", "lastActiveAt", "studyPoints", "userStatsJson", "studyLedgerJson", "selectedTitle", "bookProgressJson"];
 
   function person(id, doc, me, now) {
+    doc = root.SelfIdentity?.patch(id, doc) ?? doc;
     const stats = root.StudyTimeModel.readStats(doc),
       lastActive = root.PeopleModel.timestamp(doc.lastActiveAt || stats.lastLoginAt || doc.lastLoginAt || doc.updatedAt),
       today = root.StudyTimeModel.rankingSeconds(stats, "daily", now),

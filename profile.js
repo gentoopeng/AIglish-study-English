@@ -32,6 +32,17 @@ async function imageFile(file,size=800,format='image/jpeg',isCurrent=()=>true,qu
  return result.finally(()=>{imageRequests--;if(saveButton&&imageRequests===0)saveButton.disabled=false;});
 }
 window.ProfileImages={imageFile};window.UserProfile={read,store,sync:()=>sync(true)};
+// (10.257) This player's own row, wherever it was read from (the user list, the rankings, the studying bar, a cached
+// copy), shows the name, colour, frame and photo this device has now: the cloud copy can be behind a change just made
+// (or made on another device and not read yet), and the same player read in different screens showed different names.
+window.SelfIdentity={name(id,fallback){if(typeof myId==='string'&&id===myId&&id!=='GUEST-000'){const n=read().nickname;return typeof n==='string'&&n.trim()?n.slice(0,40):(typeof myName==='string'&&myName?myName:fallback);}return fallback;},patch(id,data){
+ if(!data||typeof data!=='object'||typeof myId!=='string'||id!==myId||id==='GUEST-000')return data;
+ const out={...data},local=read(),name=typeof local.nickname==='string'&&local.nickname.trim()?local.nickname.slice(0,40):(typeof myName==='string'?myName:'');
+ if(name){out.playerName=name;if('name' in out)out.name=name;if('userName' in out)out.userName=name;}
+ if('profileCustomizationJson' in out||Object.keys(local).length)out.profileCustomizationJson=JSON.stringify(merge(decode(out.profileCustomizationJson),local));
+ const photo=localStorage.getItem('core_v4_user_avatar_'+id);if(photo!=null&&('avatar' in out||photo))out.avatar=safePhoto(photo);
+ return out;
+}};
 const form=document.getElementById('sidebarProfileForm'),status=document.getElementById('sidebarProfileStatus');
 let photo=null,photoOwner='',uploadRevision=0;
 function populate(){restore();form.elements.sideInputName.value=myName;form.elements.sideInputNameColor.value=/^#[0-9a-f]{6}$/i.test(read().nameColor||'')?read().nameColor:'#f8fafc';form.elements.sidebarAvatarFile.value='';photo=null;photoOwner=owner();uploadRevision++;status.textContent='';}

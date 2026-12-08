@@ -1245,6 +1245,8 @@ function applySavedMemory(memory,id,savedAt) {
   if(window.LibraryState)window.LibraryState.sanitizeSave({memory:memory},id);
   try{if(memory.totalExp!=null)totalExp=memory.totalExp;}catch(e){}
   try{if(memory.myName!=null)myName=memory.myName;}catch(e){}
+  // (10.257) The profile's name (with its own time) wins over the name kept in an older backup.
+  try{if(window.applyProfileToUi)window.applyProfileToUi();}catch(e){}
   try{if(memory.myTarget!=null)myTarget=memory.myTarget;}catch(e){}
   try{if(memory.selectedTitle!=null)selectedTitle=memory.selectedTitle;}catch(e){}
   try{if(Array.isArray(memory.myFriendList))myFriendList=memory.myFriendList;}catch(e){}
