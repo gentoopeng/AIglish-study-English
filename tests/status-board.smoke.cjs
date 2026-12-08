@@ -29,7 +29,7 @@ const { chromium } = require("playwright"),
     assert.equal(await page.locator("#appMainBottomNavBar .nav-item").first().getAttribute("id"), "nav-status");
     assert.ok(await page.locator("#view-status").evaluate((v) => v.classList.contains("active")));
     await page.locator("#statusBoard .sb-hero").waitFor();
-    assert.match(await page.locator("#statusBoard .sb-hero").innerText(), /GUEST PLAYER[\s\S]*RANK[\s\S]*NEXT 木　10分/);
+    assert.match(await page.locator("#statusBoard .sb-hero").innerText(), /GUEST PLAYER[\s\S]*RANK[\s\S]*次の「木」まで あと10分/);
     // With data: two hours today, a streak of three days, points with a trend, three books.
     await page.evaluate(() => {
       const key = (t) => {
@@ -71,7 +71,7 @@ const { chromium } = require("playwright"),
     const board = page.locator("#statusBoard");
     await page.waitForFunction(() => document.querySelector("#statusBoard .sb-points-value span")?.textContent === "1,500");
     assert.ok(await board.locator(".sb-hero.sb-rank-copper").count());
-    assert.match(await board.locator(".sb-rank-note").innerText(), /NEXT 銀　14時間/);
+    assert.match(await board.locator(".sb-rank-note").innerText(), /次の「銀」まで あと14時間/);
     assert.equal(await board.locator(".sb-spark").count(), 1, "the points line");
     assert.match(await board.locator(".sb-points-foot").innerText(), /累計 4,200 pt/);
     assert.match(await board.locator(".sb-tone-cyan").innerText(), /2\s*時間/);

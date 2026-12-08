@@ -65,7 +65,7 @@ const { chromium } = require("playwright"),
       document.getElementById("vocabSearchInput").value = "";
       window.renderVocabList();
     });
-    assert.deepEqual(await shown(), [["one", "#1"], ["two", "#2"], ["between", "#3"], ["three", "#4"], ["four", "#5"]]);
+    assert.deepEqual(await shown(), [["one", "1"], ["two", "2"], ["between", "3"], ["three", "4"], ["four", "5"]]);
     const record = await page.evaluate((b) => LearningData.read(b)["3"], book);
     assert.equal(record.note, "三のメモ");
     assert.equal(record.meanings["3-0"].status, "ok");
@@ -81,20 +81,20 @@ const { chromium } = require("playwright"),
     assert.match(chips[2], /第1章[\s\S]*#1–2 · 2語/);
     assert.match(chips[3], /第2章[\s\S]*#3–3 · 1語/);
     await page.locator('.vocab-unit-chip[data-unit="第1章@1"]').click();
-    assert.deepEqual(await shown(), [["one", "#1"], ["two", "#2"]]);
+    assert.deepEqual(await shown(), [["one", "1"], ["two", "2"]]);
     await page.locator('.vocab-unit-chip[data-unit=""]').click();
     // Moving a word in its edit form: "four" (#5) to #1 moves the others down, records intact.
     await page.locator('.word-row-container[data-word-num="4"] .card-edit-btn').click();
     await page.locator("#inlineEditNoInput-4").fill("1");
     await page.locator('#wordCardForm-4').getByRole("button", { name: "保存する", exact: true }).click();
-    assert.deepEqual(await shown(), [["four", "#1"], ["one", "#2"], ["two", "#3"], ["between", "#4"], ["three", "#5"]]);
+    assert.deepEqual(await shown(), [["four", "1"], ["one", "2"], ["two", "3"], ["between", "4"], ["three", "5"]]);
     // Numbers and units survive a restart.
     await page.reload();
     await page.waitForFunction(() => window.__learningBootReady === true);
     await page.locator("#nav-vocab").click();
     await openBook();
     await page.waitForFunction(() => document.querySelectorAll("#vocabListContainer .word-row-container").length === 5);
-    assert.deepEqual(await shown(), [["four", "#1"], ["one", "#2"], ["two", "#3"], ["between", "#4"], ["three", "#5"]]);
+    assert.deepEqual(await shown(), [["four", "1"], ["one", "2"], ["two", "3"], ["between", "4"], ["three", "5"]]);
     assert.equal(await page.evaluate((b) => LearningData.read(b)["3"].note, book), "三のメモ");
     // Flashcards: a unit narrows the cards, and cards show the display number.
     await page.evaluate(() => window.switchTab("vocab"));
@@ -103,7 +103,8 @@ const { chromium } = require("playwright"),
     await page.getByRole("button", { name: "単語カード", exact: true }).click();
     assert.equal(await page.locator("#flashcardUnitField").isVisible(), true);
     assert.equal(await page.locator("#flashcardRangeEnd").inputValue(), "5");
-    await page.locator("#flashcardUnitSelect").selectOption({ label: "第1章（#2–3・2語）" });
+    // (10.183: units are ticked in a list instead of one pick.)
+    await page.locator("#flashcardUnitList label", { hasText: "第1章" }).locator('input[type="checkbox"]').check();
     await page.getByRole("button", { name: "カードを開始する" }).click();
     await page.waitForFunction(() => flashcardOriginQueue.length > 0);
     const queue = await page.evaluate(() => flashcardOriginQueue.map((w) => [w.en, w.shownNo]).sort());
@@ -133,7 +134,7 @@ const { chromium } = require("playwright"),
     await page.getByRole("button", { name: "付ける", exact: true }).click();
     assert.deepEqual(await page.locator(".vocab-unit-chip strong").allInnerTexts(), ["目次", "すべて", "第1章", "第2章", "第1章"]);
     await page.locator('.vocab-unit-chip[data-unit="第1章@5"]').click();
-    assert.deepEqual(await shown(), [["three", "#5"]]);
+    assert.deepEqual(await shown(), [["three", "5"]]);
     await page.getByRole("button", { name: /^目次/ }).click();
     const toc = page.locator("dialog.vocab-unit-toc-dialog[open]");
     assert.deepEqual(await toc.locator(".vocab-unit-toc-open small").allInnerTexts(), ["5語", "#2–3 · 2語 · ○0%", "#4–4 · 1語 · ○0%", "#5–5 · 1語 · ○100%"]);
@@ -145,7 +146,7 @@ const { chromium } = require("playwright"),
     await toc.locator(".vocab-unit-toc-open strong", { hasText: "まとめ" }).waitFor();
     assert.deepEqual(await toc.locator(".vocab-unit-toc-open strong").allInnerTexts(), ["すべて", "第1章", "まとめ"]);
     await toc.locator(".vocab-unit-toc-open", { hasText: "まとめ" }).click();
-    assert.deepEqual(await shown(), [["between", "#4"], ["three", "#5"]]);
+    assert.deepEqual(await shown(), [["between", "4"], ["three", "5"]]);
     assert.deepEqual(await page.evaluate(() => vocabList.map((w) => [w.word, w.unit || ""]).sort()), [["between", "まとめ"], ["four", ""], ["one", "第1章"], ["three", "まとめ"], ["two", "第1章"]]);
     await page.getByRole("button", { name: /^目次/ }).click();
     await toc.getByRole("button", { name: "まとめを編集" }).click();

@@ -75,7 +75,7 @@ body.in-game-active #view-status.active { display: none; }
   background: linear-gradient(90deg, var(--rk-2), var(--rk-1), #fff); animation: sb-grow-x 1.1s cubic-bezier(.2, .8, .2, 1) both; }
 .sb-rank-note { margin: 7px 0 0; font-size: 11px; color: var(--sb-sub); font-weight: 700; }
 /* Rank colours follow the frames. */
-.sb-rank-none { --rk-1: #94a3b8; --rk-2: #475569; --rk-glow: rgba(148, 163, 184, .3); }
+.sb-rank-none { --rk-1: #e2e8f0; --rk-2: #94a3b8; --rk-glow: rgba(148, 163, 184, .3); }
 .sb-rank-wood { --rk-1: #d6a16b; --rk-2: #7c4a22; --rk-glow: rgba(214, 161, 107, .4); }
 .sb-rank-stone { --rk-1: #cbd5e1; --rk-2: #64748b; --rk-glow: rgba(203, 213, 225, .35); }
 .sb-rank-copper { --rk-1: #f59e6b; --rk-2: #b45309; --rk-glow: rgba(245, 158, 107, .45); }

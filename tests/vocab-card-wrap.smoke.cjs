@@ -26,7 +26,9 @@ const { chromium } = require("playwright"),
           const card = document.querySelector("#flashcardDetailContent .word-row-container"),
             span = card.querySelector(".word-title>span"),
             speaker = card.querySelector(".word-speak-button"),
-            markers = card.querySelector(".vocab-word-markers").getBoundingClientRect(),
+            // (10.219 moved the sticky/edit/delete buttons down beside 全単語帳で探す: the markers are only there with a quiz pin.)
+            markerEl = card.querySelector(".vocab-word-markers"),
+            markers = markerEl ? markerEl.getBoundingClientRect() : { left: Infinity, bottom: -Infinity },
             range = document.createRange();
           range.selectNodeContents(span);
           const lines = [...range.getClientRects()].map((r) => Math.round(r.top));

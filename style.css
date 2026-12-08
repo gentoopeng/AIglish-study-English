@@ -3622,3 +3622,22 @@ body.fc-wide-active .fc-swipe-hint{display:none !important;}
 .settings-account-note:empty{display:none}
 .settings-logout{width:100%;color:#fda4af!important;border-color:rgba(253,164,175,.45)!important}
 .sidebar-item.is-guest-login[hidden]{display:none!important}
+/* 10.254: the ranking's tabs (学習・ポイント・カジノ) and the refresh button are taller than the 28px header: they ran into
+   the first podium card. The header now takes their height and leaves a gap. */
+#view-titles .ranking-header{height:auto;min-height:40px;padding:0 0 10px;align-items:center;gap:8px;}
+/* 10.254: 「並び替え」 was a 7th button in a 6-column grid, so it sat alone on a second row. It now takes a column of its
+   own width on the same row; 「並び替えを終わる」 (longer) takes a row of its own. */
+.filter-scroller.vocab-filter-scroller:has(.vocab-reorder-toggle:not([hidden])){grid-template-columns:repeat(6,minmax(0,1fr)) auto;}
+.filter-scroller.vocab-filter-scroller .vocab-reorder-toggle{padding:7px 9px;white-space:nowrap;}
+.filter-scroller.vocab-filter-scroller .vocab-reorder-toggle.is-on{grid-column:1/-1;}
+/* 10.254: on a narrow phone a long book name was cut to a few letters ("とても…"): it now takes up to two lines, in the
+   word list's heading and in the book list. The hint under it stays on one line, and "番号範囲:" no longer breaks. */
+.vocab-book-heading #vocabBookTitle { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.3; overflow-wrap: anywhere; }
+.vocab-book-heading h2 { align-items: flex-start !important; }
+.vocab-book-heading h2 svg { flex-shrink: 0; margin-top: 2px; }
+.vocab-book-heading h2 + span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.range-box .range-box-label { white-space: nowrap; flex-shrink: 0; }
+.textbook-list-name { white-space: normal !important; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.35; }
+/* 10.254: a word card with a mark in its corner keeps its title clear of it. */
+.word-row-container .word-main-line{position:relative;}
+.word-row-container .word-main-line:has(.vocab-word-markers:not(.with-admin):not(:empty)){padding-right:40px;}
