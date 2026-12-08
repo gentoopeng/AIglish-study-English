@@ -139,8 +139,8 @@ const SAVE = "aiglish_sugoroku_sg-a",
     // Each written batch is one wallet move.
     assert.deepEqual(Object.keys(await page.evaluate(() => window.__store["users/sg-a/learningPoints/main"].poker)).map((k) => k.replace(/:batch:[^:]+$/, "")), ["casino:sugoroku", "casino:sugoroku"]);
     assert.equal((await saved()).rolls, 1);
-    // A batch the cloud refuses stays on this device and is written later, once.
-    await fix([0, zeroAt]);
+    // A batch the cloud refuses stays on this device and is written later, once. (die 3: onto the next roulette square, 10.262)
+    await fix([2, zeroAt]);
     await screen.locator("[data-sg-roll]").click();
     await settled();
     await page.evaluate(async () => {
@@ -160,7 +160,8 @@ const SAVE = "aiglish_sugoroku_sg-a",
     // 7 balls (B's 6 parts, 600, wait on the card for B) on the prize roulette's × 1; the bonus
     // roulette's × 10 (1,000) is A's alone, and the line goes in the log with A's name.
     const before = await chips();
-    await fix([0, ballAt, row[6] - 1, fiveAt, bonusAt]);
+    // (die 4: onto the next roulette square, 10.262)
+    await fix([3, ballAt, row[6] - 1, fiveAt, bonusAt]);
     await screen.locator("[data-sg-roll]").click();
     // The pop-up after the bingo: A (the finisher) and B, with the balls and each part.
     const split = screen.locator(".sg-split");
@@ -170,7 +171,7 @@ const SAVE = "aiglish_sugoroku_sg-a",
     assert.match(rows[2], /個 600 0 600/);
     assert.match(await split.innerText(), /ほかの人の分は、その人が次に遊んだときに届きます/);
     await settled();
-    assert.equal(await chips(), before - 100 + (700 - 600) + 1000);
+    assert.equal(await chips(), before - 100 + 100 + (700 - 600) + 1000, "the ball's 100 (10.262), A's part of the prize, the bonus");
     const shared = await page.evaluate(() => window.__store["shared/sugoroku_live2"]);
     assert.deepEqual(shared.owed, { "sg-b": 600 });
     assert.deepEqual(Object.keys(shared.owedAt), ["sg-b"]);
@@ -316,26 +317,26 @@ const SAVE = "aiglish_sugoroku_sg-a",
     assert.deepEqual(await page.evaluate((at) => at.map((i) => window.__store["shared/sugoroku_live2"].owners[i]), mineOn), ["", ""], "A's balls are off the shared card");
     assert.ok(!(await page.evaluate(() => window.__store["shared/sugoroku_live2"].owners.includes("sg-a"))));
 
-    // ヘルモード starting goes to the cloud copy at once (before 10.148 it could wait 30 seconds, and a game carried on
-    // from another device in that time came back without it).
-    const hellAt = await rule("S.RULES.superAccident.findIndex((x) => x.hell)");
+    // The super accident's worst slot takes 10 times the bet (10.262: in place of ヘルモード, which is gone; an old save's
+    // ヘルモード is let go).
+    const tenAt = await rule("S.RULES.superAccident.findIndex((x) => x.take === 10)");
     await page.getByRole("button", { name: "すごろくビンゴを閉じる" }).click();
     await page.evaluate((name) => {
       const S = window.SugorokuModel,
         s = JSON.parse(localStorage.getItem(name));
       let p = 0;
       while (S.kindAt(p + 1) !== "super") p++;
-      Object.assign(s, { pos: p, pending: null, bonus: [], items: [] });
+      Object.assign(s, { pos: p, pending: null, bonus: [], items: [], hell: 50, layout: undefined });
       localStorage.setItem(name, JSON.stringify(s));
-      delete window.__store["users/sg-a/sync/sugoroku"];
     }, SAVE);
     await tab.locator(".casino-game.mode-sugoroku").click();
     await settled();
-    await fix([0, hellAt]);
+    const beforeTen = await saved();
+    await fix([0, tenAt]);
     await page.evaluate(() => document.querySelector(".sg-go").click());
     await settled();
-    assert.equal((await saved()).hell, 100);
-    await page.waitForFunction(() => JSON.parse(window.__store["users/sg-a/sync/sugoroku"]?.state || "{}").hell === 100, null, { timeout: 3000 });
+    assert.equal((await saved()).won - beforeTen.won, -1000);
+    assert.equal((await saved()).hell, 0);
 
     // The cloud limit pauses points play while the screen is open: the game stays where it is kept (not written into
     // the practice save), and no roll is made until the screen is opened again.
@@ -351,18 +352,18 @@ const SAVE = "aiglish_sugoroku_sg-a",
     // Opened while paused: practice chips, said so, and the player's own game is kept as it was.
     await page.getByRole("button", { name: "すごろくビンゴを閉じる" }).click();
     await tab.locator(".casino-game.mode-sugoroku").click();
-    await screen.locator(".sg-testbanner", { hasText: "自分のすごろく（位置・ヘルモード・アイテム）は消えていません" }).waitFor();
+    await screen.locator(".sg-testbanner", { hasText: "自分のすごろく（位置・アイテム）は消えていません" }).waitFor();
     // ... and the pause ends while it is open: a practice game is never written over the real one.
     await page.evaluate(() => (window.FirestoreReadGuard = window.__guard));
     await page.evaluate(() => document.querySelector(".sg-go").click());
     await screen.locator(".sg-say", { hasText: "ポイントで遊べるようになりました" }).waitFor({ timeout: 3000 });
     assert.deepEqual(await saved(), keptBefore, "the real save is still untouched");
     await page.getByRole("button", { name: "すごろくビンゴを閉じる" }).click();
-    // Reopened: the real game, ヘルモード and all.
+    // Reopened: the real game, as it was.
     await tab.locator(".casino-game.mode-sugoroku").click();
     await settled();
     assert.equal(await screen.locator(".sg-testbanner").count(), 0);
-    assert.equal((await saved()).hell, 100);
+    assert.equal((await saved()).pos, keptBefore.pos);
     await page.getByRole("button", { name: "すごろくビンゴを閉じる" }).click();
 
     // Whether the game is open cannot be read: the last answer known holds (before, it opened as the test version).
@@ -388,15 +389,6 @@ const SAVE = "aiglish_sugoroku_sg-a",
     }, SAVE);
     await tab.locator(".casino-game.mode-sugoroku").click();
     await page.waitForFunction((name) => { const s = JSON.parse(localStorage.getItem(name)); return s.pending === null && s.pos === 3; }, SAVE, { timeout: 5000 });
-    await settled();
-    // (ヘルモード off again for what follows.)
-    await page.getByRole("button", { name: "すごろくビンゴを閉じる" }).click();
-    await page.evaluate((name) => {
-      const s = JSON.parse(localStorage.getItem(name));
-      s.hell = 0;
-      localStorage.setItem(name, JSON.stringify(s));
-    }, SAVE);
-    await tab.locator(".casino-game.mode-sugoroku").click();
     await settled();
 
     // Who else is playing: opening the screen marked A as playing. Another player who rolled

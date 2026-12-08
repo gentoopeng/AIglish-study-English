@@ -28,9 +28,10 @@ test("the board, card and wheels have the agreed shape", () => {
   assert.equal(S.kindAt(0), "start");
   // One super accident square; ヘルモード turns normal / accident / event round (START and the super square stay).
   assert.equal(Array.from({ length: S.SIZE }, (_, i) => S.kindAt(i)).filter((k) => k === "super").length, 1);
-  assert.equal(S.kindNow(S.SIZE - 1, 0), S.kindAt(S.SIZE - 1));
-  const kinds = Array.from({ length: S.SIZE }, (_, i) => [S.kindAt(i), S.kindNow(i, 5)]);
-  assert.ok(kinds.every(([a, b]) => ({ normal: "accident", accident: "normal", event: "normal", start: "start", super: "super" })[a] === b));
+  // 10.262: START, roulette 30, ★ 5, accident 14, !! 1, blue 28, red 20, back to START 1; ヘルモード is gone.
+  const count = (k) => Array.from({ length: S.SIZE }, (_, i) => S.kindAt(i)).filter((x) => x === k).length;
+  assert.deepEqual(["start", "normal", "event", "accident", "super", "blue", "red", "home"].map(count), [1, 30, 5, 14, 1, 28, 20, 1]);
+  assert.equal(S.kindNow(S.SIZE - 1, 5), S.kindAt(S.SIZE - 1));
   const card = S.newCard(rng(1));
   assert.ok(S.validCard(card));
   // Two 7×7 cards (98 numbers), no free cell; the 99th number is the special one, on neither card.
@@ -55,7 +56,8 @@ test("the board, card and wheels have the agreed shape", () => {
     assert.equal(S.RULES.normal[cost].filter((slot) => slot.kakuhen).length, 1);
     for (const x of [4, 10, 20]) assert.ok(S.RULES.kakuhen.some((slot) => slot.x === x), "確変 has ×" + x);
     assert.ok(S.RULES.kakuhen.some((slot) => slot.balls === 4), "確変 has a ball run");
-    assert.deepEqual(S.RULES.normal[cost].filter((x) => x.event).map((x) => x.event).sort(), ["blackjack", "blackjack", "chinchiro", "chinchiro", "dice", "dice"]);
+    // (10.262: no blackjack on the normal wheel)
+    assert.deepEqual(S.RULES.normal[cost].filter((x) => x.event).map((x) => x.event).sort(), ["chinchiro", "chinchiro", "dice", "dice"]);
     const w = S.RULES.normal[cost];
     assert.ok(w.every((slot, i) => JSON.stringify(slot) !== JSON.stringify(w[(i + 1) % w.length])), cost + " is spread");
   }
@@ -70,15 +72,17 @@ test("the board, card and wheels have the agreed shape", () => {
   const bingo = S.RULES.wheels.bingo;
   assert.equal(bingo.length, 10);
   assert.deepEqual(bingo.filter((x) => x.x).map((x) => x.x).sort((a, b) => a - b), [10, 30, 50]);
-  assert.deepEqual(bingo.filter((x) => x.game).map((x) => x.game).sort(), ["dice", "math", "tap", "timer"]);
-  assert.equal(bingo.filter((x) => x.miss).length, 0);
-  assert.equal(bingo.filter((x) => x.jackpot === "jp").length, 2, "two JACKPOT slots");
+  // (10.262: 暗算 gone and one JACKPOT slot: two ハズレ)
+  assert.deepEqual(bingo.filter((x) => x.game).map((x) => x.game).sort(), ["dice", "tap", "timer"]);
+  assert.equal(bingo.filter((x) => x.miss).length, 2);
+  assert.equal(bingo.filter((x) => x.jackpot === "jp").length, 1, "one JACKPOT slot");
   assert.equal(bingo.filter((x) => x.next === "sjp").length, 1);
   assert.equal(S.RULES.wheelShare, 0, "the bonus roulette is not shared");
   // The super chance: the super jackpot twice, the jackpot, the bigger tapping game, back.
   const sjp = S.RULES.wheels.sjp;
   assert.equal(sjp.length, 5);
-  assert.equal(sjp.filter((x) => x.jackpot === "sjp").length, 2);
+  assert.equal(sjp.filter((x) => x.jackpot === "sjp").length, 1);
+  assert.equal(sjp.filter((x) => x.miss).length, 1);
   assert.equal(sjp.filter((x) => x.jackpot === "jp").length, 1);
   assert.equal(sjp.filter((x) => x.game === "tapex").length, 1);
   assert.equal(sjp.filter((x) => x.back).length, 1);
@@ -94,24 +98,31 @@ test("the board, card and wheels have the agreed shape", () => {
   assert.deepEqual(S.upgrade(old), { ...S.newState(), pos: 7, stake: 30, laps: 1, rolls: 5, bet: 50, won: 20, balls: 1, rev: 5 });
 });
 
-test("a ball on the shared card opens it in the player's name; an open number pays 1.5 times the bet", () => {
+test("a ball on the shared card opens it in the player's name; every ball pays the bet (10.262), and the gauge", () => {
   const card = S.newCard(seq([0])),
     s = { ...S.newState(), pos: at("normal") - 1 };
   const ballAt = S.RULES.normal[100].findIndex((x) => x.ball),
     hitNo = closedOn(card);
   const hit = S.roll(s, card, 100, seq([0, ballAt, draw(hitNo)]), "amy");
-  assert.deepEqual(hit.events.find((e) => e.t === "ball"), { t: "ball", number: hitNo, cell: card.cells.indexOf(hitNo), owner: "amy" });
+  assert.deepEqual(hit.events.find((e) => e.t === "ball"), { t: "ball", number: hitNo, cell: card.cells.indexOf(hitNo), owner: "amy", amount: 100, gauge: 0 });
   assert.equal(hit.card.owners[card.cells.indexOf(hitNo)], "amy");
-  assert.equal(hit.gain, 0);
+  assert.equal(hit.gain, 100);
   // The card passed in is left as it was.
   assert.equal(card.owners[card.cells.indexOf(hitNo)], "");
   // Every number but the special one is on a card: each of 98 balls finds its cell.
   for (let n = 1; n <= 99; n++) if (n !== card.special) assert.ok(card.cells.includes(n), "number " + n);
-  // Someone else's ball already there: the number pays 1.5 times the bet.
+  // Someone else's ball already there: the number pays the bet too, and fills the gauge by 1.
   const taken = S.roll(s, hit.card, 100, seq([0, ballAt, draw(hitNo)]), "ben");
   assert.equal(taken.events.find((e) => e.t === "ball").miss, true);
-  assert.equal(taken.gain, 150);
+  assert.equal(taken.gain, 100);
+  assert.equal(taken.state.gauge, 1);
   assert.deepEqual(taken.card, hit.card);
+  // A full gauge: the next ball is drawn from the closed numbers (here the first closed one), and the gauge empties.
+  const full = S.roll({ ...s, gauge: S.RULES.gaugeMax }, hit.card, 100, seq([0, ballAt, 0]), "ben");
+  const sure = full.events.find((e) => e.t === "ball");
+  assert.equal(sure.sure, true);
+  assert.equal(sure.number, hit.card.cells.find((n, i) => !hit.card.owners[i]));
+  assert.equal(full.state.gauge, 0);
   assert.throws(() => S.roll(s, card, 75, seq([0])));
 });
 
@@ -122,10 +133,10 @@ test("the special number spins the special wheel: a multiple of the bet, or thre
     wheel = S.RULES.wheels.special;
   const ten = wheel.findIndex((x) => x.x === 10);
   const out = S.roll(s, card, 100, seq([0, ballAt, draw(card.special), ten]), "amy");
-  assert.deepEqual(out.events.find((e) => e.t === "ball"), { t: "ball", number: card.special, cell: -1, special: true });
+  assert.deepEqual(out.events.find((e) => e.t === "ball"), { t: "ball", number: card.special, cell: -1, special: true, amount: 100 });
   const spin = out.events.find((e) => e.t === "wheel" && e.wheel === "special");
   assert.equal(spin.amount, 1000);
-  assert.equal(out.gain, 1000);
+  assert.equal(out.gain, 1100);
   assert.deepEqual(out.card, card, "the special number opens no cell");
   // Six more balls: each is an ordinary ball (here six numbers on the card, each opens its cell).
   const run = wheel.findIndex((x) => x.balls === 6),
@@ -169,7 +180,7 @@ test("a line pays on the player's own stake, then its balls are cleared (the num
   assert.equal(spin.total, 1000);
   assert.deepEqual(spin.shares, {});
   assert.deepEqual(out.card.owed, { ben: prizeBen });
-  assert.equal(out.gain, 4200 - prizeBen + 1000);
+  assert.equal(out.gain, 4200 - prizeBen + 1000 + 100); // (+ the ball's own 100, 10.262)
   // ben takes his part when he next plays, once.
   const got = S.collect(out.card, "ben");
   assert.equal(got.amount, prizeBen);
@@ -251,15 +262,36 @@ test("a line of only the player's own balls pays the solo bonus", () => {
   assert.equal(out.events.find((e) => e.t === "wheel" && e.wheel === "bingo").amount, 3000);
 });
 
-test("passing START gives a ball and nothing else", () => {
-  const card = S.newCard(seq([0])),
-    s = { ...S.newState(), pos: S.SIZE - 2 };
-  const zero = S.RULES.normal[100].findIndex((x) => x.x === 0 && !x.ball && !x.game && !x.event && !x.item && !x.kakuhen);
-  const out = S.roll(s, card, 100, seq([2, draw(closedOn(card)), zero]));
-  const lap = out.events.findIndex((e) => e.t === "lap");
-  assert.deepEqual(out.events[lap], { t: "lap" });
-  assert.equal(out.events[lap + 1].t, "ball");
-  assert.equal(out.gain, 0);
+test("passing START lays the squares out again and spins how many balls come (1–5) (10.262)", () => {
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    const card = S.newCard(rng(seed)),
+      s = { ...S.newState(), pos: S.SIZE - 1 };
+    const out = S.roll(s, card, 100, rng(seed));
+    const lap = out.events.find((e) => e.t === "lap"),
+      spin = out.events.find((e) => e.t === "wheel" && e.wheel === "lapballs");
+    assert.ok(S.validLayout(lap.layout), "a full layout");
+    assert.equal(out.state.layout, lap.layout);
+    assert.equal(out.state.laps, 1);
+    const n = spin.slots[spin.index];
+    assert.ok(n >= 1 && n <= 5);
+    // The balls of the lap come right after the wheel (before the square is landed on).
+    const at = out.events.indexOf(spin),
+      landAt = out.events.findIndex((e) => e.t === "land");
+    assert.ok(out.events.slice(at + 1, landAt).filter((e) => e.t === "ball").length >= n);
+    // The square is read on the new layout.
+    assert.equal(out.events[landAt].kind, S.kindAt(out.state.pos, out.state));
+  }
+  // The ball wheel: 1 most often, 5 the least.
+  const w = S.RULES.lapBalls, c = (k) => w.filter((x) => x === k).length;
+  assert.ok(c(1) > c(2) && c(2) > c(3) && c(3) >= c(4) && c(4) >= c(5) && c(5) >= 1);
+  // A layout always has the agreed counts; a bad one is not used.
+  assert.equal(S.validLayout("S" + "n".repeat(99)), false);
+  assert.equal(S.layoutOf({ layout: "bad" }), S.RULES.board);
+  // Back to START is not a lap: no balls, the layout stays.
+  const home = S.RULES.board.indexOf("H");
+  const back = S.roll({ ...S.newState(), pos: home - 1 }, S.newCard(rng(1)), 100, seq([0]));
+  assert.deepEqual([back.state.pos, back.state.laps, back.events.some((e) => e.t === "ball"), back.state.layout], [0, 0, false, undefined]);
+  assert.ok(back.events.some((e) => e.t === "back" && e.home));
 });
 
 test("an event square waits for its game; win, push and loss pay as agreed", () => {
@@ -271,10 +303,10 @@ test("an event square waits for its game; win, push and loss pay as agreed", () 
   assert.throws(() => S.roll(out.state, card, 100, seq([0])));
   const win = S.settle(out.state, card, 1, seq([draw(closedOn(card))]), "amy");
   assert.equal(S.revOf(win.state), S.revOf(out.state) + 1, "a settled game is a newer save");
-  assert.equal(win.gain, 200);
+  assert.equal(win.gain, 200 + 100); // (+ the ball's 100, 10.262)
   assert.equal(win.state.pending, null);
   assert.equal(win.events.filter((e) => e.t === "ball").length, 1);
-  assert.equal(S.settle(out.state, withOpen(card), 1, seq([draw(card.cells[0])])).gain, 200 + 150);
+  assert.equal(S.settle(out.state, withOpen(card), 1, seq([draw(card.cells[0])])).gain, 200 + 100);
   assert.equal(S.settle(out.state, card, 1.5, seq([0])).events[0].amount, 250);
   assert.equal(S.settle(out.state, card, 0, seq([0])).gain, 100);
   // A loss costs what the game loses, as at the casino: ×1 takes the bet (nothing comes back), ×2 (a double, a
@@ -296,7 +328,7 @@ test("an event square waits for its game; win, push and loss pay as agreed", () 
 
 test("an accident takes up to twice the bet, or sends the piece back three squares or to START", () => {
   const card = S.newCard(seq([0])),
-    square = at("accident"),
+    square = at("accident", 5), // (far enough from START to go back three)
     s = { ...S.newState(), pos: square - 1 };
   const take = S.RULES.accident.findIndex((x) => x.take === 2),
     back = S.RULES.accident.findIndex((x) => x.start);
@@ -322,7 +354,7 @@ test("the jackpot is a slot of the bingo wheel, the super chance leads to its ow
   assert.deepEqual(jp.events.find((e) => e.t === "jackpot"), { t: "jackpot", kind: "jp" });
   // amy's part of the prize (700): all of it is shared by the 7 balls (100 each), ben's 6 parts wait on the card.
   const ben = Math.floor((700 * S.RULES.prizeShare * 6) / 7);
-  assert.equal(jp.gain, 700 - ben);
+  assert.equal(jp.gain, 700 - ben + 100); // (+ the ball's 100, 10.262)
   // The jackpot waits in the state until the screen pays it.
   assert.deepEqual(jp.state.jpWait, ["jp"]);
   assert.equal(jp.state.jps, 1);
@@ -333,7 +365,7 @@ test("the jackpot is a slot of the bingo wheel, the super chance leads to its ow
   const back = lineReady([slot("bingo", (x) => x.next), slot("sjp", (x) => x.back), slot("bingo", (x) => x.x === 10)]);
   assert.deepEqual(back.events.filter((e) => e.t === "wheel").map((e) => e.wheel), ["normal", "prize", "bingo", "sjp", "bingo"]);
   // × 10 = 1,000, all of it the finisher's.
-  assert.equal(back.gain, 700 - ben + 1000);
+  assert.equal(back.gain, 700 - ben + 1000 + 100);
   assert.deepEqual(sjp.state.jpWait, ["sjp"]);
 });
 
@@ -415,7 +447,8 @@ test("played the plain way by several players on one card, every bet returns a l
         const minus = S.itemsOf(s).includes("guard") && out.events.find((e) => e.t === "minus");
         if (minus && ((minus.amount || 0) >= 4 * cost || minus.balls || minus.items || minus.hell)) {
           let at = 0;
-          out = S.roll(s, part.card, cost, (n) => tape[at++] % n, "p" + p, { guard: true });
+          // (as the screen does: the same draws, then new ones once they run out — the ガード's own draw comes in between, 10.262)
+          out = S.roll(s, part.card, cost, (n) => (at < tape.length ? tape[at++] : random(n)) % n, "p" + p, { guard: true });
         }
         card = out.card;
         let gain = out.gain + part.amount;
@@ -451,7 +484,9 @@ test("played the plain way by several players on one card, every bet returns a l
 // counted as they are; the slots that start something are worth what the simulation measured (docs/site-stability.md,
 // 10.85.00.00): a ball 1.6, STOP 0.75, ハイ＆ロー 0.9, ブラックジャック 0.93, 役のサイコロ 0.33, チンチロ 1.02, a 確変 slot
 // 2.5 (the ITEM slot pays itemCash). When a × slot is changed, this tells whether the wheel is still where it should be.
-test("the ふつうのマス roulette pays back about 0.90 on its own", () => {
+// 10.262: the two blackjack slots became ×1 and the two ハイ＆ロー slots ×0.5: about 0.87 now (the whole game's payback is
+// kept by the blue and red squares and the balls; see "played the plain way by several players").
+test("the ふつうのマス roulette pays back about 0.87 on its own", () => {
   // From 10.115 the mini games count at a 65% win rate (players really win about that often), not at the simulated bot's:
   // STOP wins pay perfect 2 or good 0.75 (the middle, 1.375), ハイ＆ロー ×1.25 (ties left out), the card games ×2 (even money, no push).
   const win = 0.65,
@@ -461,7 +496,7 @@ test("the ふつうのマス roulette pays back about 0.90 on its own", () => {
   const wheel = S.RULES.normal[100];
   const ev =
     wheel.reduce((n, slot) => n + (slot.kakuhen ? worth.kakuhen : slot.item ? S.RULES.itemCash : slot.ball ? worth.ball : slot.game ? worth[slot.game] : slot.event ? worth[slot.event] : slot.x), 0) / wheel.length;
-  assert.ok(ev > 0.88 && ev < 0.92, "wheel pays back " + ev.toFixed(3));
+  assert.ok(ev > 0.85 && ev < 0.89, "wheel pays back " + ev.toFixed(3));
 });
 
 // まとめて振る: a batch roll goes on while mini games wait, and an event game it meets is queued, not started.
@@ -565,14 +600,14 @@ test("a 確変 slot spins the 確変 wheel, which pays a multiple or draws a run
   assert.equal(out.events.find((e) => e.wheel === "kakuhen").amount, 2000);
   assert.equal(out.gain, 2000);
   assert.equal(out.events.filter((e) => e.t === "ball").length, 0);
-  // A run of four balls: four balls are drawn one after another (open numbers pay missPay).
+  // A run of four balls: four balls are drawn one after another (each pays ballPay, 10.262).
   const run = S.RULES.kakuhen.findIndex((x) => x.balls === 4),
     card = [0, 1, 2, 3].reduce((c, i) => withOpen(c, i), S.newCard(seq([0])));
   out = S.roll(from, card, 100, seq([0, kakuhen, 0, run, ...card.cells.slice(0, 4).map(draw)]));
   assert.deepEqual(wheels(out), ["normal", "kakuhen"]);
   assert.equal(out.events.filter((e) => e.t === "ball").length, 4);
   assert.equal(out.state.balls, 4);
-  assert.equal(out.gain, 4 * 100 * S.RULES.missPay);
+  assert.equal(out.gain, 4 * 100 * S.RULES.ballPay);
   // The hidden slot starts the bonus only when the second draw is 0 (1 in chanceOdds); otherwise it pays ×0 and nothing else.
   out = S.roll(from, S.newCard(seq([0])), 100, seq([0, kakuhen, 1]));
   assert.deepEqual(wheels(out), ["normal"]);
@@ -612,34 +647,67 @@ test("parts of others' lines are stamped, dropped after owedDays and kept to owe
   assert.equal(S.validCard({ ...now, owedAt: { ann: "x" } }), false);
 });
 
-test("the normal wheel has two quick games each twice, paid in multiples of the bet", () => {
+test("the normal wheel has STOP twice (its level drawn: once, twice or five times in a row), paid in multiples of the bet (10.262)", () => {
   const w = S.RULES.normal[100];
-  assert.deepEqual(w.filter((x) => x.game).map((x) => x.game).sort(), ["hilo", "hilo", "stop", "stop"]);
-  const at = (game) => w.findIndex((x) => x.game === game);
-  const out = S.roll({ ...S.newState(), pos: 0 }, S.newCard(seq([0])), 100, seq([0, at("stop")]));
-  assert.equal(out.gain, 0);
-  assert.deepEqual(out.state.bonus, [{ game: "stop", mult: 1, bet: 100 }]);
-  assert.deepEqual(out.events.filter((e) => e.t === "bonus"), [{ t: "bonus", game: "stop", mult: 1 }]);
+  assert.deepEqual(w.filter((x) => x.game).map((x) => x.game).sort(), ["stop", "stop"]);
+  const atGame = w.findIndex((x) => x.game === "stop");
+  // The level: 0–69 once, 70–94 twice, 95–99 five times in a row.
+  for (const [draw100, level] of [[0, 1], [69, 1], [70, 2], [94, 2], [95, 5], [99, 5]]) {
+    const out = S.roll({ ...S.newState(), pos: 0 }, S.newCard(seq([0])), 100, seq([0, atGame, draw100]));
+    assert.equal(out.gain, 0);
+    assert.deepEqual(out.state.bonus, [{ game: "stop", mult: 1, bet: 100, level }]);
+    assert.deepEqual(out.events.filter((e) => e.t === "bonus"), [{ t: "bonus", game: "stop", mult: 1, level }]);
+    // Cleared: 125 / 200 / 1,000; a miss: nothing.
+    assert.equal(S.settleBonus(out.state, "clear").gain, { 1: 125, 2: 200, 5: 1000 }[level]);
+    assert.equal(S.settleBonus(out.state, "miss").gain, 0);
+  }
+  // A STOP left from before (perfect / good / miss) still settles as it did; 早送り pays 50.
   assert.deepEqual(["perfect", "good", "miss", "auto", "x"].map((d) => S.gameScore("stop", d)), [200, 75, 0, 50, 0]);
   assert.deepEqual(["win", "tie", "lose", "auto"].map((d) => S.gameScore("hilo", d)), [125, 1000, 0, 50]);
-  assert.equal(S.settleBonus(out.state, "perfect").gain, 200);
 });
 
-test("a normal square can take more than the bet, or start an event game", () => {
+test("a normal square can take more than the bet, or start an event game (no blackjack since 10.262)", () => {
   const w = S.RULES.normal[100],
     pos = { ...S.newState(), pos: at("normal") - 1 },
     card = S.newCard(seq([0]));
   const minus = S.roll(pos, card, 100, seq([0, w.findIndex((x) => x.x === -2)]));
   assert.equal(minus.gain, -200);
-  const bj = S.roll(pos, card, 100, seq([0, w.findIndex((x) => x.event === "blackjack")]));
-  assert.deepEqual(bj.state.pending, { game: "blackjack", bet: 100, plain: true });
-  assert.equal(bj.gain, 0);
+  assert.ok(!w.some((x) => x.event === "blackjack"));
+  const dice = S.roll(pos, card, 100, seq([0, w.findIndex((x) => x.event === "dice")]));
+  assert.deepEqual(dice.state.pending, { game: "dice", bet: 100, plain: true });
+  assert.equal(dice.gain, 0);
   // A plain bet: a win pays the bet back and the win, with no ball; a loss pays nothing.
-  const won = S.settle(bj.state, card, 1, seq([99]));
+  const won = S.settle(dice.state, card, 1, seq([99]));
   assert.equal(won.events.find((e) => e.t === "result").amount, 200);
   assert.ok(!won.events.some((e) => e.t === "ball"));
   assert.equal(won.state.pending, null);
-  assert.equal(S.settle(bj.state, card, -1, seq([0])).gain, 0);
+  assert.equal(S.settle(dice.state, card, -1, seq([0])).gain, 0);
+});
+
+test("blue and red squares: a reel of points (blue +100–500, red −50–150), red can be guarded (10.262)", () => {
+  const blue = S.RULES.board.indexOf("B"),
+    red = S.RULES.board.indexOf("R"),
+    card = S.newCard(rng(1));
+  const b = S.roll({ ...S.newState(), pos: blue - 1 }, card, 100, seq([0, 231]));
+  assert.deepEqual(b.events.find((e) => e.t === "reel"), { t: "reel", kind: "blue", amount: 331 });
+  assert.equal(b.gain, 331);
+  const r = S.roll({ ...S.newState(), pos: red - 1 }, card, 100, seq([0, 81]));
+  assert.deepEqual(r.events.find((e) => e.t === "reel"), { t: "reel", kind: "red", amount: 131 });
+  assert.equal(r.gain, -131);
+  // Every amount comes out over many rolls, within the range.
+  const seen = new Set();
+  for (let i = 0; i < 3000; i++) seen.add(S.roll({ ...S.newState(), pos: blue - 1 }, card, 100, rng(i)).events.find((e) => e.t === "reel" && e.kind === "blue")?.amount);
+  seen.delete(undefined);
+  assert.ok([...seen].every((n) => n >= 100 && n <= 500) && seen.size > 300);
+  // A ガード on red: 75 in 100 it blocks, 24 it does not work (and is spent), 1 a スーパーガード (blocked, the 確変 wheel spins).
+  const held = { ...S.newState(), pos: red - 1, items: ["guard"] };
+  const g = (draw100) => S.roll(held, card, 100, seq([0, 81, draw100, 0]), "me", { guard: true });
+  assert.deepEqual([g(0).gain, g(0).state.items, g(0).events.some((e) => e.t === "guarded")], [0, [], true]);
+  assert.deepEqual([g(80).gain, g(80).state.items, g(80).events.some((e) => e.t === "guardFail")], [-131, [], true]);
+  const sup = g(99);
+  assert.ok(sup.events.some((e) => e.t === "guarded" && e.super));
+  assert.ok(sup.events.some((e) => e.t === "wheel" && e.wheel === "kakuhen"));
+  assert.ok(sup.gain >= 0);
 });
 
 test("a save whose returns went below 0 is still a good save", () => {
@@ -657,7 +725,11 @@ test("items: the item wheel gives an item (kept ×n) and 150 more; ダブルダ�
   assert.deepEqual(Object.keys(S.RULES.items).sort(), ["dice2", "dice3", "exact", "guard", "x2"]);
   assert.deepEqual(S.RULES.itemWheel.filter((x) => x.item).map((x) => x.item).sort(), ["dice2", "dice2", "dice2", "dice2", "dice3", "exact", "guard", "guard", "x2", "x2"]);
   assert.equal(S.RULES.itemWheel.filter((x) => x.twice).length, 1, "one slot gives two items");
-  assert.equal(S.RULES.itemWheel.length, 11);
+  assert.equal(S.RULES.itemWheel.filter((x) => x.miss).length, 3, "three ハズレ (10.262)");
+  assert.equal(S.RULES.itemWheel.length, 14);
+  // A ハズレ: no item and no cash.
+  const miss = S.roll(from, card, 100, seq([0, itemAt, S.RULES.itemWheel.findIndex((x) => x.miss)]));
+  assert.deepEqual([miss.state.items, miss.gain, miss.events.some((e) => e.t === "itemMiss")], [[], 0, true]);
   assert.ok(S.RULES.accident.every((x) => !x.give), "the accident wheel pays nothing");
   // A normal slot with an item: the item wheel spins and the bag gets the item.
   const got = S.roll(from, card, 100, seq([0, itemAt, pickItem("guard")]));
@@ -743,36 +815,56 @@ test("items: the item wheel gives an item (kept ×n) and 150 more; ダブルダ�
   // 5. Only the first minus of a roll can be blocked, and one ガード is spent (the second one stays).
   const pair = S.roll({ ...S.newState(), pos: accident - 1, items: ["guard", "guard"] }, card, 100, seq([0, 0]), "amy", { guard: true });
   assert.deepEqual(pair.state.items, ["guard"]);
-  // 倍がけ: what the roll pays or takes counts twice (on any square), by at most x2Cap times the bet; it is used up.
-  const plus = w.findIndex((x) => x.x === 2);
-  const doubled = S.roll({ ...from, items: ["x2"] }, card, 100, seq([0, plus]), "amy", { items: ["x2"] });
-  assert.equal(doubled.gain, 400);
-  assert.deepEqual(doubled.state.items, []);
-  assert.deepEqual(doubled.events.find((e) => e.t === "x2"), { t: "x2", amount: 200 });
-  const minus = w.findIndex((x) => x.x === -2);
-  assert.equal(S.roll({ ...from, items: ["x2"] }, card, 100, seq([0, minus]), "amy", { items: ["x2"] }).gain, -400);
-  const onEvent = S.roll({ ...from, pos: at("event") - 1, items: ["x2"] }, card, 100, seq([0, 0]), "amy", { items: ["x2"] });
+  // 倍がけ (10.262): drawn ×2 / ×3 / ×5 / ×10 (80 / 13 / 5 / 2 in 100); what the roll pays or takes counts that many
+  // times, the extra capped by x2Caps (a minus by x2MinusCap); it is used up, and goes with no other item or ガード.
+  const plus = w.findIndex((x) => x.x === 2),
+    minus = w.findIndex((x) => x.x === -2);
+  const x2roll = (draw100, rest, extra = {}) => S.roll({ ...from, items: ["x2"], ...extra }, card, 100, seq([draw100, ...rest]), "amy", { items: ["x2"] });
+  for (const [draw100, m] of [[0, 2], [79, 2], [80, 3], [92, 3], [93, 5], [97, 5], [98, 10], [99, 10]]) {
+    const out = x2roll(draw100, [0, plus]);
+    assert.deepEqual(out.events.find((e) => e.t === "mult"), { t: "mult", m });
+    assert.equal(out.gain, 200 * m, `×${m}`);
+    assert.deepEqual(out.state.items, []);
+    assert.deepEqual(out.events.find((e) => e.t === "x2"), { t: "x2", m, amount: 200 * (m - 1) });
+  }
+  assert.equal(x2roll(0, [0, minus]).gain, -400);
+  assert.equal(x2roll(99, [0, minus]).gain, -200 - 500, "a minus grows by at most x2MinusCap × the bet");
+  const onEvent = x2roll(0, [0, 0], { pos: at("event") - 1 });
   assert.deepEqual(onEvent.state.items, [], "used up even when nothing was paid yet");
-  // The extra is capped at 5 × the bet: a kakuhen run that pays 2,000 gains 500 more, not 2,000.
+  assert.throws(() => S.roll({ ...from, items: ["x2", "dice2"] }, card, 100, seq([0]), "amy", { items: ["x2", "dice2"] }), /x2 alone/);
+  assert.throws(() => S.roll({ ...from, items: ["x2", "guard"] }, card, 100, seq([0]), "amy", { items: ["x2"], guard: true }), /x2 alone/);
+  // The extra is capped: a kakuhen run that pays 2,000 gains 500 more at ×2, not 2,000.
   const run = S.RULES.normal[100].findIndex((x) => x.kakuhen),
     sixty = S.RULES.kakuhen.findIndex((x) => x.x === 20);
-  assert.equal(S.roll({ ...from, items: ["x2"] }, card, 100, seq([0, run, 0, sixty]), "amy", { items: ["x2"] }).gain, 2000 + 500);
-  // 倍がけ also doubles the result of the game the roll starts: a mini game's pay (settleBonus) and an event game's net (settle).
+  assert.equal(x2roll(0, [0, run, 0, sixty]).gain, 2000 + 500);
+  // Balls are doubled instead (two balls, each paying ballPay; not multiplied again).
+  const ballAt = w.findIndex((x) => x.ball);
+  const twoBalls = x2roll(99, [0, ballAt, 5, 6]);
+  assert.equal(twoBalls.events.filter((e) => e.t === "ball").length, 2);
+  assert.equal(twoBalls.gain, 200);
+  // The item wheel gives the item twice (and its cash, × the multiplier).
+  const twoItems = x2roll(0, [0, itemAt, pickItem("guard")]);
+  assert.deepEqual(twoItems.state.items, ["guard", "guard"]);
+  assert.equal(twoItems.gain, 300);
+  // 倍がけ also multiplies the result of the game the roll starts: a mini game's pay (settleBonus) and an event game's net (settle).
   const gameAt = w.findIndex((x) => x.game === "stop"),
     eventAt = w.findIndex((x) => x.event === "dice");
-  const withGame = S.roll({ ...from, items: ["x2"] }, card, 100, seq([0, gameAt]), "amy", { items: ["x2"] });
-  assert.equal(withGame.state.bonus[0].x2, true);
+  const withGame = x2roll(80, [0, gameAt, 0]);
+  assert.deepEqual([withGame.state.bonus[0].x2, withGame.state.bonus[0].xm], [true, 3]);
   assert.equal(withGame.events.find((e) => e.t === "x2").later, true);
-  assert.equal(S.settleBonus(withGame.state, "perfect").gain, 200 + 200, "stop perfect pays ×2 of the bet, doubled");
-  assert.equal(S.settleBonus(S.roll(from, card, 100, seq([0, gameAt])).state, "perfect").gain, 200, "without 倍がけ");
-  assert.equal(S.bonusGain({ mult: 1, bet: 100, x2: true }, 5000), 5000 + 500, "the extra is capped at x2Cap × the bet");
-  const withEvent = S.roll({ ...from, items: ["x2"] }, card, 100, seq([0, eventAt]), "amy", { items: ["x2"] });
-  assert.equal(withEvent.state.pending.x2, true);
+  assert.equal(S.settleBonus(withGame.state, "clear").gain, 125 * 3, "STOP cleared once pays 125, ×3");
+  assert.equal(S.settleBonus(S.roll(from, card, 100, seq([0, gameAt, 0])).state, "clear").gain, 125, "without 倍がけ");
+  assert.equal(S.bonusGain({ mult: 1, bet: 100, x2: true }, 5000), 5000 + 500, "an old save's 倍がけ: ×2, capped at 5 × the bet");
+  assert.equal(S.bonusGain({ mult: 1, bet: 100, x2: true, xm: 10 }, 5000), 5000 + 2000, "×10: capped at 20 × the bet");
+  const withEvent = x2roll(0, [0, eventAt]);
+  assert.deepEqual([withEvent.state.pending.x2, withEvent.state.pending.xm], [true, 2]);
   const won2 = S.settle(withEvent.state, card, 1, seq([0]));
   assert.equal(won2.gain, 200 + 100, "a win pays 200 and the doubled net adds 100 more");
   assert.equal(won2.events.find((e) => e.t === "x2").amount, 100);
   const lost2 = S.settle(withEvent.state, card, -1, seq([0]));
   assert.equal(lost2.gain, -100, "a loss of ×1 pays 0 back (net −100), doubled: −100 more");
+  // The multiplier is kept in a queued game of an old-style save too.
+  assert.equal(S.upgrade({ v: 3, pos: 0, stake: 0, laps: 0, rolls: 0, bet: 0, won: 0, balls: 0, queue: [{ game: "dice", bet: 100, x2: true, xm: 5 }, { game: "dice", bet: 100, x2: true, xm: 7 }] }).queue.map((g) => g.xm).join(), "5,");
   // Names every object has are not items; a roll counts for which copy of a game is further on.
   assert.deepEqual(S.itemsOf({ items: ["constructor", "__proto__", "toString", "guard"] }), ["guard"]);
   assert.equal(S.revOf({ rolls: 7 }), 7);
@@ -819,17 +911,19 @@ test("two ways of moving at once are refused by the rules (the screen offers onl
     zero = S.RULES.normal[100].findIndex((x) => x.x === 0 && !x.ball && !x.game && !x.event && !x.item && !x.kakuhen);
   for (const items of [["dice2", "dice3"], ["dice2", "exact"], ["dice3", "exact"]])
     assert.throws(() => S.roll(from, card, 100, seq([0]), "amy", { items, face: 3 }), /two kinds/, items.join("+"));
-  // Any one of them goes with 倍がけ (and a ガード in the bag stays).
-  const ok = S.roll({ ...from, items: ["dice3", "guard", "x2"] }, card, 100, seq([0, 1, 2, zero]), "amy", { items: ["dice3", "x2"] });
+  // 倍がけ goes with none of them (10.262).
+  assert.throws(() => S.roll({ ...from, items: ["dice3", "guard", "x2"] }, card, 100, seq([0, 1, 2, zero]), "amy", { items: ["dice3", "x2"] }), /x2 alone/);
+  const ok = S.roll({ ...from, items: ["dice3", "guard"] }, card, 100, seq([0, 1, 2, zero]), "amy", { items: ["dice3"] });
   assert.deepEqual(ok.state.items, ["guard"]);
 });
 
-test("the super accident square: −3 to −5 times, balls off, bag emptied, safe, lucky, ヘルモード", () => {
+test("the super accident square: −3 to −5 times, balls off, bag emptied, safe, lucky, −10 times (no ヘルモード since 10.262)", () => {
   const wheel = S.RULES.superAccident,
     sq = at("super"),
     slotAt = (test) => wheel.findIndex(test);
   assert.equal(wheel.length, 10);
-  assert.deepEqual(wheel.filter((x) => x.take).map((x) => x.take).sort((a, b) => a - b), [3, 4, 5, 5, 5]);
+  assert.deepEqual(wheel.filter((x) => x.take).map((x) => x.take).sort((a, b) => a - b), [3, 4, 5, 5, 5, 10]);
+  assert.ok(!wheel.some((x) => x.hell));
   const base = S.newCard(seq([0])),
     from = { ...S.newState(), pos: sq - 1 };
   const roll = (state, card, index, extra = [], me = "amy", use) => S.roll(state, card, 100, seq([0, index, ...extra]), me, use);
@@ -857,25 +951,15 @@ test("the super accident square: −3 to −5 times, balls off, bag emptied, saf
   const lucky = roll(from, base, slotAt((x) => x.lucky), [ten]);
   assert.deepEqual(lucky.events.filter((e) => e.t === "wheel").map((e) => e.wheel), ["super", "kakuhen"]);
   assert.equal(lucky.gain, 2000);
-  // ヘルモード: hellLaps times round the board; normal squares act as accidents until it ends.
-  const hell = roll(from, base, slotAt((x) => x.hell));
-  assert.equal(hell.state.hell, S.RULES.hellLaps * S.SIZE);
-  assert.ok(hell.events.some((e) => e.t === "hell"));
+  // The old ヘルモード slot takes 10 × the bet now; a save still in ヘルモード plays the squares as they are.
+  assert.equal(roll(from, base, slotAt((x) => x.take === 10)).gain, -1000);
   const normal = at("normal"),
-    inHell = S.roll({ ...S.newState(), pos: normal - 1, hell: 50 }, base, 100, seq([0, 0]), "amy");
-  assert.equal(inHell.events.find((e) => e.t === "land").kind, "accident", "a normal square is an accident in ヘルモード");
-  assert.equal(inHell.events.find((e) => e.t === "wheel").wheel, "accident");
-  assert.equal(inHell.state.hell, 49, "one square moved");
-  const accident = at("accident"),
-    swapped = S.roll({ ...S.newState(), pos: accident - 1, hell: 50 }, base, 100, seq([0, 0]), "amy");
-  assert.equal(swapped.events.find((e) => e.t === "wheel").wheel, "normal", "an accident square is a normal one");
-  const end = S.roll({ ...S.newState(), pos: normal - 1, hell: 1 }, base, 100, seq([0, 0]), "amy");
-  assert.ok(end.events.some((e) => e.t === "hellEnd"));
-  assert.equal(end.state.hell, 0);
-  assert.equal(end.events.find((e) => e.t === "land").kind, "normal", "the last square is already a normal one");
+    wasHell = S.roll({ ...S.newState(), pos: normal - 1, hell: 50 }, base, 100, seq([0, 0]), "amy");
+  assert.equal(wasHell.events.find((e) => e.t === "land").kind, "normal");
+  assert.equal(wasHell.state.hell, 0);
   // ガード (spent) stops every bad slot; the bad slots are announced as a minus (not SAFE or LUCKY).
-  for (const test of [(x) => x.take === 4, (x) => x.resetBalls, (x) => x.resetItems, (x) => x.hell]) {
-    const g = roll({ ...from, items: ["x2", "guard"] }, owned, slotAt(test), [], "amy", { guard: true });
+  for (const test of [(x) => x.take === 4, (x) => x.resetBalls, (x) => x.resetItems, (x) => x.take === 10]) {
+    const g = roll({ ...from, items: ["x2", "guard"] }, owned, slotAt(test), [0], "amy", { guard: true });
     assert.equal(g.gain, 0);
     assert.equal(g.state.hell, 0);
     assert.deepEqual(g.state.items, ["x2"], "only the ガード left");
@@ -894,5 +978,47 @@ test("the super accident square: −3 to −5 times, balls off, bag emptied, saf
   assert.deepEqual(guardedVia.state.items, []);
   // An old save has no hell.
   assert.equal(S.upgrade({ v: 3, pos: 0, stake: 0, laps: 0, rolls: 0, bet: 0, won: 0, balls: 0 }).hell, 0);
-  assert.equal(S.upgrade({ v: 3, pos: 0, stake: 0, laps: 0, rolls: 0, bet: 0, won: 0, balls: 0, hell: 99999 }).hell, S.RULES.hellLaps * S.SIZE);
+  assert.equal(S.upgrade({ v: 3, pos: 0, stake: 0, laps: 0, rolls: 0, bet: 0, won: 0, balls: 0, hell: 99999 }).hell, 0);
+});
+
+// 10.262: the whole game (4 players, 200,000 rolls, fixed seed; a JACKPOT valued 8,000 and a SUPER 60,000; event games won
+// 48 in 100, STOP cleared 80 / 55 / 15 in 100 by its level) pays back about 0.87 (0.895 before 10.262). A wide band: the
+// jackpots swing it; a change of the rules that moves it far should be made on purpose.
+test("the whole game pays back about 0.87 for 4 players (10.262)", () => {
+  const R = rng(99),
+    P = 4,
+    N = 200000;
+  let card = S.newCard(R), bet = 0, won = 0;
+  const players = Array.from({ length: P }, (_, i) => ({ id: "p" + i, st: S.newState() }));
+  const jp = (events) => (events || []).reduce((g, e) => g + (e.t === "jackpot" ? (e.kind === "jp" ? 8000 : 60000) : 0), 0);
+  for (let i = 0; i < N; i++) {
+    const p = players[i % P];
+    const got = S.collect(card, p.id);
+    card = got.card;
+    won += got.amount;
+    const r = S.roll(p.st, card, 100, R, p.id, {});
+    p.st = r.state;
+    card = r.card;
+    bet += 100;
+    won += r.gain + jp(r.events);
+    p.st.jpWait = [];
+    while (p.st.pending) {
+      const x = R(100);
+      const s2 = S.settle(p.st, card, x < 48 ? 1 : x < 58 ? 0 : -1, R, p.id);
+      p.st = s2.state;
+      card = s2.card || card;
+      won += s2.gain + jp(s2.events);
+      p.st.jpWait = [];
+    }
+    while (p.st.bonus && p.st.bonus.length) {
+      const b = p.st.bonus[0];
+      const done = { stop: R(100) < { 1: 80, 2: 55, 5: 15 }[b.level || 1] ? "clear" : "miss", timer: 10 + (R(60) - 30) / 100, tap: 70, tapex: 80, dice: 10 + R(3), math: "normal" }[b.game];
+      const s3 = S.settleBonus(p.st, done);
+      p.st = s3.state;
+      won += s3.gain;
+    }
+  }
+  for (const p of players) won += card.owed?.[p.id] || 0;
+  const back = won / bet;
+  assert.ok(back > 0.75 && back < 0.97, "the game pays back " + back.toFixed(3));
 });

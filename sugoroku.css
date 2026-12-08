@@ -303,10 +303,43 @@
 .sg-items[hidden]{display:none;}
 .sg-item.is-passive{cursor:default;}
 .sg-ask-what{margin:6px 0 14px;color:#f1b5a7;font:600 22px/1.3 Georgia,"Yu Mincho",serif;text-align:center;}
-.sg-hell{flex:0 0 auto;margin:0;padding:1px 8px;border:1px solid #e0584a;border-radius:999px;background:rgba(190,50,40,.2);color:#ffb3a6;font:700 11px/1.2 system-ui,sans-serif;white-space:nowrap;}
-.sg-hell[hidden]{display:none;}
-.is-hell .sg-track{box-shadow:0 0 0 2px rgba(224,88,74,.75),0 0 14px rgba(224,88,74,.4);}
-.is-hell .sg-card{border-color:rgba(224,88,74,.6);}
+/* 10.262: the player's balls and the ball gauge, next to the status line (wraps on narrow screens). */
+.sg-statusrow{flex-wrap:wrap;row-gap:2px;}
+.sg-gauge{display:flex;align-items:center;gap:4px;flex:0 0 auto;margin:0;color:var(--muted,#bfb59f);font:600 11px/1.2 system-ui,sans-serif;white-space:nowrap;}
+.sg-gauge b{color:var(--ivory);font-weight:700;}
+.sg-gauge-bar{display:inline-block;width:46px;height:6px;border-radius:3px;background:rgba(240,232,212,.12);overflow:hidden;position:relative;}
+.sg-gauge-bar::after{content:"";position:absolute;inset:0;width:calc(var(--g,0) * 100%);background:linear-gradient(90deg,#8fd0a8,#e8cf93);transition:width .3s;}
+.sg-gauge.is-full b{color:var(--gold);}
+.sg-gauge.is-full .sg-gauge-bar{box-shadow:0 0 8px rgba(232,207,147,.8);}
+/* 10.262: blue (+), red (−) and back-to-START squares; the squares are laid out again at START. */
+.sg-sq.is-blue{background:linear-gradient(160deg,rgba(60,120,210,.6),rgba(40,80,150,.3));color:#cfe2ff;}
+.sg-sq.is-red{background:linear-gradient(160deg,rgba(210,70,70,.55),rgba(150,40,40,.3));color:#ffd0c8;}
+.sg-sq.is-home{background:linear-gradient(160deg,#5a4a7a,#2c2240);color:#e6dcff;}
+.sg-track.is-shuffle .sg-sq{animation:sg-shuffle .5s ease-out;}
+@keyframes sg-shuffle{0%{transform:rotateY(90deg);opacity:.3;}100%{transform:none;opacity:1;}}
+/* スキップ: shown while a roll plays. */
+.sg-skip{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:31;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:rgba(20,18,14,.82);color:var(--ivory);font:700 12px/1.2 system-ui,sans-serif;cursor:pointer;}
+.sg-skip[hidden]{display:none;}
+/* The ＋ / − reel. */
+.sg-reel{--h:44px;display:flex;align-items:center;justify-content:center;gap:2px;margin:18px 0 10px;font:800 36px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;}
+.sg-reel-col{display:inline-block;height:var(--h);overflow:hidden;width:.68em;padding:0 2px;border-radius:6px;background:rgba(240,232,212,.08);}
+.sg-reel-strip{display:flex;flex-direction:column;}
+.sg-reel-strip i{display:block;height:var(--h);line-height:var(--h);font-style:normal;text-align:center;}
+.sg-reel-sign,.sg-reel-unit{padding:0 4px;}
+.sg-reel-unit{font-size:16px;}
+.is-blue .sg-reel{color:#a9cdff;}
+.is-red .sg-reel{color:#ffb0a4;}
+.sg-ball.is-sure{box-shadow:0 0 18px rgba(143,208,168,.95);}
+/* STOP: the ring and the rounds. */
+.sg-stopstage{display:flex;justify-content:center;}
+.sg-stopstage .sg-stopbar{flex:1;}
+.sg-stopbar.is-fast{box-shadow:0 0 0 1px rgba(224,88,74,.6);}
+.sg-stopring{--r:62px;position:relative;width:150px;height:150px;margin:12px auto;border-radius:50%;background:conic-gradient(from var(--a,0deg),#e8cf93 0 44deg,rgba(240,232,212,.08) 44deg 360deg);-webkit-mask:radial-gradient(circle,transparent 52px,#000 53px);mask:radial-gradient(circle,transparent 52px,#000 53px);}
+.sg-stopring .sg-stoplight{top:50%;left:50%;bottom:auto;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;}
+.sg-stopstage[data-zone=perfect] .sg-stopbar,.sg-stopstage[data-zone=perfect] .sg-stopring{box-shadow:0 0 18px rgba(232,207,147,.7);}
+.sg-stopstage[data-zone=miss] .sg-stoplight{background:#9a8f7a;box-shadow:none;}
+.sg-stop-count{margin:4px 0 0;text-align:center;color:var(--gold);font:700 14px/1.2 system-ui,sans-serif;letter-spacing:.1em;}
+.sg-stop-level{font-size:12px;color:var(--gold);}
 .sg-ico:not(:has(img)){display:grid;place-items:center;color:var(--gold);}
 
 /* The bet: three choices. */
