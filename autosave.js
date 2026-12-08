@@ -37,12 +37,21 @@
     quietDelay = 20000,
     quietCheck = 2000;
   let quietTimer = 0,
-    lastBusyAt = 0;
+    lastBusyAt = 0,
+    wasBusy = false;
   const busy = () =>
     document.body?.classList.contains("duel-screen-open") ||
     document.body?.classList.contains("in-game-active") ||
     window.WordDuel?.isPlaying?.() ||
     window.WeakReview?.isPlaying?.();
+  // (10.255) The moment a battle screen or a game closes is noted at once, not at the next 2-second sample: the quiet
+  // period then counts a full 20 s from it (sampling could start the backup up to 2 s early).
+  if (window.MutationObserver && document.body)
+    new MutationObserver(() => {
+      const now = !!busy();
+      if (quietTimer && (now || wasBusy)) lastBusyAt = Math.max(lastBusyAt, Date.now());
+      wasBusy = now;
+    }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
   // Sample often while waiting so a lobby opened and closed in between restarts the
   // quiet period; the backup starts only after a full 20 s without a battle screen.
   function afterQuiet(reason, account, since = Date.now()) {

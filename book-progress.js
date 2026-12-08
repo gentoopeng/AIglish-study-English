@@ -128,6 +128,9 @@
     if (me === "GUEST-000" || !window.db || !window.fbDoc) return;
     const now = Date.now();
     if (!force && now - lastAt < 60000) return;
+    // (10.255) Not while a game or a card run is on: the progress goes when it ends or the app is put away (a write
+    // every minute or two while studying is what the end-only saves were meant to avoid).
+    if (!force && document.body && document.body.classList.contains("in-game-active")) return schedule(30000);
     const list = collect();
     const json = JSON.stringify(list);
     if (json === lastJson) {
@@ -143,12 +146,12 @@
     } catch {}
   }
 
-  function schedule() {
+  function schedule(ms = 5000) {
     if (timer) return;
     timer = setTimeout(() => {
       timer = null;
       publish(false);
-    }, 5000);
+    }, ms);
   }
 
   // Republish shortly after ratings change, and keep a slow heartbeat while studying.
@@ -167,7 +170,7 @@
     if (document.visibilityState === "hidden") publish(true);
   });
   document.addEventListener("learning-data-ready", schedule);
-  setTimeout(() => publish(true), 15000);
+  setTimeout(() => publish(false), 15000);
   root.BookProgress.publish = publish;
   root.BookProgress.summary = collect;
 
