@@ -27,7 +27,7 @@ const SAVE = "aiglish_sugoroku_GUEST-000_practice",
     const tab = page.locator("#view-casino.active");
     // The casino's jackpots are always on the tab.
     assert.equal(await tab.locator("[data-casino-jackpots] .is-jp b").innerText(), "5,000pt");
-    assert.equal(await tab.locator("[data-casino-jackpots] .is-sjp b").innerText(), "12,000pt");
+    assert.equal(await tab.locator("[data-casino-jackpots] .is-sjp b").innerText(), "30,000pt"); // 10.188: seed 30,000
     await tab.locator(".casino-game.mode-sugoroku").click();
     const screen = page.locator("dialog.casino-screen.is-sugoroku[open]");
     await screen.locator(".sg-card").first().waitFor();
@@ -687,7 +687,7 @@ const SAVE = "aiglish_sugoroku_GUEST-000_practice",
     assert.equal(hellCounts.accident, calmCounts.normal, "normal squares are ! now");
     assert.equal(hellCounts.normal, calmCounts.accident + calmCounts.event, "! and ★ squares are normal now");
     assert.equal(hellCounts.event, 0);
-    assert.match(await screen.locator(".sg-hell").innerText(), /ヘルモード あと1周/);
+    assert.match(await screen.locator(".sg-hell").innerText(), /ヘルモード あと\d+マス/ /* 10.226: squares left instead of laps */);
     await page.locator("dialog.casino-screen.is-sugoroku .cs-close").evaluate((b) => b.click());
     await page.evaluate((name) => {
       const s = JSON.parse(localStorage.getItem(name));

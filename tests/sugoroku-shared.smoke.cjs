@@ -514,12 +514,13 @@ const SAVE = "aiglish_sugoroku_sg-a",
       first: 20000,
       spill: 6000,
       second: 5300,
-      before: { jp: 5000, sjp: 12000 + 14200 + 6000 },
-      sjp: 32200,
+      // (10.188: the SUPER JACKPOT starts at 30,000 and takes 2% of what is bet)
+      before: { jp: 5000, sjp: 30000 + 28400 + 6000 },
+      sjp: 64400,
       bet: 1420000,
       from: [1420000, 1420000, 0],
-      who: [["jp", "A", 20000], ["jp", "C", 5300], ["sjp", "A", 32200]],
-      now: { jp: 5000, sjp: 12000 },
+      who: [["jp", "A", 20000], ["jp", "C", 5300], ["sjp", "A", 64400]],
+      now: { jp: 5000, sjp: 30000 },
     });
     assert.deepEqual(errors, []);
     console.log("PASS: shared すごろくビンゴ: untrusted card data checked, reach numbers, a failed write charges nothing, a player's part collected once, a line shared and logged, records, 早送り kept, script taps ignored, a ball that came in during a roll shows after it, who else is playing shown, rolls stop when today's study allowance is used, a jackpot win takes the pot and starts it again");

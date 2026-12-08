@@ -543,7 +543,8 @@
     const pool = typeof textbooksPool !== "undefined" && Array.isArray(textbooksPool) ? textbooksPool.length : 0,
       stats = typeof userStats === "object" && userStats ? userStats : {};
     // (Study time in 5-minute steps: a warm-up over the card adds seconds all the time.)
-    return [me(), pool, Math.floor(num(stats.study_total_secs) / 300), stats.vocab_rated_count, stats.flash_count, safe(() => localStorage.getItem("core_v4_study_points_" + me()) || "", ""), safe(() => (localStorage.getItem("aiglish_planner_" + me()) || "").length, 0), safe(() => localStorage.getItem("aiglish_mastery_selection_" + me()) || "", "")].join("|");
+    // (10.256: the name too: the card could be drawn before the guest's name was set and kept "プレイヤー1".)
+    return [me(), typeof myName === "string" ? myName : "", pool, Math.floor(num(stats.study_total_secs) / 300), stats.vocab_rated_count, stats.flash_count, safe(() => localStorage.getItem("core_v4_study_points_" + me()) || "", ""), safe(() => (localStorage.getItem("aiglish_planner_" + me()) || "").length, 0), safe(() => localStorage.getItem("aiglish_mastery_selection_" + me()) || "", "")].join("|");
   }
   let last = "";
   function start(opts) {

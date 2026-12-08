@@ -3645,3 +3645,13 @@ body.fc-wide-active .fc-swipe-hint{display:none !important;}
    and the spacing gives way instead. */
 .casino-game-switch button{min-width:max-content;flex:1 0 auto;}
 @media (max-width:360px){.casino-game-switch{gap:0;padding:2px;}.casino-game-switch button{padding:5px 3px;letter-spacing:0;}}
+/* 10.256: the profile's photo picker and name color looked like the browser's bare controls (a grey "Choose File"
+   button and a full-width white bar): the picker's button matches the app, the color is a swatch. */
+.sidebar-profile-form input[type=file]{padding:6px;color:var(--text-sub);}
+.sidebar-profile-form input[type=file]::file-selector-button{margin-right:10px;padding:8px 12px;border:1px solid rgba(231,207,152,.55);border-radius:8px;background:rgba(231,207,152,.14);color:#f6e7c1;font:700 13px system-ui;cursor:pointer;}
+#sideInputNameColor{width:72px;height:40px;padding:4px;border-radius:10px;}
+#sideInputNameColor::-webkit-color-swatch-wrapper{padding:0;}
+#sideInputNameColor::-webkit-color-swatch{border:1px solid rgba(255,255,255,.25);border-radius:7px;}
+#sideInputNameColor::-moz-color-swatch{border:1px solid rgba(255,255,255,.25);border-radius:7px;}
+/* The points dialog's three tabs keep their labels on one line on a narrow phone. */
+@media (max-width:360px){.points-tabs button{font-size:12px;white-space:nowrap;padding-left:4px;padding-right:4px;}}

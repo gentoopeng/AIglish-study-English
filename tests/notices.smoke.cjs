@@ -84,13 +84,17 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     });
     assert.ok(place.right <= 375 && place.right > 330 && place.left >= place.groupRight, JSON.stringify(place));
     // A guest is told the bonus needs an account.
+    // (the badge counts only the update notes here: the guest's bonus is not counted)
     assert.equal(await bell.locator(".notice-badge").isHidden(), true);
+    // (10.194: a device set up now does not list update notes from before: this one is taken as set up a while ago.)
+    await a.evaluate(() => localStorage.setItem("aiglish_notices_since", "1"));
     await bell.click();
     await box.getByText("ログインすると毎日1回ルーレットでポイントがもらえます。").waitFor();
     // The notices come first (10.161), with the short update notes of release-notes.js among them, then the bonus.
     await box.locator(".notice-list .is-release").first().waitFor();
     const order = await box.locator(".notices-body > *").evaluateAll((els) => els.map((el) => el.tagName + "." + el.className));
-    assert.ok(order.indexOf("H3.") >= 0 && order.indexOf("H3.") < order.findIndex((c) => c.startsWith("SECTION.notice-bonus")), JSON.stringify(order));
+    // (10.178: the bonus is on top, then the notices.)
+    assert.ok(order.indexOf("H3.") >= 0 && order.indexOf("H3.") > order.findIndex((c) => c.startsWith("SECTION.notice-bonus")), JSON.stringify(order));
     assert.match(await box.locator(".notice-list .is-release").first().innerText(), /アップデート 10\.\d+/);
     // A new device is not told about updates from before it was first used (no badge for them); a device that had
     // seen the box before is told about a new update once, until the box is opened.

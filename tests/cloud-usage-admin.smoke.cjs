@@ -59,9 +59,11 @@ const { chromium, webkit } = require("playwright"),
       window.fbRunTransaction = async () => {};
       window.verifyAdminPassword = (x) => x === "test";
     });
-    await page.locator(".menu-trigger").click();
+    // (データとバックアップ moved from the menu to 設定)
+    await page.evaluate(() => window.openSettingsDialog());
     await page
-      .getByRole("button", { name: "データとバックアップ", exact: true })
+      .locator("#settingsDialog")
+      .getByRole("button", { name: /データとバックアップ/ })
       .click();
     assert.equal(requests.length, 0);
     // Short: automatic saving, the last cloud save, the file backup and a folded traffic estimate.

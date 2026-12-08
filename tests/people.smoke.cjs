@@ -86,11 +86,12 @@ const { chromium, webkit } = require("playwright"),
     await page
       .getByRole("button", { name: "最近の人のプロフィール" })
       .waitFor();
+    // (10.241 retired friends: a friend quiet for a month is no longer kept in the list.)
     assert.equal(
       await page
         .getByRole("button", { name: "昔のフレンドのプロフィール" })
         .count(),
-      1,
+      0,
     );
     assert.equal(
       await page

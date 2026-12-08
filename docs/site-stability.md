@@ -5982,3 +5982,21 @@ Fix:
 - style.css: カジノのランキングのボタンは自分の幅を保ち、細い画面では間と余白を詰める。
 
 Tests: end-only-save・learning-sync-budget・battle-save-quiet・casino-ranking が通るようになった。
+
+## 10.256.00.00 — ステータスの名前、プロフィールとポイントの見た目、古くなっていたテスト
+
+What the user saw:
+- ステータスの名前が「プレイヤー1」になっていることがあった（ゲストで入った直後など）。
+- プロフィールの「アイコンの写真」がブラウザそのままの灰色のボタン、「名前の文字色」が横いっぱいの白い棒だった。
+- 細い画面で、ポイントの「獲得方法」のタブが2行に割れていた。
+
+Cause:
+- status-board.js: ステータスは、名前（`myName`）が入る前に描かれることがあり、描き直す条件に名前が入っていなかった。
+
+Fix:
+- status-board.js: 名前が変わったら（静かに）描き直す。
+- style.css: 写真の選択ボタンをアプリの色に、文字色は色見本の形に。ポイントのタブは細い画面で1行に。
+
+Tests（意図した変更のあとで古くなっていたもの）:
+- casino / sugoroku / sugoroku-shared（10.188 で SUPER JACKPOT が 30,000 から・2%）、sugoroku（10.226 で「あと◯マス」）、notices / personal-notices（10.178 でボーナスが上、10.194 でお知らせは1回だけ）、people / pwa-directory-background（10.241 でフレンドをやめた：昔のフレンドは一覧に残らない）、vocab-master-recovery（10.242 でカードのふちの描き方）、cloud-usage-admin（データとバックアップは設定に移った）。
+- まだ通らないもの：friends / people-friends / people-recent（10.241 でなくなったフレンドの画面のテスト。消すかどうかはオーナーに確認）、reader-shelf-sync（同じ端末にほかのアカウントの本棚があるときの扱い。以前から）、daifugo（時間切れ。以前から）、reader-questions・term-battle（main でもときどき落ちる）。
