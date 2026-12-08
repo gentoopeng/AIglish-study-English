@@ -371,3 +371,6 @@
 .is-tight .sg-pot{padding:3px 8px 4px;}
 .is-tight .sg-go{min-height:44px;}
 .is-tight .sg-item{min-height:26px;}
+
+/* スキップ (10.263): a wheel, reel or die that is moving jumps to where it stops. */
+.sg-body.is-skip .sg-disc,.sg-body.is-skip .sg-reel-strip,.sg-body.is-skip .sg-cube,.sg-body.is-skip .sg-piece{transition:none!important;animation:none!important;}
