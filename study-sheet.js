@@ -31,6 +31,7 @@ var SHEET_PROMPT = [
 "・できるだけ同じ時代・同じ分野・同じ単元のものにする（例：田沼意次 → 松平定信 / 水野忠邦 / 徳川吉宗 / 新井白石 / 柳沢吉保）。時代や分野がまったくちがう語は、見ただけで消せるので使わない。",
 "・形もそろえる。字数・書き方（漢字・カタカナ・ひらがな・英語）・終わり方（〜の乱、〜の改革、〜条約、〜令、〜天皇 など）を正解に近づける。",
 "・本文のその文の（　　）に入れたとき、まちがいになる語だけにする。別名・言いかえ・正解を含む語（正解が「鉄砲」なら「火縄銃」「鉄砲伝来」）は入れない。",
+"・その語が本文で出てくる文の中に、すでに書かれている語は入れない（問題文にそのまま印刷されてしまい、答えにならなくなる）。",
 "・そのページのほかの重要語は、同じ種類で紛らわしいときだけ使ってよい。5つ全部をページの語にしない。",
 "・英語の場合は、同じ品詞・同じ文法の役割で、その文に形として入りうる語にする（助動詞なら can / could / must / should / would、前置詞なら in / on / at / for / with、時制なら has done / had done / did / was doing）。意味が反対なだけの語や、つづりが似ているだけの語は使わない。",
 "・人物の問題には、必ず実在の人物名だけを並べる（出来事・制度・地名・作品・役職名は入れない）。",
@@ -1294,8 +1295,11 @@ var tagOf = function (w) { return Object.prototype.hasOwnProperty.call(tags, w) 
 var kindCache = {};
 var kindFor = function (w) { if (!Object.prototype.hasOwnProperty.call(kindCache, w)) kindCache[w] = kindOf(w, sentenceOf(w), tagOf(w)); return kindCache[w]; };
 var mine = kindFor(word);
+// A word printed in the question's own sentence is never a choice: it is already on the card, as another word of
+// the same sentence (「ナイフ形石器」や「尖頭器」を…), so it can only read as a broken question (10.259).
+var stem = sentenceOf(word).replace(/「([^」]+)」/g, "$1");
 function like(v) { return likeness(word, v, { answer: mine, other: kindFor(v) }); }
-function usable(v) { v = String(v || "").trim(); return v && v!== word &&!seen[v] && like(v) > -Infinity? (seen[v] = 1, v): null; }
+function usable(v) { v = String(v || "").trim(); return v && v!== word &&!seen[v] && !(stem && stem.indexOf(v) >= 0) && like(v) > -Infinity? (seen[v] = 1, v): null; }
 var ai = shuffle(((sheet.choices || {})[word] || []).map(usable).filter(Boolean));
 var need = Math.max(0, count - 1) - ai.length;
 var fill = [];
@@ -1315,10 +1319,21 @@ window.StudySheetOptions = { likeness: likeness, kindOf: kindOf };
 // unreadable); questions come one at a time, so no other question is on screen to give an answer away. The word
 // itself, written again plainly in the sentence, is hidden.
 var QUIZ_MAX = 60, QUIZ_SIDE = 26;
-function quizContext(line, word) {
+function quizContext(line, word, prevLine) {
 var mark = "\u0000";
-var sentences = String(line || "").split(/(?<=[。．！？!?])|(?<=\.)\s+/);
-var sentence = sentences.find(function (t) { return t.indexOf("「" + word + "」") >= 0;}) || String(line || "");
+var splitS = function (s) { return String(s || "").split(/(?<=[。．！？!?])|(?<=\.)\s+/); };
+var sentences = splitS(line);
+var si = sentences.findIndex(function (t) { return t.indexOf("「" + word + "」") >= 0; });
+if (si < 0) { sentences = [String(line || "")]; si = 0; }
+else if (si === 0 && prevLine) { var ps = splitS(prevLine).filter(function (t) { return t.trim(); }); if (ps.length) { sentences = ps.concat(sentences); si += ps.length; } }
+var plain = function (s) { return String(s).replace(/「([^」]+)」/g, "$1"); };
+// A sentence that only points back (「これを…という」「…はその代表例である」) cannot be answered on its own:
+// take the sentence before it too, until the card can stand alone (10.259). A short sentence that names its
+// subject and says what it did (「松平定信が寛政の改革を行った」) stands alone and is left as it is.
+var pointsBack = function (s) { s = plain(s).trim(); return /^(これ|それ|あれ)(は|が|を|に|も)/.test(s) || /その(代表|結果|ため|もの|こと|一つ|ひとつ|際|ころ|時代|よう)/.test(s) || s.length < 12; };
+var start = si;
+for (var guard = 0; guard < 2 && start > 0 && pointsBack(sentences[start]); guard++) start--;
+var sentence = sentences.slice(start, si + 1).join("");
 var at = sentence.indexOf("「" + word + "」");
 var text = at >= 0 ? sentence.slice(0, at) + mark + sentence.slice(at + word.length + 2) : sentence;
 text = text.replace(/「([^」]+)」/g, "$1");
@@ -1413,7 +1428,7 @@ var lines = String(sheet.text).split(/\r?\n/);
 var questions = asked.map(function (w) {
 var li = lines.findIndex(function (l) { return l.indexOf("「" + w + "」") >= 0;});
 var line = li >= 0 ? lines[li] : "";
-var context = quizContext(line, w);
+var context = quizContext(line, w, li > 0 ? lines[li - 1] : "");
 var entry = lookupWord(index, w);
 var sentence = String(line).split(/(?<=[。．！？!?])|(?<=\.)\s+/).find(function (t) { return t.indexOf("「" + w + "」") >= 0;}) || "";
 return { word: w, entry: entry, context: context, group: li + ":" + sentence, options: buildOptions(sheet, index, w, entry, count, words), picked: null };
