@@ -206,7 +206,7 @@
     const fill = el("i");
     fill.style.setProperty("--sb-fill", String(d.rank.progress));
     bar.append(fill);
-    const note = el("p", "sb-rank-note", d.rank.next ? "NEXT " + d.rank.next.name + "　" + spoken(d.rank.left) : "MAX");
+    const note = el("p", "sb-rank-note", d.rank.next ? "次の「" + d.rank.next.name + "」まで あと" + spoken(d.rank.left) : "MAX");
     rank.append(label, bar, note);
     card.append(top, rank);
     return card;

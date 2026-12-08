@@ -162,7 +162,8 @@ slides.onclick=event=>{
  save({...settings,mode:button.dataset.background==='default'?'default':'photo',selected:button.dataset.background==='default'?settings.selected:button.dataset.background});
 };
 picker.querySelector('#backgroundPickerClose').onclick=()=>picker.close();
-picker.addEventListener('close',()=>{releasePreviews();slides.replaceChildren();picker.remove();});
+// (The close event comes a moment after closing: when the picker was opened again in between, it is left as it is.)
+picker.addEventListener('close',()=>{if(picker.open)return;releasePreviews();slides.replaceChildren();picker.remove();});
 function redraw(){load();if(picker.open){releasePreviews();slides.replaceChildren(card({id:'default',position:50}),...settings.backgrounds.map(card));apply();visiblePreviews();}}
 async function refreshShared(force=false){try{await window.BackgroundCatalog.refresh(force);}catch(error){message('共有背景を更新できませんでした。保存済みの背景を表示しています。');}}
 window.addEventListener('background-catalog-changed',redraw);

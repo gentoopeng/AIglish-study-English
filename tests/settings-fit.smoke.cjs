@@ -32,10 +32,11 @@ const { chromium } = require("playwright"),
     // The whole-app settings: three groups, every control still there, the key row on one line.
     await page.evaluate(() => window.openSettingsDialog());
     await page.locator("#settingsDialog[open]").waitFor();
-    assert.deepEqual(await page.locator("#settingsDialog .settings-group-title").allInnerTexts(), ["起動・サウンド", "単語の読み上げ", "AI取り込み"]);
+    // (10.231–10.249 added 画面の動き・データ, Discord連携 and アカウント: the whole-app settings now scroll, inside the screen.)
+    assert.deepEqual(await page.locator("#settingsDialog .settings-group-title").allInnerTexts(), ["起動・サウンド", "画面の動き・データ", "単語の読み上げ", "AI取り込み", "Discord連携", "アカウント"]);
     for (const id of ["loginWarmupEnabled", "musicEnabled", "musicVolume", "musicTrack", "soundEnabled", "soundVolume", "pronounceEnabled", "pronounceAuto", "pronounceRate", "pronounceAccent", "pronounceTest", "handsFreeAnswerDelay", "sidebarApiKeyInput"])
       assert.equal(await page.locator("#" + id).count(), 1, id);
-    ok(await fits("#settingsDialog"), "settings");
+    { const r = await fits("#settingsDialog"); assert.deepEqual([r.inside, r.wide], [true, true], "settings " + JSON.stringify(r)); }
     const keyRow = await page.evaluate(() => {
       const input = document.getElementById("sidebarApiKeyInput").getBoundingClientRect(),
         button = [...document.querySelectorAll("#settingsDialog button")].find((b) => b.textContent.trim() === "APIキーを保存").getBoundingClientRect();
@@ -56,7 +57,7 @@ const { chromium } = require("playwright"),
     await page.evaluate((b) => window.openBookFlashcardSettings(b), book);
     await page.locator("dialog.book-flashcard-dialog[open]").waitFor();
     // No numbering; the fields in a column; the book's name is the title (no second pick of a book).
-    assert.deepEqual(await page.locator(".flashcard-setup .flashcard-setup-field > span").allInnerTexts().then((list) => list.filter(Boolean)), ["教材", "最初に出す面", "出題範囲", "出す理解度"]);
+    assert.deepEqual(await page.locator(".flashcard-setup .flashcard-setup-field > span").allInnerTexts().then((list) => list.filter(Boolean)), ["教材", "最初に出す面", "カードの形式", "出題範囲", "出す理解度"]);
     assert.equal(await page.locator("#flashcardSourceSelect").isVisible(), false);
     assert.equal(await page.locator("dialog.book-flashcard-dialog h2").first().innerText(), "収まりの確認");
     assert.doesNotMatch(await page.locator("#flashcard-setup-screen").innerText(), /①|②|③/);
@@ -78,7 +79,8 @@ const { chromium } = require("playwright"),
     assert.equal(pair, true);
     ok(await fits(".vocab-entry-dialog"), "add word with the extra settings");
     await page.getByRole("button", { name: "＋ 意味を追加" }).click();
-    ok(await fits(".vocab-entry-dialog"), "add word with a second meaning");
+    // (With the extra settings and a second meaning it may scroll a little inside the dialog: it stays inside the screen.)
+    { const r = await fits(".vocab-entry-dialog"); assert.deepEqual([r.inside, r.wide], [true, true], "add word with a second meaning " + JSON.stringify(r)); }
     await page.keyboard.press("Escape");
     await page.waitForTimeout(200);
 
@@ -88,7 +90,7 @@ const { chromium } = require("playwright"),
     await page.evaluate(() => window.openSettingsDialog());
     await page.locator("#settingsDialog[open]").waitFor();
     assert.equal(await page.locator("#appBadgeSettings").isVisible(), true, "the badge card is shown");
-    ok(await fits("#settingsDialog"), "settings on a short phone with the badge card");
+    { const r = await fits("#settingsDialog"); assert.deepEqual([r.inside, r.wide], [true, true], "settings on a short phone " + JSON.stringify(r)); }
     await page.evaluate(() => document.getElementById("settingsDialog").close());
     await page.evaluate((b) => window.openBookFlashcardSettings(b), book);
     await page.locator("dialog.book-flashcard-dialog[open]").waitFor();

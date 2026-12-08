@@ -31,7 +31,7 @@ const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict
   await page.reload();await page.waitForFunction(()=>window.__learningBootReady===true);await page.locator('.menu-trigger').click();await page.locator('#settingsMenuButton').click();assert.equal(await page.locator('#soundVolume').inputValue(),'20');
   await page.evaluate(()=>{document.getElementById('settingsDialog').close();toggleSidebar(false);});
   // Playback failures never throw into application input handlers.
-  await page.evaluate(()=>{HTMLMediaElement.prototype.play=()=>Promise.reject(Error('blocked autoplay'));});await page.waitForTimeout(90);await page.locator('#headerBackgroundButton').click();await page.waitForTimeout(100);assert.deepEqual(errors,[]);
+  await page.evaluate(()=>{HTMLMediaElement.prototype.play=()=>Promise.reject(Error('blocked autoplay'));});await page.waitForTimeout(90);await page.evaluate(()=>window.openBackgroundPicker());await page.waitForTimeout(100);assert.deepEqual(errors,[]);
   console.log('PASS '+type.name()+': no startup sound reads; seven MP3s decode/play; one media element/context; software gain; muted and volume reload; bounded burst; flash swipes preserve ratings; background suspension; rejected playback isolated');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -159,7 +159,8 @@ const { chromium } = require("playwright"),
       await new Promise((r) => setTimeout(r, 120));
       const rowsNow = [...first.children];
       const result = {
-        waitingBelowTheFold: rowsNow[29].classList.contains("am-wait"),
+        // (only the first 14 rows of a list are marked; row 14 is below the fold, row 30 simply appears)
+        waitingBelowTheFold: rowsNow[13].getBoundingClientRect().top > innerHeight && rowsNow[13].classList.contains("am-wait") && !rowsNow[29].classList.contains("am-wait"),
         visibleOneReleased: !rowsNow[0].classList.contains("am-wait"),
         animated: [...first.children].slice(0, 3).some((r) => r.classList.contains("am-go")),
       };
