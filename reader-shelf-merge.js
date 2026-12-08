@@ -10,7 +10,9 @@
 //     does not write the meta (nor tombstones), and then the old rule (the newer copy as a whole) is the only safe one.
 (function (root) {
   "use strict";
-  const DAY = 86400000, KEEP_DAYS = 180, KEEP_MAX = 500;
+  // (10.261: tombstones kept ten years — a copy left unused for months, on another device or as a backup, must not bring a
+  // deleted text back; KEEP_MAX still bounds their number.)
+  const DAY = 86400000, KEEP_DAYS = 3650, KEEP_MAX = 500;
   const hash = (text) => { let h = 2166136261; const s = String(text); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
   const usable = (item) => !!item && typeof item === "object" && typeof item.text === "string" && !!item.text;
   const place = (item) => (item.bookId ? "book:" + item.bookId : "folder:" + (item.folder && item.folder !== "未分類" ? item.folder : ""));
@@ -131,7 +133,7 @@
     const covers = Object.entries(side.covers || {}).filter(([, c]) => c && typeof c.image === "string" && c.image).map(([n, c]) => n + "|" + hash(c.image)).sort();
     return JSON.stringify([items, dead, folders, covers]);
   }
-  const api = { merge, meta, isNew, signature, tombstones, idsOf };
+  const api = { merge, meta, isNew, signature, tombstones, idsOf, withId };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.ReaderShelfMerge = api;
 })(typeof window === "undefined" ? globalThis : window);

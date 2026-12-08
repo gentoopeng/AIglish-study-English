@@ -1234,7 +1234,8 @@ function applySavedMemory(memory,id,savedAt) {
   else{
     try{
       var ownMark=readerJson(localStorage.getItem('aiglish_reader_local')),ownMeta=readerJson(localStorage.getItem('aiglish_shelf_meta'));
-      if((ownMark&&ownMark.owner===id)||(ownMeta&&ownMeta.owner===id)){
+      // (10.261) The shelf's own owner mark decides when there is one: another account's shelf on this device is not kept.
+      if(ownMeta&&ownMeta.owner?ownMeta.owner===id:(ownMark&&ownMark.owner===id)){
         var deviceShelf=readerJson(localStorage.getItem('myBookshelf')),deviceFolders=readerJson(localStorage.getItem('myFolders'));
         if(Array.isArray(deviceShelf))memory.myBookshelf=deviceShelf;
         if(Array.isArray(deviceFolders))memory.myFolders=deviceFolders;
@@ -1284,7 +1285,7 @@ function restoreSaveStorage(save,id){
     // When both copies of the shelf can be merged (reader-shelf-merge.js), they are: neither replaces the other.
     var shelfMerged=mergeReaderShelf(save,id),shelfKeys=['myBookshelf','myFolders','aiglish_shelf_meta','aiglish_shelf_deleted','aiglish_shelf_folder_ops','aiglish_shelf_folder_covers'];
     var shelfDeviceOwned=false;
-    try{var ownMark2=readerJson(localStorage.getItem('aiglish_reader_local')),ownMeta2=readerJson(localStorage.getItem('aiglish_shelf_meta'));shelfDeviceOwned=!!((ownMark2&&ownMark2.owner===id)||(ownMeta2&&ownMeta2.owner===id));}catch(e){}
+    try{var ownMark2=readerJson(localStorage.getItem('aiglish_reader_local')),ownMeta2=readerJson(localStorage.getItem('aiglish_shelf_meta'));shelfDeviceOwned=!!(ownMeta2&&ownMeta2.owner?ownMeta2.owner===id:(ownMark2&&ownMark2.owner===id));}catch(e){}
     window.__readerShelfMerge=shelfMerged?{id:id,merged:shelfMerged}:null;
     if(shelfMerged)keepLostReaderTexts(save,id,shelfMerged.shelf,shelfMerged.deleted);
     else if(!keepReader){var savedSide=savedReaderSide(save);keepLostReaderTexts(save,id,savedSide.shelf,savedSide.deleted);}

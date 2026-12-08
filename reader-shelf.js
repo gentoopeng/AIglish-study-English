@@ -789,7 +789,8 @@
       confirm.querySelector('[data-shelf="confirm"]').onclick = () => {
         // This one text only (two entries can share an id in old data), and a tombstone unless another entry still uses the id.
         myBookshelf = myBookshelf.filter((b) => b !== item);
-        if (!myBookshelf.some((b) => b.id === item.id)) tombstone(item.id);
+        // (10.261) A text from an old version has no id: its tombstone uses the id the merge gives it, so an old copy cannot bring it back.
+        if (!myBookshelf.some((b) => b.id === item.id)) tombstone(item.id ?? window.ReaderShelfMerge.withId(item).id);
         persist();
         window.closeLibraryDialog();
         window.renderBookshelf();

@@ -184,6 +184,8 @@
     if(window.StudyTime&&window.StudyTimeModel&&net){var ledger=window.StudyTimeModel.readStats(net).study_calendar_v2;if(ledger)window.StudyTime.mergeCloud(ledger);}
     function P(nkeys, bval, parser) { var nv = pickNet(net, nkeys); if (nv !== undefined && nv !== null) return parser ? parser(nv) : nv; if (bval !== null && bval !== undefined) return parser ? parser(bval) : bval; return undefined; }
     var nm = P(K.name, bName); if (nm !== undefined) selfS('myName', nm || 'プレイヤー1');
+    // (the profile's own name, with its time, wins over this copy)
+    setTimeout(function () { try { if (selfMyId() === id && window.applyProfileToUi) window.applyProfileToUi(); } catch (e) {} }, 1200);
     var ex = P(K.exp, bExp, function (x) { return parseInt(x, 10) || 0; }); if (ex !== undefined) selfS('totalExp', ex);
     var ti = P(K.title, bTitle); if (ti !== undefined) selfS('selectedTitle', ti || '称号なし');
     var tg = P(K.target, bTarget); if (tg !== undefined) selfS('myTarget', tg || '未設定');
@@ -206,15 +208,13 @@
     }
     }
     var wo = P(K.word, bWord, function (x) { var p = parseMaybeJSON(x); return (p && typeof p === 'object') ? p : {}; }); if (wo !== undefined) selfS('wordMemory', wo || {});
-    var tx = P(K.text, bText, function (x) { var p = parseMaybeJSON(x); return Array.isArray(p) ? p : []; }); if (tx !== undefined) selfS('textHistory', tx || []);
-    var bk = P(K.book, bBook, function (x) { var p = parseMaybeJSON(x); return Array.isArray(p) ? p : []; }); if (bk !== undefined) selfS('myBookshelf', bk || []);
-    var fd = P(K.fold, bFold, function (x) { var p = parseMaybeJSON(x); return (Array.isArray(p) && p.length) ? p : ['未分類']; }); if (fd !== undefined) selfS('myFolders', fd);
+    // (10.261) The reader's history, shelf and folders are no longer taken from here: the account document's old copy
+    // (not written since the backups took over) and this box replaced the whole shelf at every start, bringing back texts
+    // deleted since. The backup restore (save-system.js, with its merge and tombstones) is the only source now.
     if (bName === null) { set('name', selfG('myName') || ''); set('exp', String(selfG('totalExp') || 0)); set('title', selfG('selectedTitle') || ''); set('target', selfG('myTarget') || ''); set('friends', JSON.stringify(selfG('myFriendList') || [])); }
     if (bSecs === null) { set('study_secs', String(selfG('todayStudySeconds') || 0)); set('study_date', selfG('lastAccessDateStr') || todayStr()); set('study_week', JSON.stringify(selfG('weeklyStudyMinutesLog') || [0,0,0,0,0,0,0])); }
     if (bWord === null) set('wordMemory', JSON.stringify(selfG('wordMemory') || {}));
-    if (bText === null) set('textHistory', JSON.stringify(selfG('textHistory') || []));
-    if (bBook === null) set('myBookshelf', JSON.stringify(selfG('myBookshelf') || []));
-    if (bFold === null) set('myFolders', JSON.stringify(selfG('myFolders') || ['未分類']));
+
     __studyLoadedForId = id;
     refreshDisplay();
     checkResetGeneration();
