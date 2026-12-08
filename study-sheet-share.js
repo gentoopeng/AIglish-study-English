@@ -11,6 +11,7 @@
     TTL = 10 * 60 * 1000;
   const me = () => (typeof myId === "string" ? myId : "");
   const signedIn = () => !!me() && me() !== "GUEST-000";
+  const nameNow = () => String((window.SelfIdentity && window.SelfIdentity.name(me(), typeof myName === "string" ? myName : "")) || (typeof myName === "string" ? myName : ""));
   const reachable = () => !!(window.db && window.fbDoc && window.fbGetDocs && window.fbCollection && window.fbSetDoc);
   const usable = () => signedIn() && reachable();
   const mineKey = () => "aiglish_sheet_shared_" + me();
@@ -69,14 +70,14 @@
       window.fbSetDoc(window.fbDoc(window.db, COLLECTION, key), {
         v: 1,
         by: me(),
-        name: String(typeof myName === "string" ? myName : "").slice(0, 30),
+        name: nameNow().slice(0, 30),
         title: String(sheet.title || "無題のシート").slice(0, 80),
         text,
         choices: sheet.choices && typeof sheet.choices === "object" ? sheet.choices : {},
         at: Date.now(),
       }),
     );
-    jsonSet(mineKey(), { ...mine(), [sheet.id]: { key, at: Date.now() } });
+    jsonSet(mineKey(), { ...mine(), [sheet.id]: { key, at: Date.now(), name: nameNow() } });
     pages = { items: [], cursor: null, done: false, at: 0 };
     return "ok";
   }
@@ -111,6 +112,30 @@
     pages.at = Date.now();
     return { items: pages.items.slice(), done: pages.done };
   }
+
+  // (10.261) After the player changes their name, the sheets they shared show the new one: only the name is written,
+  // and only for sheets shared with another name.
+  let renaming = false;
+  async function syncNames() {
+    if (renaming || !usable()) return;
+    renaming = true;
+    try {
+      const now = nameNow().slice(0, 30);
+      for (const [sheetId, entry] of Object.entries(mine())) {
+        if (!entry || !entry.key || (entry.name || "").slice(0, 30) === now) continue;
+        try {
+          await deadline(window.fbSetDoc(window.fbDoc(window.db, COLLECTION, entry.key), { name: now }, { merge: true }));
+          jsonSet(mineKey(), { ...mine(), [sheetId]: { ...entry, name: now } });
+        } catch {
+          break;
+        }
+      }
+    } finally {
+      renaming = false;
+    }
+  }
+  window.addEventListener("aiglish-profile-changed", () => syncNames());
+  window.addEventListener("learning-data-ready", () => setTimeout(() => syncNames(), 6000));
 
   window.StudySheetShare = Object.freeze({ usable, isShared, share, unshare, list, clean, TEXT_MAX });
 })();

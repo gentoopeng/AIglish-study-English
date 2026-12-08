@@ -99,6 +99,26 @@ const { chromium } = require("playwright"),
     // A stored body with unsafe parts is cleaned when read.
     const cleaned = await page.evaluate(() => window.StudyNotes.clean('<p onclick="x()">a<script>alert(1)</script><img src=x onerror=alert(1)><a href="javascript:alert(1)">b</a><span style="color:red;position:fixed">c</span><a class="note-word" data-book="bk" data-num="12">d</a></p>'));
     assert.equal(cleaned, '<p>ab<span style="color:red">c</span><a class="note-word" data-book="bk" data-num="12">d</a></p>');
+    // Cleaning (10.260 review): a white/transparent background is not a marker; Docs' <b style="font-weight:normal"> is
+    // not bold; a table of only |---| lines does not break; such text is not hidden in a 暗記シート.
+    const more = await page.evaluate(() => {
+      const S = window.StudyNotes;
+      return {
+        bg: S.clean('<p><span style="background-color: transparent">a</span><span style="background-color: rgb(255, 255, 255)">b</span><span style="background-color: #fde68a">c</span></p>'),
+        docs: S.clean('<b style="font-weight:normal" id="docs-internal-guid-1"><span>本文</span></b>'),
+        sep: S.fromMarkdown("|---|---|\n|---|---|"),
+        sheet: S.toSheetText('<p><span style="background-color: transparent">北条</span>の<span style="background-color:#fde68a">執権</span></p>'),
+      };
+    });
+    assert.deepEqual(more, { bg: '<p><span>a</span><span>b</span><span style="background-color:rgb(253, 230, 138)">c</span></p>', docs: "<span>本文</span>", sep: "", sheet: "北条の「執権」" });
+    // Typing then the editor drawn again at once (the tab tapped again): what was typed is kept.
+    await page.evaluate(() => { window.switchTab("reader"); window.switchReaderSubTab("note"); });
+    await root.locator(".note-editor").waitFor();
+    await root.locator(".note-editor").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type("すぐ描き直し");
+    await page.evaluate(() => window.renderStudyNotes());
+    assert.match(await root.locator(".note-editor").innerText(), /すぐ描き直し/);
     // Storage: the list and one key per note, under this account; another account's note is not in the cloud save.
     const keys = await page.evaluate(() => {
       localStorage.setItem("aiglish_note_nzzzzzzz_someone", "<p>x</p>");

@@ -43,6 +43,8 @@
   window.renderStudyNotes = function () {
     const r = root();
     if (!r || !N()) return;
+    // What was typed in the editor being replaced is saved first.
+    if (editor.flush && r.querySelector(".note-editor")) editor.flush();
     const note = openId && N().raw().find((n) => n.id === openId);
     if (openId && !note) openId = null;
     if (note) editor(r, note);
@@ -87,9 +89,7 @@
       const row = el("button", "sheet-row");
       row.type = "button";
       const main = el("span", "sheet-row-main");
-      const text = el("div");
-      text.innerHTML = N().bodyOf(n.id);
-      main.append(el("span", "sheet-row-title", n.title || "無題のノート"), el("span", "sheet-row-meta", [dateText(n.updatedAt), text.textContent.trim().slice(0, 40)].filter(Boolean).join(" ・ ")));
+      main.append(el("span", "sheet-row-title", n.title || "無題のノート"), el("span", "sheet-row-meta", [dateText(n.updatedAt), N().preview(n.id).slice(0, 40)].filter(Boolean).join(" ・ ")));
       row.append(main);
       row.onclick = () => {
         openId = n.id;
@@ -127,7 +127,7 @@
   }
 
   // ---- The editor ----
-  const COLORS = [["", "標準"], ["#f87171", "赤"], ["#60a5fa", "青"], ["#34d399", "緑"], ["#fbbf24", "黄"], ["#c084fc", "紫"]];
+  const COLORS = [["#f1f5f9", "標準"], ["#f87171", "赤"], ["#60a5fa", "青"], ["#34d399", "緑"], ["#fbbf24", "黄"], ["#c084fc", "紫"]];
   const MARKS = [["#fde68a", "黄"], ["#fbcfe8", "ピンク"], ["#bbf7d0", "緑"], ["#bfdbfe", "水色"], ["", "なし"]];
   function editor(r, note) {
     r.innerHTML = "";
@@ -210,7 +210,7 @@
     };
     tool(el("b", "", "B"), "太字", () => run("bold"));
     tool(el("u", "", "U"), "下線", () => run("underline"));
-    tool(icon("palette"), "文字の色", (e, b) => palette(b, COLORS, (c) => (c ? run("foreColor", c) : run("removeFormat"))));
+    tool(icon("palette"), "文字の色", (e, b) => palette(b, COLORS, (c) => run("foreColor", c)));
     tool(icon("highlighter"), "マーカー", (e, b) => palette(b, MARKS, (c) => run(document.queryCommandSupported?.("hiliteColor") ? "hiliteColor" : "backColor", c || "transparent")));
     tool("見出し", "見出し", () => {
       const block = currentBlock();
@@ -414,11 +414,16 @@
         status.textContent = "ノートが長すぎます（" + N().MAX_HTML.toLocaleString() + "文字まで）。分けて保存してください。";
         return;
       }
+      const cleanLen = N().clean(html).length;
+      if (cleanLen > N().MAX_HTML) {
+        status.textContent = "ノートが長すぎます（" + N().MAX_HTML.toLocaleString() + "文字まで）。分けて保存してください。";
+        return;
+      }
       if (N().saveBody(note.id, html)) {
         note.updatedAt = Date.now();
         N().saveList();
         status.textContent = "保存しました";
-      } else status.textContent = "保存できませんでした（端末の空きが足りないかもしれません）。";
+      } else status.textContent = "保存できませんでした（ノート全体で" + N().MAX_TOTAL.toLocaleString() + "文字までです。端末の空きが足りないこともあります）。";
     }
     box.addEventListener("input", changed);
     box.addEventListener("blur", () => saveTimer && flush());

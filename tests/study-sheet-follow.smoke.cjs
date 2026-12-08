@@ -195,7 +195,20 @@ const { chromium } = require("playwright"),
     assert.equal(await root.locator(".sheet-follow-row").count(), 0);
     assert.equal(await page.evaluate(() => localStorage.getItem("aiglish_sheet_follow_state_fb")), "{}");
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_study_sheets_fb")).length), 1);
+    // (10.261) The owner changes their name: a shared folder's name is sent again (and only then).
+    const renamed = await page.evaluate(async () => {
+      myId = "fa"; myName = "エー<b>";
+      const fid = "fa__rename123";
+      window.__docs.set("sharedSheetFolders/" + fid, { v: 1, by: "fa", name: "エー<b>", title: "名前の確認", at: 1, sheets: [] });
+      localStorage.setItem("aiglish_sheet_folder_shared_fa", JSON.stringify({ [fid]: { folder: "名前の確認", at: 1, name: "エー<b>" } }));
+      localStorage.setItem("core_v4_profile_customization_fa", JSON.stringify({ nickname: "ここぺん", updatedAt: Date.now() }));
+      window.dispatchEvent(new Event("aiglish-profile-changed"));
+      await window.StudySheetFollow.flush();
+      return [window.__docs.get("sharedSheetFolders/" + fid).name, JSON.parse(localStorage.getItem("aiglish_sheet_folder_shared_fa"))[fid].name];
+    });
+    assert.deepEqual(renamed, ["ここぺん", "ここぺん"]);
     // The cloud save carries B's own sheet keys only: not the copies of followed folders, nor another account's.
+    await page.evaluate(() => { myId = "fb"; myName = "ビー"; });
     const saved = await page.evaluate(() => {
       localStorage.setItem("aiglish_sheetcache_fb", "{}");
       const data = window.__collectGameSaveData();

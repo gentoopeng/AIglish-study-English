@@ -2,14 +2,16 @@
 //   Bold, underline, text colour, marker, headings, lists and tables; words linked to the word books (tap → that word);
 //   a note turned into a 暗記シート (its bold and marked words hidden); a table pasted from an AI (Markdown) becomes a
 //   table.
-// Storage (this device, in the cloud save; only a changed note is sent again):
+// Storage (this device, and in the cloud backup):
 //   aiglish_notes_<uid>            [{ id, title, createdAt, updatedAt, pos }]     the list
 //   aiglish_note_<noteId>_<uid>    "<html>"                                        one note's body (cleaned, ≤ 100,000)
+//   (all bodies together at most 1,000,000 characters: they go into the cloud backup with the rest)
 // Every body is cleaned when it is read and when it is saved: only the tags and styles below are kept, so a note
 // restored from anywhere cannot run code.
 (function () {
   "use strict";
   const MAX_HTML = 100000,
+    MAX_TOTAL = 1000000,
     MAX_NOTES = 200;
   const uid = () => (typeof myId === "string" && myId ? myId : "GUEST-000");
   const listKey = () => "aiglish_notes_" + uid();
@@ -41,7 +43,8 @@
     const color = el.style && el.style.color,
       bg = el.style && el.style.backgroundColor;
     if (color && COLOR.test(color.trim())) out.push("color:" + color.trim());
-    if (bg && COLOR.test(bg.trim())) out.push("background-color:" + bg.trim());
+    // (no background that is not a marker: white or transparent, as text pasted from a page carries)
+    if (bg && COLOR.test(bg.trim()) && !/^(transparent|white|#fff(fff)?|rgba?\(\s*255\s*,\s*255\s*,\s*255\s*(,\s*[\d.]+\s*)?\)|rgba\([^)]*,\s*0(\.0+)?\s*\))$/i.test(bg.trim())) out.push("background-color:" + bg.trim());
     if (el.tagName === "FONT" && el.getAttribute("color") && COLOR.test(el.getAttribute("color"))) out.push("color:" + el.getAttribute("color"));
     if (el.style && el.style.fontWeight && /^(bold|[6-9]00)$/.test(el.style.fontWeight)) out.push("font-weight:700");
     if (el.style && el.style.textDecorationLine && /underline/.test(el.style.textDecorationLine)) out.push("text-decoration:underline");
@@ -53,7 +56,9 @@
     const tag = src.tagName.toUpperCase();
     if (DROP.has(tag)) return null;
     const kids = () => [...src.childNodes].map((c) => cleanNode(c, doc)).filter(Boolean);
-    if (!TAGS.has(tag)) {
+    // Bold that says it is not bold (a Google Docs copy wraps everything in <b style="font-weight:normal">): not bold.
+    const notBold = (tag === "B" || tag === "STRONG") && src.style && /^(normal|[1-4]00)$/.test(src.style.fontWeight || "");
+    if (!TAGS.has(tag) || notBold) {
       const frag = doc.createDocumentFragment();
       kids().forEach((k) => frag.appendChild(k));
       return frag;
@@ -88,7 +93,7 @@
       const n = cleanNode(c, doc);
       if (n) out.appendChild(n);
     });
-    return out.innerHTML.slice(0, MAX_HTML);
+    return out.innerHTML; // (too long a note is refused when it is saved, never cut mid-tag)
   }
 
   // ---- The list and the bodies ----
@@ -107,8 +112,14 @@
     window.queueBackgroundSave?.();
   }
   const bodyOf = (id) => clean(localStorage.getItem(bodyKey(id)) || "");
+  function totalWithout(id) {
+    let n = 0;
+    for (const note of notes()) if (note.id !== id) n += (localStorage.getItem(bodyKey(note.id)) || "").length;
+    return n;
+  }
   function saveBody(id, html) {
     const value = clean(html);
+    if (value.length > MAX_HTML || totalWithout(id) + value.length > MAX_TOTAL) return false;
     if (!save(bodyKey(id), value)) return false;
     window.queueBackgroundSave?.();
     return true;
@@ -156,6 +167,7 @@
         while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) rows.push(lines[i++]);
         const body = rows.filter((r) => !/^[\s|:-]+$/.test(r)); // (the |---|---| line under the heading is dropped)
         const head = body.shift();
+        if (!head) continue;
         let html = "<table><thead><tr>" + cells(head).map((c) => "<th>" + inline(c) + "</th>").join("") + "</tr></thead><tbody>";
         body.forEach((r) => (html += "<tr>" + cells(r).map((c) => "<td>" + inline(c) + "</td>").join("") + "</tr>"));
         out.push(html + "</tbody></table>");
@@ -226,5 +238,11 @@
     "内容：（ここにまとめたいこと。例：鎌倉時代の北条氏の執権を順番に）",
   ].join("\n");
 
-  window.StudyNotes = Object.freeze({ notes: sorted, create, remove, bodyOf, saveBody, clean, fromMarkdown, looksLikeTable, toSheetText, AI_PROMPT, MAX_HTML, saveList, raw: notes });
+  // Another tab of the app changed the list: read it again (so a save here does not drop a note made there).
+  window.addEventListener("storage", (e) => {
+    if (e.key === listKey()) cache = null;
+  });
+  // A short plain preview of a note for the list (no cleaning needed: only its text is shown).
+  const preview = (id) => (localStorage.getItem(bodyKey(id)) || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim().slice(0, 60);
+  window.StudyNotes = Object.freeze({ preview, MAX_TOTAL, notes: sorted, create, remove, bodyOf, saveBody, clean, fromMarkdown, looksLikeTable, toSheetText, AI_PROMPT, MAX_HTML, saveList, raw: notes });
 })();
