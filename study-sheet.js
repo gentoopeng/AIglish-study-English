@@ -76,7 +76,17 @@ function sheetById(id) {
 if (/^f:/.test(String(id || ""))) return window.StudySheetFollow ? window.StudySheetFollow.byId(id) : null;
 return loadSheets().find(function (s) { return s.id === id;}) || null;
 }
-window.StudySheetsApi = { list: function () { return loadSheets(); } };
+window.StudySheetsApi = { list: function () { return loadSheets(); },
+// A new sheet from text (10.259: a note turned into a sheet); it is opened. Returns its id, or null.
+create: function (title, text) {
+var parsed = parseInput(String(text || ""));
+if (!parsed.text || !parsed.masks.length) return null;
+var sheet = { id: "sheet_" + Date.now().toString(36), title: String(title || parsed.title || "無題のシート").slice(0, 80), text: parsed.text, choices: parsed.choices || {}, kinds: parsed.kinds || {}, createdAt: Date.now(), open: [], folder: "" };
+loadSheets().push(sheet);
+saveSheets();
+openSheetId = sheet.id; selected = null; quiz = null; browsing = false; folderView = null; followView = null;
+return sheet.id;
+} };
 // Tells a shared folder (10.251) about a change the player made in it.
 function folderChanged(folder, change) { if (folder && window.StudySheetFollow) window.StudySheetFollow.changed(folder, change); }
 function putChange(sheet) { var c = { put: {} }; c.put[sheet.id] = Number(sheet.updatedAt) || Number(sheet.createdAt) || 0; return c; }

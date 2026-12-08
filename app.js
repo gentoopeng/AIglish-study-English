@@ -3563,9 +3563,16 @@ window.initReaderSubTabStructure = function() {
   btnA.onclick = function() { window.switchReaderSubTab('analysis', 'left'); };
   btnB.onclick = function() { window.switchReaderSubTab('bookshelf', 'right'); };
   btnC.onclick = function() { window.switchReaderSubTab('sheet', 'right'); };
+  // ノート (10.259): free notes with tables and colours.
+  var btnD = document.createElement('button');
+  btnD.id = 'readerTabBtnNote';
+  btnD.className = 'reader-subtab-btn';
+  btnD.innerHTML = '<i data-lucide="notebook-pen" size="14"></i> ノート';
+  btnD.onclick = function() { window.switchReaderSubTab('note', 'right'); };
   bar.appendChild(btnA);
   bar.appendChild(btnB);
   bar.appendChild(btnC);
+  bar.appendChild(btnD);
   host.insertBefore(bar, host.firstChild);
 
   // セクションラップ（解析側：新規解析＋履歴ログ / 本棚側：本棚カード）
@@ -3584,6 +3591,11 @@ window.initReaderSubTabStructure = function() {
   sSec.style.display = 'none';
   sSec.innerHTML = '<div id="studySheetRoot"></div>';
   bSec.parentNode.insertBefore(sSec, bSec.nextSibling);
+  var nSec = document.createElement('div');
+  nSec.id = 'readerNoteSection';
+  nSec.style.display = 'none';
+  nSec.innerHTML = '<div id="studyNoteRoot"></div>';
+  sSec.parentNode.insertBefore(nSec, sSec.nextSibling);
 
   window.initLucide();
 };
@@ -3596,8 +3608,19 @@ window.switchReaderSubTab = function(tabName, animDir) {
   var btnA = document.getElementById('readerTabBtnAnalysis');
   var btnB = document.getElementById('readerTabBtnBookshelf');
   var btnC = document.getElementById('readerTabBtnSheet');
+  var nSec = document.getElementById('readerNoteSection');
+  var btnD = document.getElementById('readerTabBtnNote');
   if (!aSec || !bSec) return;
   currentReaderSubTab = tabName;
+  if (btnD) btnD.classList.toggle('reader-subtab-active', tabName === 'note');
+  if (nSec) nSec.style.display = tabName === 'note' ? 'block' : 'none';
+  if (tabName === 'note') {
+    [aSec, bSec, sSec].forEach(function(s) { if (s) s.style.display = 'none'; });
+    [btnA, btnB, btnC].forEach(function(b) { if (b) b.classList.remove('reader-subtab-active'); });
+    if (nSec && animDir && animDir !== 'none') { nSec.classList.remove('shelf-slide-from-right', 'shelf-slide-from-left'); void nSec.offsetWidth; nSec.classList.add(animDir === 'right' ? 'shelf-slide-from-right' : 'shelf-slide-from-left'); }
+    if (typeof window.renderStudyNotes === 'function') window.renderStudyNotes();
+    return;
+  }
   [aSec, bSec, sSec].forEach(function(s) {
     if (!s) return;
     s.style.transition = 'none';
@@ -3657,7 +3680,7 @@ window.switchReaderSubTab = function(tabName, animDir) {
       if (!document.getElementById('readerSubTabBar')) window.initReaderSubTabStructure();
       var readerView = document.getElementById('text-reader-view');
       if (readerView && readerView.style.display === 'block') { rDragging = false; return; }
-      if (currentReaderSubTab === 'sheet') { rDragging = false; return; }
+      if (currentReaderSubTab === 'sheet' || currentReaderSubTab === 'note') { rDragging = false; return; }
       if (e.target.closest('button, select, input, textarea, a, .word-span, .grammar-span')) { rDragging = false; return; }
       rStartX = e.touches[0].clientX;
       rStartY = e.touches[0].clientY;
