@@ -42,6 +42,23 @@ test("two questions from one sentence never come one after another while another
   assert.deepEqual(spread([{ group: "b" }, { group: "a" }, { group: "a" }, { group: "a" }, { group: "b" }, { group: "a" }]).map((x) => x.group).join(""), "ababaa");
 });
 
+test("a sentence that only points back gets the sentence before it (10.259)", () => {
+  assert.equal(q("自然と対峙する縄文人たちは、自然を崇拝した。これを「アニミズム」という。", "アニミズム"), "自然と対峙する縄文人たちは、自然を崇拝した。これを（　　）という。");
+  assert.equal(q("後期になると、西日本各地で大規模な墳丘をもつ墓が出現し、首長の存在がうかがえる。岡山県の「楯築墳丘墓」はその代表例である。", "楯築墳丘墓"), "後期になると、西日本各地で大規模な墳丘をもつ墓が出現し、首長の存在がうかがえる。岡山県の（　　）はその代表例である。");
+  // A sentence that stands on its own is left alone.
+  assert.equal(q("1543年、「ポルトガル人」が種子島に漂着した。これにより鉄砲が伝わった。", "ポルトガル人"), "1543年、（　　）が種子島に漂着した。");
+});
+
+test("a word printed in the question's own sentence is never a choice (10.259)", () => {
+  const c = { window: {} };
+  vm.runInNewContext("function shuffle(a){return a;}\n" + src.slice(src.indexOf("function scriptOf"), src.indexOf("window.StudySheetOptions")) + "\nwindow.build = buildOptions;", c);
+  const sheet = { text: "この時代の人々は、「ナイフ形石器」や「尖頭器」を棒の先端につけた石槍を用いた。", choices: { "尖頭器": ["ナイフ形石器", "石槍", "掻器", "彫器", "石錐"] }, kinds: {} };
+  const out = c.window.build(sheet, { byWord: new Map() }, "尖頭器", null, 4, ["尖頭器", "ナイフ形石器", "石槍", "掻器", "彫器", "石錐"]);
+  assert.ok(out.includes("尖頭器"), out.join("/"));
+  assert.ok(!out.includes("ナイフ形石器") && !out.includes("石槍"), out.join("/"));
+  assert.equal(out.slice().sort().join("/"), ["尖頭器", "掻器", "彫器", "石錐"].sort().join("/"));
+});
+
 test("choices the AI did not give: words that look like the answer come first (10.248)", () => {
   const c = { window: {} };
   vm.runInNewContext(src.slice(src.indexOf("function scriptOf"), src.indexOf("function buildOptions")) + "\nwindow.like = likeness;", c);
