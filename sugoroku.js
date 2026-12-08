@@ -32,6 +32,15 @@
     let i = 0;
     return (n) => (i < tape.length ? tape[i++] : draw32()) % n;
   };
+  // The same draws, and any new ones put on the tape too (10.262: a guarded roll draws the ガード's own result past the
+  // end of the unguarded roll's tape; the cloud's re-run must see that same draw, or it could pay another result).
+  const extend = (tape) => {
+    let i = 0;
+    return (n) => {
+      if (i >= tape.length) tape.push(draw32());
+      return tape[i++] % n;
+    };
+  };
   const node = (tag, cls, text) => {
     const el = document.createElement(tag);
     if (cls) el.className = cls;
@@ -1491,7 +1500,7 @@
       const m = local.events[minusAt];
       if ((m.amount || 0) >= 4 * cost || m.balls || m.items) {
         use.guard = true;
-        local = S.roll(state, view.card, cost, replay(tape), me, use);
+        local = S.roll(state, view.card, cost, extend(tape), me, use);
         opts.guarded = (opts.guarded || 0) + 1;
       }
     } else if (minusAt >= 0) {
@@ -1506,7 +1515,7 @@
       }
       if (await askGuard(local.events[minusAt])) {
         use.guard = true;
-        local = S.roll(state, view.card, cost, replay(tape), me, use);
+        local = S.roll(state, view.card, cost, extend(tape), me, use);
       }
     }
     // A ball, or anything else that changes the card (ボール消 takes the player's own balls off), goes to the shared

@@ -1022,3 +1022,50 @@ test("the whole game pays back about 0.87 for 4 players (10.262)", () => {
   const back = won / bet;
   assert.ok(back > 0.75 && back < 0.97, "the game pays back " + back.toFixed(3));
 });
+
+// 10.262 final check: a スーパーガード's bonus wheel is paid on the !! square too; 確変 balls are doubled (not
+// multiplied) under 倍がけ; a save's multiplier or STOP level that is not the rules' own is dropped.
+test("a スーパーガード on the !! square pays its bonus wheel (10.262)", () => {
+  const sq = S.RULES.board.indexOf("X"),
+    takeAt = S.RULES.superAccident.findIndex((x) => x.take === 4),
+    runAt = S.RULES.kakuhen.findIndex((x) => x.balls),
+    tenAt = S.RULES.kakuhen.findIndex((x) => x.x === 20),
+    card = S.newCard(seq([0]));
+  const held = { ...S.newState(), pos: sq - 1, items: ["guard"] };
+  const paid = S.roll(held, card, 100, seq([0, takeAt, 99, tenAt]), "amy", { guard: true });
+  assert.ok(paid.events.some((e) => e.t === "guarded" && e.super));
+  assert.equal(paid.gain, 2000, "the bonus wheel's ×20");
+  const run = S.roll(held, card, 100, seq([0, takeAt, 99, runAt, 5, 6, 7, 8, 9, 10, 11, 12]), "amy", { guard: true });
+  const n = run.events.filter((e) => e.t === "ball").length;
+  assert.equal(n, S.RULES.kakuhen[runAt].balls);
+  assert.equal(run.gain, run.events.filter((e) => e.t === "ball").reduce((a, e) => a + e.amount, 0), "each ball's 100 is paid");
+});
+
+test("under 倍がけ a 確変 run's balls come double and are not multiplied (10.262)", () => {
+  const w = S.RULES.normal[100],
+    kakuAt = w.findIndex((x) => x.kakuhen),
+    runAt = S.RULES.kakuhen.findIndex((x) => x.balls),
+    card = S.newCard(seq([0])),
+    from = { ...S.newState(), pos: S.RULES.board.indexOf("n") - 1, items: ["x2"] };
+  const draws = [99, 0, kakuAt, 0, runAt, ...Array.from({ length: 40 }, (_, k) => k + 5)];
+  const out = S.roll(from, card, 100, seq(draws), "amy", { items: ["x2"] });
+  assert.deepEqual(out.events.find((e) => e.t === "mult"), { t: "mult", m: 10 });
+  const balls = out.events.filter((e) => e.t === "ball");
+  assert.equal(balls.length, 2 * S.RULES.kakuhen[runAt].balls);
+  assert.equal(out.events.find((e) => e.t === "x2").amount, 0, "nothing but balls: nothing multiplied");
+  assert.equal(out.gain, balls.reduce((a, e) => a + e.amount, 0));
+});
+
+test("a save's 倍がけ multiplier or STOP level that is not the rules' own is dropped (10.262)", () => {
+  const bad = { v: 3, pos: 0, stake: 0, laps: 0, rolls: 0, bet: 0, won: 0, balls: 0, pending: { game: "dice", bet: 100, x2: true, xm: "constructor" }, bonus: [{ game: "stop", mult: 1, bet: 100, level: "constructor", x2: true, xm: "__proto__" }], queue: [{ game: "dice", bet: 100, x2: true, xm: "toString" }] };
+  const up = S.upgrade(bad);
+  assert.equal("xm" in up.pending, false);
+  assert.equal("xm" in up.bonus[0] || "level" in up.bonus[0], false);
+  assert.equal("xm" in up.queue[0], false);
+  assert.equal(S.settleBonus(up, "clear").gain, 125 + 125, "a plain level 1 at ×2");
+  assert.ok(Number.isFinite(S.bonusGain({ mult: 1, bet: 100, x2: true, xm: "constructor" }, 100)));
+  assert.equal(S.gameScore("stop", "clear", 100, "constructor"), 125);
+  // A win of a game started under 倍がけ gives two balls.
+  const won = S.settle({ ...S.newState(), pending: { game: "dice", bet: 100, x2: true, xm: 2 } }, S.newCard(seq([0])), 1, seq([5, 6]));
+  assert.equal(won.events.filter((e) => e.t === "ball").length, 2);
+});
