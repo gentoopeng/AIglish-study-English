@@ -474,9 +474,10 @@ test("played the plain way by several players on one card, every bet returns a l
     assert.ok(S.validCard(card));
     const rate = won / bet;
     // Without the jackpots (paid from the casino's shared pots on top) and with the ハイ＆ロー always "win" (the card is
-    // really guessed right about 7 times in 10, plus the 10× on the same number): a little under what goes in (the ヘルモード costs about 0.1 on top of the wheels' own balance).
+    // really guessed right about 7 times in 10, plus the 10× on the same number): under what goes in. 10.263: about 0.58
+    // (0.76 in 10.262, before the ＋ squares leaned to +100; the jackpots come on top).
     if (process.env.SG_RATE) console.log("rate", cost, rate.toFixed(3));
-    assert.ok(rate > 0.6 && rate < 1, cost + ": " + rate);
+    assert.ok(rate > 0.48 && rate < 0.7, cost + ": " + rate);
   }
 });
 
@@ -688,7 +689,8 @@ test("blue and red squares: a reel of points (blue +100–500, red −50–150),
   const blue = S.RULES.board.indexOf("B"),
     red = S.RULES.board.indexOf("R"),
     card = S.newCard(rng(1));
-  const b = S.roll({ ...S.newState(), pos: blue - 1 }, card, 100, seq([0, 231]));
+  // (10.263: blue's step is 401 × u², u the draw out of 1,000,000: 759,800 gives step 231)
+  const b = S.roll({ ...S.newState(), pos: blue - 1 }, card, 100, seq([0, 759800]));
   assert.deepEqual(b.events.find((e) => e.t === "reel"), { t: "reel", kind: "blue", amount: 331 });
   assert.equal(b.gain, 331);
   const r = S.roll({ ...S.newState(), pos: red - 1 }, card, 100, seq([0, 81]));
@@ -699,6 +701,18 @@ test("blue and red squares: a reel of points (blue +100–500, red −50–150),
   for (let i = 0; i < 3000; i++) seen.add(S.roll({ ...S.newState(), pos: blue - 1 }, card, 100, rng(i)).events.find((e) => e.t === "reel" && e.kind === "blue")?.amount);
   seen.delete(undefined);
   assert.ok([...seen].every((n) => n >= 100 && n <= 500) && seen.size > 300);
+  // 10.263: blue leans to +100 — about half under +200, about 1 in 7 at +400 or more, +500 at the top (owner's request:
+  // +400 coming often broke the balance).
+  const blues = [];
+  for (let i = 0; i < 20000; i++) {
+    const e = S.roll({ ...S.newState(), pos: blue - 1 }, card, 100, rng(i)).events.find((x) => x.t === "reel" && x.kind === "blue");
+    if (e) blues.push(e.amount);
+  }
+  const share = (f) => blues.filter(f).length / blues.length;
+  assert.ok(Math.abs(share((n) => n < 200) - 0.5) < 0.03, "under 200: " + share((n) => n < 200));
+  assert.ok(Math.abs(share((n) => n >= 400) - 0.135) < 0.02, "400 or more: " + share((n) => n >= 400));
+  assert.equal(S.roll({ ...S.newState(), pos: blue - 1 }, card, 100, seq([0, 999999])).events.find((e) => e.t === "reel").amount, 500);
+  assert.equal(S.roll({ ...S.newState(), pos: blue - 1 }, card, 100, seq([0, 0])).events.find((e) => e.t === "reel").amount, 100);
   // A ガード on red: 75 in 100 it blocks, 24 it does not work (and is spent), 1 a スーパーガード (blocked, the 確変 wheel spins).
   const held = { ...S.newState(), pos: red - 1, items: ["guard"] };
   const g = (draw100) => S.roll(held, card, 100, seq([0, 81, draw100, 0]), "me", { guard: true });
@@ -982,9 +996,10 @@ test("the super accident square: −3 to −5 times, balls off, bag emptied, saf
 });
 
 // 10.262: the whole game (4 players, 200,000 rolls, fixed seed; a JACKPOT valued 8,000 and a SUPER 60,000; event games won
-// 48 in 100, STOP cleared 80 / 55 / 15 in 100 by its level) pays back about 0.87 (0.895 before 10.262). A wide band: the
+// 48 in 100, STOP cleared 80 / 55 / 15 in 100 by its level) pays back about 0.67 (0.87 in 10.262 before blue leaned to +100
+// in 10.263; 0.895 before 10.262). A wide band: the
 // jackpots swing it; a change of the rules that moves it far should be made on purpose.
-test("the whole game pays back about 0.87 for 4 players (10.262)", () => {
+test("the whole game pays back about 0.67 for 4 players (10.263)", () => {
   const R = rng(99),
     P = 4,
     N = 200000;
@@ -1020,7 +1035,7 @@ test("the whole game pays back about 0.87 for 4 players (10.262)", () => {
   }
   for (const p of players) won += card.owed?.[p.id] || 0;
   const back = won / bet;
-  assert.ok(back > 0.75 && back < 0.97, "the game pays back " + back.toFixed(3));
+  assert.ok(back > 0.58 && back < 0.78, "the game pays back " + back.toFixed(3));
 });
 
 // 10.262 final check: a スーパーガード's bonus wheel is paid on the !! square too; 確変 balls are doubled (not

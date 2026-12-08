@@ -68,7 +68,7 @@
     boardCounts: { n: 30, E: 5, A: 14, X: 1, B: 28, R: 20, H: 1 },
     board: "",
     // Blue and red squares (10.262): a reel of points, any whole number in [min, max] (for a bet of 100; scaled by the bet).
-    blue: { min: 100, max: 500 },
+    blue: { min: 100, max: 500, curve: 2 },
     red: { min: 50, max: 150 },
     // Every ball pays this many times the bet, on a closed number or an open one (10.262; before: 0 / missPay).
     ballPay: 1,
@@ -808,8 +808,12 @@
       gain += g;
     } else if (kind === "blue" || kind === "red") {
       // 10.262: a reel of points (any whole number in the range, scaled by the bet).
+      // 10.263: with a curve, the small amounts come most (blue: mostly near +100, seldom near +500): one draw u in
+      // [0, 1), raised to the curve, picks the step.
       const r = RULES[kind],
-        amount = money(((r.min + random(r.max - r.min + 1)) * cost) / 100);
+        steps = r.max - r.min + 1,
+        step = r.curve ? Math.min(steps - 1, Math.floor(steps * Math.pow(random(1000000) / 1000000, r.curve))) : random(steps),
+        amount = money(((r.min + step) * cost) / 100);
       events.push({ t: "reel", kind, amount });
       if (kind === "blue") gain += amount;
       else if (!gate.note("red", { amount }, gate.open())) {
