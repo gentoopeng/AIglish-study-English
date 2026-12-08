@@ -48,7 +48,7 @@
     return el;
   };
   const SQUARE = { start: "START", normal: "", event: "★", accident: "!", super: "!!", blue: "+", red: "−", home: "↩" };
-  const GAME_NAMES = { blackjack: "ブラックジャック", dice: "ダイスポーカー", chinchiro: "チンチロ", ball: "ボール確定" };
+  const GAME_NAMES = { stop5: "ストップ 5連続チャレンジ", blackjack: "ブラックジャック", dice: "ダイスポーカー", chinchiro: "チンチロ", ball: "ボール確定" };
   const ITEM_INFO = {
     dice2: { n: "ダブルダイス", d: "サイコロ2個の合計だけ進む", img: "die", dice: 2 },
     dice3: { n: "トリプルダイス", d: "サイコロ3個の合計だけ進む", img: "die", dice: 3 },
@@ -87,7 +87,7 @@
     "マスの並びは、STARTを通るたびに入れ替わります。",
     "ルーレットマス：ルーレット（−2〜+2倍）。DICE・チンチロはそのゲームを1回、●はボール、STOPはミニゲーム。たまにBONUS。足りないポイントは借金になります。",
     "＋（青）マス：ポイントがもらえます。−（赤）マス：ポイントが引かれます。どちらも金額はルーレットで決まります。",
-    "★：ラッキールーレット。ブラックジャック・ダイスポーカー・チンチロ・確定ボールのどれか。カジノと同じルールで、勝つと配当とボール、引き分けは賭けが戻ります。",
+    "★：ラッキールーレット。ストップ5連続チャレンジ・ダイスポーカー・チンチロ・確定ボールのどれか。ダイスポーカーとチンチロはカジノと同じルールで、勝つと配当とボール、引き分けは賭けが戻ります。",
     "！：赤いルーレット。何倍かが引かれる、3マス戻る、STARTに戻るなど。！！：盤面に1つ。踏むと大事故かも。↩：盤面に1つ。STARTに戻ります（ガードは使えません）。",
     "STARTを通ると、ルーレットで決まった数（1〜5個）のボールが出ます。",
     "ビンゴカードは2枚で全員共通（左右にスワイプ）。ボールは1〜99の抽選で、1個出るたびに100もらえます。空いた番号なら自分のボールが入ります。★の数字はスペシャルルーレット。",
@@ -1940,7 +1940,7 @@
   // ---- Wheels ----------------------------------------------------------------------------
   // The colour says what a slot is worth before the label is read.
   function tone(wheel, slot) {
-    if (wheel === "event") return slot === "ball" ? "ball" : "game-" + slot;
+    if (wheel === "event") return slot === "ball" ? "ball" : slot === "stop5" ? "game-mini" : "game-" + slot;
     if (wheel === "lapballs") return slot >= 4 ? "gold" : slot >= 3 ? "champagne" : slot >= 2 ? "high" : "mid";
     if (wheel === "super") return slot.lucky ? "gold" : slot.take >= 10 ? "worst" : slot.take || slot.resetBalls || slot.resetItems ? "bad" : "safe";
     if (wheel === "accident") return slot.super ? "worst" : slot.give ? (slot.give >= 5 ? "gold" : "high") : slot.start ? "worst" : slot.back ? "bad" : slot.take >= 4 ? "worst" : slot.take ? "bad" : "safe";
@@ -1958,7 +1958,7 @@
     return slot.x >= 3 ? "gold" : slot.x >= 2 ? "champagne" : slot.x >= 1.25 ? "high" : slot.x >= 0.5 ? "mid" : slot.x > 0 ? "low" : slot.x < 0 ? "worst" : "zero";
   }
   function slotLabel(wheel, slot) {
-    if (wheel === "event") return slot === "ball" ? "BALL" : { blackjack: "BJ", dice: "DICE", chinchiro: "チンチロ" }[slot];
+    if (wheel === "event") return slot === "ball" ? "BALL" : { stop5: "STOP×5", blackjack: "BJ", dice: "DICE", chinchiro: "チンチロ" }[slot];
     if (wheel === "lapballs") return "●×" + slot;
     if (wheel === "super") return slot.lucky ? "LUCKY" : slot.resetBalls ? "ボール消" : slot.resetItems ? "アイテム消" : slot.take ? "−×" + slot.take : "SAFE";
     if (wheel === "accident") return slot.super ? "!!" : slot.give ? "+×" + slot.give : slot.start ? "START" : slot.back ? "−" + slot.back + "マス" : slot.take ? "−×" + slot.take : "SAFE";

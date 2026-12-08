@@ -297,8 +297,15 @@ test("passing START lays the squares out again and spins how many balls come (1â
 test("an event square waits for its game; win, push and loss pay as agreed", () => {
   const card = S.newCard(seq([0])),
     s = { ...S.newState(), pos: at("event") - 1 };
-  const out = S.roll(s, card, 100, seq([0, 0]));
-  assert.deepEqual(out.state.pending, { game: "blackjack", bet: 100 });
+  // (10.265: the event wheel's first slot is STOP five times in a row, a mini game; the second is the dice game)
+  const stop5 = S.roll(s, card, 100, seq([0, 0]));
+  assert.deepEqual(S.RULES.events, ["stop5", "dice", "chinchiro", "ball"]);
+  assert.equal(stop5.state.pending, null);
+  assert.deepEqual(stop5.state.bonus, [{ game: "stop", mult: 1, bet: 100, level: 5 }]);
+  assert.deepEqual(stop5.events.find((e) => e.t === "bonus"), { t: "bonus", game: "stop", mult: 1, level: 5 });
+  assert.deepEqual([S.settleBonus(stop5.state, "clear").gain, S.settleBonus(stop5.state, "miss").gain], [1000, 0]);
+  const out = S.roll(s, card, 100, seq([0, 1]));
+  assert.deepEqual(out.state.pending, { game: "dice", bet: 100 });
   assert.equal(out.gain, 0);
   assert.throws(() => S.roll(out.state, card, 100, seq([0])));
   const win = S.settle(out.state, card, 1, seq([draw(closedOn(card))]), "amy");
@@ -510,8 +517,8 @@ test("a batch roll: mini games waiting do not stop it, the event game goes to th
   assert.deepEqual(queued.state.queue, [{ game: "dice", bet: 100 }]);
   assert.equal(queued.events.find((e) => e.t === "game").queued, true);
   // A second one joins the first (in turn).
-  const again = S.roll({ ...queued.state, pos: at("event") - 1 }, card, 100, seq([0, 0]), "amy", { batch: true });
-  assert.deepEqual(again.state.queue.map((g) => g.game), ["dice", "blackjack"]);
+  const again = S.roll({ ...queued.state, pos: at("event") - 1 }, card, 100, seq([0, 2]), "amy", { batch: true });
+  assert.deepEqual(again.state.queue.map((g) => g.game), ["dice", "chinchiro"]);
   // A mini game waiting does not stop a batch roll, but it stops a roll that is not part of one.
   const zero = S.RULES.normal[100].findIndex((x) => x.x === 0 && !x.ball && !x.game && !x.event && !x.kakuhen && !x.item);
   const withBonus = { ...S.newState(), pos: at("normal") - 1, bonus: [{ game: "timer", mult: 1, bet: 100 }] };
