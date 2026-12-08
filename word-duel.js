@@ -1207,9 +1207,12 @@
     // never eat the tap: record the answer first, and let the score display
     // fall back to no delta when the replay fails.
     let before = 0,
+      beforeCombo = 0,
       beforeKnown = false;
     try {
-      before = liveScores(target)[target.id].total;
+      const was = liveScores(target)[target.id];
+      before = was.total;
+      beforeCombo = was.combo || 0;
       beforeKnown = true;
     } catch (error) {}
     target.answers.push(record);
@@ -1289,7 +1292,9 @@
       );
     else if (
       value.combo >= 5 &&
-      Math.floor(value.combo / 5) > Math.floor(previous.combo / 5)
+      // (10.265: `previous` was renamed in 10.237 but this line kept it — the 5th right answer in a row threw here, before
+      // the next question was set up, and the battle froze)
+      Math.floor(value.combo / 5) > Math.floor(beforeCombo / 5)
     ) {
       announce(
         {

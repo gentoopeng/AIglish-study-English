@@ -132,7 +132,8 @@
     // the plain ×0 slots): about 1 in 24 of the landings that read ×0, and 1 in about 200 rolls. Rare and big.
     chanceOdds: 4,
     // The event wheel's four choices, and what each result pays back as multiples of the bet.
-    events: ["blackjack", "dice", "chinchiro", "ball"],
+    // 10.265: the blackjack slot became STOP five times in a row (owner's request), played as a mini game.
+    events: ["stop5", "dice", "chinchiro", "ball"],
     eventPay: { lose: 0, push: 1, sure: 1 },
     // Balls are drawn from 1–NUMBERS; the two cards hold all but the special one. A ball on a
     // number that is already open pays this many times the bet instead.
@@ -827,7 +828,10 @@
     } else {
       const { index, slot } = pick(RULES.events, random);
       events.push({ t: "wheel", wheel: "event", slots: RULES.events, index, base: cost });
-      if (slot === "ball") {
+      if (slot === "stop5") {
+        state.bonus = (state.bonus || []).concat([{ game: "stop", mult: 1, bet: cost, level: 5, ...(picked.x2 ? { x2: true, xm: mult } : {}) }]);
+        events.push({ t: "bonus", game: "stop", mult: 1, level: 5 });
+      } else if (slot === "ball") {
         const amount = money(cost * RULES.eventPay.sure);
         gain += amount;
         events.push({ t: "sure", amount });
