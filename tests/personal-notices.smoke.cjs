@@ -51,8 +51,9 @@ const { chromium } = require("playwright"),
     await badge.waitFor({ state: "hidden" });
     await box.getByRole("button", { name: "閉じる" }).click();
     await bell.click();
-    await box.getByRole("heading", { name: "あなたへ" }).waitFor();
-    assert.equal(await box.locator("ol[aria-label='あなた宛てのお知らせ'] li.is-new").count(), 0);
+    // (10.194: a notice is shown once: the ones read last time are gone from the next look.)
+    await box.getByRole("heading", { name: "運営から" }).or(box.getByText("お知らせはありません")).first().waitFor().catch(() => {});
+    assert.equal(await box.getByRole("heading", { name: "あなたへ" }).count(), 0);
     await box.getByRole("button", { name: "閉じる" }).click();
     // The same day counted again with more minutes is the same notice, new again.
     await page.evaluate(() =>
@@ -60,7 +61,8 @@ const { chromium } = require("playwright"),
     );
     assert.equal(await badge.innerText(), "1");
     await bell.click();
-    assert.equal(await box.locator("ol[aria-label='あなた宛てのお知らせ'] li").count(), 2);
+    // (10.194: only the new one is listed; the one already read is not shown again.)
+    assert.equal(await box.locator("ol[aria-label='あなた宛てのお知らせ'] li").count(), 1);
     assert.deepEqual(await box.locator("ol[aria-label='あなた宛てのお知らせ'] li.is-new .notice-head strong").allInnerTexts(), ["11月2日の勉強時間 合計 350pt"]);
     await page.screenshot({ path: "/tmp/personal-notices.png" });
     assert.deepEqual(errors, []);
