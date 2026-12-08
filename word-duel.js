@@ -1116,11 +1116,25 @@
     session.questionShownAt = Math.max(0, Date.now() - session.start);
     session.reviewing = false;
     session.answering = false;
-    const q = m.question(session.pool, session.seed, session.answers.length),
-      host = dialog.querySelector(".duel-options");
+    session.shownIndex = session.answers.length;
+    let q;
+    try {
+      q = m.question(session.pool, session.seed, session.answers.length);
+    } catch (error) {
+      // (a pool that cannot make this question: said so, rather than a screen that waits for nothing)
+      console.warn("[duel] question", error);
+      status("次の問題を作れませんでした。" + error.message);
+      return;
+    }
+    const host = dialog.querySelector(".duel-options");
     const promptNode = dialog.querySelector(".duel-prompt");
-    if (q.kind && window.TermQuestions?.show) window.TermQuestions.show(promptNode, q.prompt);
-    else promptNode.textContent = q.prompt;
+    try {
+      if (q.kind && window.TermQuestions?.show) window.TermQuestions.show(promptNode, q.prompt);
+      else promptNode.textContent = q.prompt;
+    } catch (error) {
+      console.warn("[duel] prompt", error);
+      promptNode.textContent = q.prompt;
+    }
     promptNode.classList.toggle("is-term", !!q.kind);
     dialog.querySelector(".duel-question-label").textContent =
       "第" + (session.answers.length + 1) + "問";
@@ -1226,87 +1240,6 @@
     // (Without the score before this tap, the gain is not known: show none rather than the whole total.)
     const delta = beforeKnown ? value.total - before : 0;
     if (scores) opponent(scores);
-    const event = m.eventAt(
-      target.seed,
-      target.answers.at(-1).at,
-      target.rules,
-    )?.type;
-    const combo = dialog.querySelector(".duel-combo");
-    combo.textContent = right
-      ? value.combo +
-        "連続正解 · " +
-        (event === "bank"
-          ? "貯金中"
-          : delta < 0
-            ? "−" + Math.abs(delta)
-            : delta === 0
-              ? "±0"
-              : "+" + delta)
-      : skipped
-        ? "わからない · 減点なし"
-        : "ミス · " +
-          (delta < 0 ? "−" + Math.abs(delta) : delta === 0 ? "±0" : "+" + delta);
-    combo.classList.toggle("is-miss", !right);
-    combo.dataset.tier = !right
-      ? ""
-      : value.combo >= 20
-        ? "rainbow"
-        : value.combo >= 10
-          ? "gold"
-          : value.combo >= 5
-            ? "blue"
-            : "";
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
-      combo.animate?.(
-        [
-          { transform: "scale(.9)", opacity: 0.4 },
-          { transform: "scale(1.08)", opacity: 1 },
-          { transform: "scale(1)", opacity: 1 },
-        ],
-        { duration: 220 },
-      );
-    window.AppSounds?.play(right ? "swipe-right" : "swipe-left");
-    pop(
-      dialog.querySelector(
-        '[data-player-id="' + CSS.escape(target.id) + '"]',
-      ),
-      delta,
-    );
-    if (!right && !skipped)
-      nudge(
-        dialog.querySelector(".duel-question-card"),
-        [
-          { transform: "translateX(0)" },
-          { transform: "translateX(-7px)" },
-          { transform: "translateX(6px)" },
-          { transform: "translateX(-4px)" },
-          { transform: "translateX(0)" },
-        ],
-        320,
-      );
-    else if (q.correct === 9)
-      announce(
-        { kicker: "選択肢になし", title: "見抜いた！ 得点2倍", tone: "challenge" },
-        1,
-        1100,
-      );
-    else if (
-      value.combo >= 5 &&
-      // (10.265: `previous` was renamed in 10.237 but this line kept it — the 5th right answer in a row threw here, before
-      // the next question was set up, and the battle froze)
-      Math.floor(value.combo / 5) > Math.floor(beforeCombo / 5)
-    ) {
-      announce(
-        {
-          title: value.combo + "コンボ！",
-          tone:
-            value.combo >= 20 ? "rainbow" : value.combo >= 10 ? "score" : "combo",
-        },
-        1,
-        1100,
-      );
-      window.AppSounds?.play("confirm");
-    }
     const buttons = dialog.querySelectorAll(".duel-options button"),
       typedInput = dialog.querySelector(".duel-typed input"),
       chosen = q.typed
@@ -1314,71 +1247,163 @@
           ? dialog.querySelector(".duel-options .duel-pass")
           : dialog.querySelector(".duel-typed button")
         : buttons[choice];
-    buttons.forEach((button) => (button.disabled = true));
-    if (typedInput) {
-      typedInput.disabled = true;
-      typedInput.classList.add(right ? "is-correct" : skipped ? "is-skipped" : "is-wrong");
-    }
-    chosen.classList.add("is-selected");
-    if (right)
-      nudge(
-        chosen,
-        [
-          { transform: "scale(.96)" },
-          { transform: "scale(1.06)" },
-          { transform: "scale(1)" },
-        ],
-        180,
-      );
-    chosen.setAttribute("aria-pressed", "true");
-    window.StartupMonitor?.event?.("duel:answer");
+    // 10.266: everything below up to the next question (the combo, sounds, effects, the progress and points saved) is
+    // only shown or kept on the side. An error in it must never stop the battle: the answer is already recorded, and the
+    // step to the next question (or the 3 seconds after a miss) is set up after it whatever happens.
     try {
-      // The meaning's rating before this answer can lower it: the line's other questions go by it.
-      let inherited;
-      if (q.ref.term && (!right || skipped))
-        inherited = window.TermProgress?.noteBaseFor(q.ref.book || target.book, q.ref);
-      // A battle only lowers a ○; 「わからない」 is the player's own "I don't know" and records ×.
-      window.WordDuelProgress.apply(
-        q.ref.book || target.book,
-        q.ref,
-        right,
-        target.id,
-        { onlyDowngrade: !skipped },
+      const event = m.eventAt(
+        target.seed,
+        target.answers.at(-1).at,
+        target.rules,
+      )?.type;
+      const combo = dialog.querySelector(".duel-combo");
+      combo.textContent = right
+        ? value.combo +
+          "連続正解 · " +
+          (event === "bank"
+            ? "貯金中"
+            : delta < 0
+              ? "−" + Math.abs(delta)
+              : delta === 0
+                ? "±0"
+                : "+" + delta)
+        : skipped
+          ? "わからない · 減点なし"
+          : "ミス · " +
+            (delta < 0 ? "−" + Math.abs(delta) : delta === 0 ? "±0" : "+" + delta);
+      combo.classList.toggle("is-miss", !right);
+      combo.dataset.tier = !right
+        ? ""
+        : value.combo >= 20
+          ? "rainbow"
+          : value.combo >= 10
+            ? "gold"
+            : value.combo >= 5
+              ? "blue"
+              : "";
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+        combo.animate?.(
+          [
+            { transform: "scale(.9)", opacity: 0.4 },
+            { transform: "scale(1.08)", opacity: 1 },
+            { transform: "scale(1)", opacity: 1 },
+          ],
+          { duration: 220 },
+        );
+      window.AppSounds?.play(right ? "swipe-right" : "swipe-left");
+      pop(
+        dialog.querySelector(
+          '[data-player-id="' + CSS.escape(target.id) + '"]',
+        ),
+        delta,
       );
-      if (q.ref.term)
-        window.TermProgress?.battle(
-          q.ref.book || target.book,
-          q.ref.num,
-          q.ref.term,
-          right,
-          skipped,
-          inherited,
+      if (!right && !skipped)
+        nudge(
+          dialog.querySelector(".duel-question-card"),
+          [
+            { transform: "translateX(0)" },
+            { transform: "translateX(-7px)" },
+            { transform: "translateX(6px)" },
+            { transform: "translateX(-4px)" },
+            { transform: "translateX(0)" },
+          ],
+          320,
         );
-      if (right)
-        window.StudyPoints?.reward(
-          "quiz",
-          q.ref.book || target.book,
-          q.ref.num,
-          target.id,
+      else if (q.correct === 9)
+        announce(
+          { kicker: "選択肢になし", title: "見抜いた！ 得点2倍", tone: "challenge" },
+          1,
+          1100,
+        );
+      else if (
+        value.combo >= 5 &&
+        // (10.265: `previous` was renamed in 10.237 but this line kept it — the 5th right answer in a row threw here, before
+        // the next question was set up, and the battle froze)
+        Math.floor(value.combo / 5) > Math.floor(beforeCombo / 5)
+      ) {
+        announce(
           {
-            word: (q.kind ? q.prompt.slice(0, 40) : q.prompt) || q.word || "",
-            bookName: (
-              textbooksPool.find((b) => b.id === (q.ref.book || target.book)) ||
-              {}
-            ).name,
+            title: value.combo + "コンボ！",
+            tone:
+              value.combo >= 20 ? "rainbow" : value.combo >= 10 ? "score" : "combo",
           },
+          1,
+          1100,
         );
+        window.AppSounds?.play("confirm");
+      }
+      buttons.forEach((button) => (button.disabled = true));
+      if (typedInput) {
+        typedInput.disabled = true;
+        typedInput.classList.add(right ? "is-correct" : skipped ? "is-skipped" : "is-wrong");
+      }
+      chosen.classList.add("is-selected");
+      if (right)
+        nudge(
+          chosen,
+          [
+            { transform: "scale(.96)" },
+            { transform: "scale(1.06)" },
+            { transform: "scale(1)" },
+          ],
+          180,
+        );
+      chosen.setAttribute("aria-pressed", "true");
+      window.StartupMonitor?.event?.("duel:answer");
+      try {
+        // The meaning's rating before this answer can lower it: the line's other questions go by it.
+        let inherited;
+        if (q.ref.term && (!right || skipped))
+          inherited = window.TermProgress?.noteBaseFor(q.ref.book || target.book, q.ref);
+        // A battle only lowers a ○; 「わからない」 is the player's own "I don't know" and records ×.
+        window.WordDuelProgress.apply(
+          q.ref.book || target.book,
+          q.ref,
+          right,
+          target.id,
+          { onlyDowngrade: !skipped },
+        );
+        if (q.ref.term)
+          window.TermProgress?.battle(
+            q.ref.book || target.book,
+            q.ref.num,
+            q.ref.term,
+            right,
+            skipped,
+            inherited,
+          );
+        if (right)
+          window.StudyPoints?.reward(
+            "quiz",
+            q.ref.book || target.book,
+            q.ref.num,
+            target.id,
+            {
+              word: (q.kind ? q.prompt.slice(0, 40) : q.prompt) || q.word || "",
+              bookName: (
+                textbooksPool.find((b) => b.id === (q.ref.book || target.book)) ||
+                {}
+              ).name,
+            },
+          );
+      } catch (error) {
+        status("理解度・ポイントの保存を確認できません。" + error.message);
+      }
+      // A wrong answer (not 「わからない」) goes to the missed-words list shared with groups.
+      if (!right && !skipped && !q.kind)
+        window.GroupStudy?.miss(q.prompt, q.meaning, q.ref);
     } catch (error) {
-      status("理解度・ポイントの保存を確認できません。" + error.message);
+      console.warn("[duel] answer effects", error);
     }
-    // A wrong answer (not 「わからない」) goes to the missed-words list shared with groups.
-    if (!right && !skipped && !q.kind)
-      window.GroupStudy?.miss(q.prompt, q.meaning, q.ref);
-    if (target.answers.length % 5 === 0)
-      window.WordDuelProgress.schedule(target.id);
+    try {
+      if (target.answers.length % 5 === 0) window.WordDuelProgress.schedule(target.id);
+    } catch (error) {
+      console.warn("[duel] progress", error);
+    }
     if (right) {
       target.answering = true;
-      chosen.classList.add("is-correct");
+      target.answeringAt = Date.now();
+      chosen?.classList.add("is-correct");
       answerTimer = setTimeout(() => {
         answerTimer = null;
         if (session === target && !target.finished) question();
@@ -1386,20 +1411,25 @@
     } else {
       target.reviewing = true;
       target.penaltyUntil = Date.now() + 3000;
-      if (!skipped) chosen.classList.add("is-wrong");
-      if (!q.typed) buttons[q.correct].classList.add("is-correct");
+      if (!skipped) chosen?.classList.add("is-wrong");
+      if (!q.typed) buttons[q.correct]?.classList.add("is-correct");
+      // (the 次の問題 button first: what follows only shows the answer and may fail without stopping the battle)
       const correction = dialog.querySelector(".duel-correction");
-      correction.querySelector("strong").textContent = q.typed
-        ? q.meaning + "年"
-        : q.meaning;
-      correction.querySelector(".duel-correction-say em").textContent = q.prompt;
-      correction.querySelector(".duel-speak").dataset.say = q.prompt;
-      // Term questions are long Japanese sentences; reading them out each miss would get in the way.
-      if (!q.kind) window.Pronounce?.auto(q.prompt);
       correction.hidden = false;
       const next = correction.querySelector("[data-duel-next]");
       next.disabled = true;
       next.textContent = "あと3秒";
+      try {
+        correction.querySelector("strong").textContent = q.typed
+          ? q.meaning + "年"
+          : q.meaning;
+        correction.querySelector(".duel-correction-say em").textContent = q.prompt;
+        correction.querySelector(".duel-speak").dataset.say = q.prompt;
+        // Term questions are long Japanese sentences; reading them out each miss would get in the way.
+        if (!q.kind) window.Pronounce?.auto(q.prompt);
+      } catch (error) {
+        console.warn("[duel] correction", error);
+      }
     }
     if (!target.solo && !sending)
       setTimeout(() => {
@@ -1559,7 +1589,21 @@
       );
       next.disabled = wait > 0;
       next.textContent = wait ? "あと" + wait + "秒" : "次の問題";
+      // (10.266: the button is always in view while a miss is shown)
+      const correction = dialog.querySelector(".duel-correction");
+      if (correction?.hidden) correction.hidden = false;
     }
+    // 10.266, a safety net: a right answer moves on after 180 ms. If that did not happen (anything stopped it), the next
+    // question is shown here; and a question answered but not yet replaced is shown again. The battle never waits for
+    // nothing.
+    if (
+      remain <= 0 &&
+      !session.finished &&
+      session.answers.length < m.maxAnswers &&
+      ((session.answering && Date.now() - (session.answeringAt || 0) > 1500) ||
+        (!session.answering && !session.reviewing && session.shownIndex !== session.answers.length))
+    )
+      question();
     if (remain <= -duration) finish();
     if (session.finished) return;
     try {
