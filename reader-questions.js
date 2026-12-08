@@ -310,7 +310,7 @@
   const dateText = (at) => { const d = new Date(Number(at)); return Number.isFinite(d.getTime()) && at ? d.getMonth() + 1 + "/" + d.getDate() : ""; };
   function sharedBanner(card, passage, saved) {
     const note = node("div", "rq-shared-note");
-    note.append(node("strong", "", "みんなの解説（" + (saved.shared.name || "だれか") + "さん）"), node("span", "", NOT_CHECKED));
+    note.append(node("strong", "", "みんなの解説（" + ((window.SelfIdentity?.name(saved.shared.by, saved.shared.name) ?? saved.shared.name) || "だれか") + "さん）"), node("span", "", NOT_CHECKED));
     const again = node("button", "", "自分でAIに解かせる"); again.type = "button";
     again.onclick = () => {
       if (saved.text) run(passage, { text: saved.text, images: [] });
@@ -320,7 +320,7 @@
     return note;
   }
   function sharedSet(passage, entry) {
-    const RS = window.ReaderShared, box = node("details", "rq-shared-set"), head = node("summary", "", entry.name + "さん · " + entry.questions.length + "問" + (dateText(entry.at) ? " · " + dateText(entry.at) : ""));
+    const RS = window.ReaderShared, box = node("details", "rq-shared-set"), head = node("summary", "", (window.SelfIdentity?.name(entry.by, entry.name) ?? entry.name) + "さん · " + entry.questions.length + "問" + (dateText(entry.at) ? " · " + dateText(entry.at) : ""));
     const body = node("div", "rq-shared-body"), actions = node("div", "rq-tools");
     const use = node("button", "", "この解説を使う"); use.type = "button";
     use.onclick = () => { set(passage, { text: "", imageCount: 0, result: { questions: entry.questions }, shared: { name: entry.name, by: entry.by, at: entry.at } }); render(passage); };

@@ -25,6 +25,7 @@
     PAGE = 20,
     TTL = 10 * 60 * 1000;
   const me = () => (typeof myId === "string" ? myId : "");
+  const nameNow = () => String((window.SelfIdentity && window.SelfIdentity.name(me(), typeof myName === "string" ? myName : "")) || (typeof myName === "string" ? myName : ""));
   const signedIn = () => !!me() && me() !== "GUEST-000";
   const reachable = () => !!(window.db && window.fbDoc && window.fbGetDoc && window.fbRunTransaction);
   const usable = () => signedIn() && reachable();
@@ -183,7 +184,8 @@
               gone = true;
               return;
             }
-            let dirty = !snap.exists() || (!!p.title && p.title !== old?.title);
+            // (10.261: a new name of the owner also goes out)
+            let dirty = !snap.exists() || (!!p.title && p.title !== old?.title) || (!!old && old.name !== nameNow().slice(0, 30));
             const entries = new Map((old?.sheets || []).map((x) => [x.id, x]));
             for (const id of Object.keys(obj(p.remove))) {
               if (entries.has(id)) (tx.delete(bodyRef(id)), (dirty = true));
@@ -200,7 +202,7 @@
               dirty = true;
             }
             if (!dirty) return; // nothing new: the folder keeps its place in the list
-            tx.set(summaryRef, { v: 1, by: owner, name: String(typeof myName === "string" ? myName : "").slice(0, 30), title: p.title || old?.title || "フォルダ", at: Date.now(), sheets: [...entries.values()].slice(0, MAX_SHEETS) });
+            tx.set(summaryRef, { v: 1, by: owner, name: nameNow().slice(0, 30), title: p.title || old?.title || "フォルダ", at: Date.now(), sheets: [...entries.values()].slice(0, MAX_SHEETS) });
           }),
         );
         if (me() !== owner) return;
@@ -209,6 +211,7 @@
           delete next[fid];
           jset(keys.shared(), next);
         }
+        if (!gone && shared()[fid]) jset(keys.shared(), { ...shared(), [fid]: { ...shared()[fid], name: nameNow() } });
         const left = obj(jget(keys.pending(), {}));
         if (JSON.stringify(left[fid]) === JSON.stringify(all[fid])) delete left[fid];
         jset(keys.pending(), left);
@@ -219,7 +222,15 @@
   // What was left unsent (the app closed, or no network) goes at the next start.
   window.addEventListener("learning-data-ready", () => {
     if (Object.keys(obj(jget(keys.pending(), {}))).length) schedule(5000);
+    syncNames();
   });
+  // (10.261) The player's name changed since a folder was shared: the folder's name is sent again (nothing is read
+  // or written while it is the same).
+  function syncNames() {
+    if (!signedIn()) return;
+    for (const [fid, entry] of Object.entries(shared())) if (okFid(fid) && entry && entry.name !== nameNow()) queue(fid, {});
+  }
+  window.addEventListener("aiglish-profile-changed", syncNames);
 
   // ---- Others: the list of shared folders ----
   let pages = { owner: "", items: [], cursor: null, done: false, at: 0 };

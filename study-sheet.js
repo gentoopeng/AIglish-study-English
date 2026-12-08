@@ -77,7 +77,19 @@ function sheetById(id) {
 if (/^f:/.test(String(id || ""))) return window.StudySheetFollow ? window.StudySheetFollow.byId(id) : null;
 return loadSheets().find(function (s) { return s.id === id;}) || null;
 }
-window.StudySheetsApi = { list: function () { return loadSheets(); } };
+// (10.261) The name shown with something shared: one's own is one's name now, not the one when it was shared.
+function ownerName(item) { return (window.SelfIdentity && window.SelfIdentity.name(item.by, item.name)) || item.name || "名前なし"; }
+window.StudySheetsApi = { list: function () { return loadSheets(); },
+// A new sheet from text (10.259: a note turned into a sheet); it is opened. Returns its id, or null.
+create: function (title, text) {
+var parsed = parseInput(String(text || ""));
+if (!parsed.text || !parsed.masks.length) return null;
+var sheet = { id: "sheet_" + Date.now().toString(36), title: String(title || parsed.title || "無題のシート").slice(0, 80), text: parsed.text, choices: parsed.choices || {}, kinds: parsed.kinds || {}, createdAt: Date.now(), open: [], folder: "" };
+loadSheets().push(sheet);
+saveSheets();
+openSheetId = sheet.id; selected = null; quiz = null; browsing = false; folderView = null; followView = null;
+return sheet.id;
+} };
 // Tells a shared folder (10.251) about a change the player made in it.
 function folderChanged(folder, change) { if (folder && window.StudySheetFollow) window.StudySheetFollow.changed(folder, change); }
 function putChange(sheet) { var c = { put: {} }; c.put[sheet.id] = Number(sheet.updatedAt) || Number(sheet.createdAt) || 0; return c; }
@@ -639,7 +651,7 @@ var mineToo = item.by === uid(), on = FF.isFollowing(item.fid);
 var titles = item.sheets.slice(0, 8).map(function (x) { return "<li>" + escapeHtml(x.title) + "（" + x.count + "語）</li>"; }).join("");
 var modal = window.openLibraryDialog(
 "📂 " + item.title,
-'<p class="library-editor-hint">' + escapeHtml(item.name) + " ・ " + item.sheets.length + "枚" + (item.at ? " ・ " + new Date(item.at).toLocaleDateString("ja-JP") : "") + "</p>" +
+'<p class="library-editor-hint">' + escapeHtml(ownerName(item)) + " ・ " + item.sheets.length + "枚" + (item.at ? " ・ " + new Date(item.at).toLocaleDateString("ja-JP") : "") + "</p>" +
 '<ul class="sheet-folder-preview">' + titles + (item.sheets.length > 8 ? "<li>…</li>" : "") + "</ul>" +
 '<p class="library-editor-hint">フォローすると、自分の暗記シートの一覧に出て、あとから入ったシートも見られます。</p>' +
 '<div class="library-editor-actions"><button type="button" data-library-close>閉じる</button>' +
@@ -881,7 +893,7 @@ var lines = String(item.text).split(/\r?\n/).slice(0, 6).join("\n");
 var preview = escapeHtml(lines.length > 400 ? lines.slice(0, 400) + "…" : lines).replace(/「([^」]+)」/g, '<span class="sheet-share-mask">$1</span>');
 var modal = window.openLibraryDialog(
 item.title,
-'<p class="library-editor-hint">' + escapeHtml(item.name) + " ・ 重要語 " + item.count + (item.at ? " ・ " + new Date(item.at).toLocaleDateString("ja-JP") : "") + '</p>' +
+'<p class="library-editor-hint">' + escapeHtml(ownerName(item)) + " ・ 重要語 " + item.count + (item.at ? " ・ " + new Date(item.at).toLocaleDateString("ja-JP") : "") + '</p>' +
 '<div class="sheet-share-preview">' + preview + '</div>' +
 '<div class="library-editor-actions"><button type="button" data-library-close>閉じる</button>' +
 (mineToo ? "" : '<button type="button" class="library-editor-primary" data-sheet-add="ok">' + (have ? "自分のシートで開く" : "自分のシートに追加") + '</button>') + '</div>'
@@ -916,7 +928,7 @@ var row = el("button", "sheet-row");
 row.type = "button";
 var main = el("span", "sheet-row-main");
 main.append(el("span", "sheet-row-title", item.title));
-main.append(el("span", "sheet-row-meta", [item.name + (item.by === uid() ? "（自分）" : ""), "重要語 " + item.count, item.at ? new Date(item.at).toLocaleDateString("ja-JP") : ""].filter(Boolean).join(" ・ ")));
+main.append(el("span", "sheet-row-meta", [ownerName(item) + (item.by === uid() ? "（自分）" : ""), "重要語 " + item.count, item.at ? new Date(item.at).toLocaleDateString("ja-JP") : ""].filter(Boolean).join(" ・ ")));
 row.append(main);
 row.onclick = function () { previewShared(item); };
 listBox.appendChild(row);
@@ -951,7 +963,7 @@ var row = el("button", "sheet-row sheet-folder-row");
 row.type = "button";
 var main = el("span", "sheet-row-main");
 main.append(el("span", "sheet-row-title", "📂 " + item.title));
-main.append(el("span", "sheet-row-meta", [item.name + (item.by === uid() ? "（自分）" : ""), item.sheets.length + "枚", FF.isFollowing(item.fid) ? "フォロー中" : ""].filter(Boolean).join(" ・ ")));
+main.append(el("span", "sheet-row-meta", [ownerName(item) + (item.by === uid() ? "（自分）" : ""), item.sheets.length + "枚", FF.isFollowing(item.fid) ? "フォロー中" : ""].filter(Boolean).join(" ・ ")));
 row.append(main);
 row.onclick = function () { previewFolder(item); };
 box.appendChild(row);

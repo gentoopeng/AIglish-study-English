@@ -535,7 +535,7 @@
     const RS = window.ReaderShared;
     const modal = dialog(entry.title || "無題", '<p class="rt-meta"></p><div class="rt-body" tabindex="0"></div><div class="library-editor-actions library-editor-actions-stack"></div>');
     const count = sentenceCount(entry.text);
-    modal.querySelector(".rt-meta").textContent = (entry.by ? entry.name + "さんが公開 · " : "") + count + "文";
+    modal.querySelector(".rt-meta").textContent = (entry.by ? (window.SelfIdentity?.name(entry.by, entry.name) ?? entry.name) + "さんが公開 · " : "") + count + "文";
     const body = modal.querySelector(".rt-body");
     for (const text of paragraphs(entry.text)) body.append(node("p", "", text));
     const actions = modal.querySelector(".library-editor-actions");
