@@ -104,7 +104,12 @@
       } finally {
         pushing = false;
       }
-      if (session !== target || target.finished) return;
+      // (a battle started while the old one's send was on its way: its answers go now — Codex, PR #630)
+      if (session !== target) {
+        if (session && !session.solo && session.start && !session.finished && revision !== published) schedulePush(session);
+        return;
+      }
+      if (target.finished) return;
       if (retry !== null) schedulePush(target, retry);
       else if (revision !== published) schedulePush(target);
     }, wait);
@@ -1861,7 +1866,8 @@
     sending = task;
     try {
       await task;
-      published = version;
+      // (only for the battle that is on: a send of a battle already left must not count for the next one)
+      if (session === target) published = version;
     } finally {
       if (sending === task) sending = null;
     }
