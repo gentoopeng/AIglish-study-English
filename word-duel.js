@@ -9,6 +9,16 @@
     timer = null,
     waitingTimer = null,
     sending = null,
+    // 10.267: answers are sent at most every PUBLISH_GAP ms (the room is one document for everyone, and Firestore takes
+    // about one write a second on one document: four players writing after every answer collided and failed), and a
+    // send that fails is tried again by itself.
+    pushTimer = null,
+    pushFails = 0,
+    lastPushAt = 0,
+    // The room's live updates: started again by itself when the connection drops.
+    listenFails = 0,
+    relistenTimer = null,
+    netNote = "",
     revision = 0,
     published = -1,
     finishing = false,
@@ -45,13 +55,55 @@
   function stop() {
     unsubscribe?.();
     unsubscribe = null;
+    clearTimeout(relistenTimer);
+    relistenTimer = null;
     stopTimers();
+  }
+  const PUBLISH_GAP = 1200;
+  // A network note in the status line, cleared by itself once things work again (other messages are left alone).
+  function netStatus(text) {
+    const node = dialog?.querySelector(".duel-status");
+    if (!node) return;
+    if (text) {
+      netNote = text;
+      node.textContent = text;
+    } else if (netNote && node.textContent === netNote) {
+      node.textContent = "";
+      netNote = "";
+    }
+  }
+  // The answers so far go to the room once the gap since the last send has passed; a failed send is tried again after
+  // 1, 2, 4… seconds (at most 15) while the battle lasts. Answers are sent as the whole list each time, so a send that
+  // is late or tried again loses nothing.
+  function schedulePush(target, delay) {
+    if (target.solo || pushTimer) return;
+    // (never longer than the gap itself: a clock set back, or a time kept from another battle, must not hold answers back)
+    const wait = delay ?? Math.min(PUBLISH_GAP, Math.max(250, lastPushAt + PUBLISH_GAP - Date.now()));
+    pushTimer = setTimeout(async () => {
+      pushTimer = null;
+      if (session !== target || target.finished || finishing) return;
+      lastPushAt = Date.now();
+      try {
+        await publish(target);
+        if (pushFails) netStatus("");
+        pushFails = 0;
+      } catch (error) {
+        console.warn("[duel] send", error);
+        pushFails++;
+        netStatus("通信が不安定です。答えを送り直しています…");
+        if (session === target && !target.finished) schedulePush(target, Math.min(15000, 1000 * 2 ** Math.min(4, pushFails - 1)));
+      }
+    }, wait);
   }
   function stopTimers() {
     clearInterval(timer);
     clearTimeout(waitingTimer);
     clearTimeout(answerTimer);
     answerTimer = null;
+    clearTimeout(pushTimer);
+    pushTimer = null;
+    pushFails = 0;
+    lastPushAt = 0;
     timer = null;
     waitingTimer = null;
   }
@@ -606,10 +658,29 @@
   }
   function listen(code) {
     unsubscribe?.();
+    clearTimeout(relistenTimer);
+    relistenTimer = null;
+    // 10.267: when the live updates stop with an error (the connection dropped, the network changed), they are started
+    // again after 1, 2, 4… seconds (at most 15), and the player is told meanwhile. Before, they stopped for good and the
+    // other players' scores froze.
+    const lost = (error) => {
+      console.warn("[duel] room updates", error);
+      unsubscribe = null;
+      if (!session || session.code !== code || session.finished) return;
+      listenFails++;
+      netStatus("通信が切れました。つなぎ直しています…");
+      relistenTimer = setTimeout(() => {
+        if (session && session.code === code && !session.finished) listen(code);
+      }, Math.min(15000, 1000 * 2 ** Math.min(4, listenFails - 1)));
+    };
     unsubscribe = window.fbOnSnapshot(
       ref(code),
       (snapshot) => {
         if (!session || session.code !== code || uid() !== session.id) return;
+        if (listenFails) {
+          listenFails = 0;
+          netStatus("");
+        }
         if (!snapshot.exists()) {
           status("部屋が見つかりません。");
           stop();
@@ -689,13 +760,20 @@
         }
         opponent();
       },
-      () => {
-        status(
-          "接続できません。回答記録は保持しています。終了後に再確認できます。",
-        );
-      },
+      lost,
     );
   }
+  // Back online (the phone left a tunnel, Wi-Fi came back): the room's updates and the answers not yet sent go at once.
+  addEventListener("online", () => {
+    if (!session || session.solo || session.finished || !session.code) return;
+    listenFails = 0;
+    if (!unsubscribe) listen(session.code);
+    if (session.start && published !== revision) {
+      clearTimeout(pushTimer);
+      pushTimer = null;
+      schedulePush(session, 0);
+    }
+  });
 
   // Callouts float over the screen without blocking taps. They use the Web Animations API,
   // which keeps working where page-wide CSS animation is switched off for stability on iOS.
@@ -1431,11 +1509,7 @@
         console.warn("[duel] correction", error);
       }
     }
-    if (!target.solo && !sending)
-      setTimeout(() => {
-        if (session === target && !target.finished)
-          publish(target).catch((error) => status(error.message));
-      }, 250);
+    if (!target.solo) schedulePush(target);
     if (target.answers.length === m.maxAnswers) finish();
   }
   function opponent(scores) {
