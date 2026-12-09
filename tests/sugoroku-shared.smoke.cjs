@@ -127,15 +127,15 @@ const SAVE = "aiglish_sugoroku_sg-a",
     assert.equal(await screen.locator("[data-sg-roll]").isDisabled(), false);
 
     // A roll without a ball leaves the card alone, so it does not wait for the cloud at all (it
-    // goes through even now): die 1 onto a normal square, its wheel on ×0, one wallet write.
-    const zeroAt = await rule("S.RULES.normal[100].findIndex((x) => x.x === 0 && !x.ball && !x.game && !x.event && !x.kakuhen && !x.item)");
+    // goes through even now): die 1 onto a normal square, its wheel on ×0.5 (10.270: no ×0; 50 back), one wallet write.
+    const zeroAt = await rule("S.RULES.normal[100].findIndex((x) => x.x === 0.5)");
     await fix([0, zeroAt]);
     await screen.locator("[data-sg-roll]").click();
     await settled();
     await page.evaluate(() => (window.__failCard = false));
-    assert.equal(await chips(), start - 100);
+    assert.equal(await chips(), start - 50);
     await page.evaluate(() => window.Casino.flush());
-    await page.waitForFunction(() => window.__store["users/sg-a/learningPoints/main"].balance === 2020);
+    await page.waitForFunction(() => window.__store["users/sg-a/learningPoints/main"].balance === 2070);
     // Each written batch is one wallet move.
     assert.deepEqual(Object.keys(await page.evaluate(() => window.__store["users/sg-a/learningPoints/main"].poker)).map((k) => k.replace(/:batch:[^:]+$/, "")), ["casino:sugoroku", "casino:sugoroku"]);
     assert.equal((await saved()).rolls, 1);
@@ -148,13 +148,13 @@ const SAVE = "aiglish_sugoroku_sg-a",
       await window.Casino.flush();
       window.__failWallet = false;
     });
+    assert.equal(await page.evaluate(() => window.__store["users/sg-a/learningPoints/main"].balance), 2070);
+    assert.equal(await chips(), start - 100);
+    await page.evaluate(() => window.Casino.flush());
+    await page.waitForFunction(() => window.__store["users/sg-a/learningPoints/main"].balance === 2020);
+    await page.evaluate(() => window.Casino.flush());
     assert.equal(await page.evaluate(() => window.__store["users/sg-a/learningPoints/main"].balance), 2020);
-    assert.equal(await chips(), start - 200);
-    await page.evaluate(() => window.Casino.flush());
-    await page.waitForFunction(() => window.__store["users/sg-a/learningPoints/main"].balance === 1920);
-    await page.evaluate(() => window.Casino.flush());
-    assert.equal(await page.evaluate(() => window.__store["users/sg-a/learningPoints/main"].balance), 1920);
-    assert.equal(await chips(), start - 200);
+    assert.equal(await chips(), start - 100);
 
     // A ball on the row's last number finishes B's row: the prize of 700 is shared by the
     // 7 balls (B's 6 parts, 600, wait on the card for B) on the prize roulette's × 1; the bonus

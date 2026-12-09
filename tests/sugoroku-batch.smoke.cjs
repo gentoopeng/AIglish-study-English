@@ -43,7 +43,7 @@ const SAVE = "aiglish_sugoroku_GUEST-000_practice";
     await open();
     const rules = await page.evaluate(() => ({
       eventAt: window.SugorokuModel.RULES.board.indexOf("E"),
-      zero: window.SugorokuModel.RULES.normal[100].findIndex((x) => x.x === 0 && !x.ball && !x.game && !x.event && !x.kakuhen && !x.item),
+      zero: window.SugorokuModel.RULES.normal[100].findIndex((x) => x.x === 0.5),
     }));
     // A start: just before the first ★ square, nothing waiting.
     const start = (extra = {}) =>
@@ -85,7 +85,7 @@ const SAVE = "aiglish_sugoroku_GUEST-000_practice";
     assert.equal(await screen.locator(".sg-batch-num").innerText(), "3回");
     assert.match(await screen.locator(".sg-batch-total").innerText(), /賭け 合計 300枚（最大 20回）/);
 
-    // ---- Three rolls: onto the ★ square (the dice game), then two quiet ×0 squares ------------------
+    // ---- Three rolls: onto the ★ square (the dice game), then two quiet ×0.5 slots (10.270: no ×0) ---------
     const before = await saved(),
       chips0 = await chips();
     // (10.262: the die 2 then 4, onto the next two roulette squares: the square right after the ★ is a ＋ one)
@@ -97,8 +97,8 @@ const SAVE = "aiglish_sugoroku_GUEST-000_practice";
     assert.equal(after.bet - before.bet, 300);
     assert.equal(after.pending, null, "no game on the screen yet");
     assert.deepEqual(after.queue.map((g) => g.game), ["dice"], "the dice game waits in the queue");
-    assert.equal(chips0 - (await chips()), 300, "the bets are paid, the game's result comes later");
-    assert.match(await screen.locator(".sg-batch-line", { hasText: "合計" }).innerText(), /−300枚/);
+    assert.equal(chips0 - (await chips()), 300 - 100, "the bets are paid (two ×0.5 back), the game's result comes later");
+    assert.match(await screen.locator(".sg-batch-line", { hasText: "合計" }).innerText(), /−200枚/);
     assert.match(await screen.locator(".sg-batch-line", { hasText: "カードゲーム" }).innerText(), /1回 待っています/);
     // Nothing can be rolled while a game waits.
     assert.equal(await screen.locator(".sg-go").isDisabled(), true);
