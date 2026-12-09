@@ -1944,7 +1944,7 @@
   // The colour says what a slot is worth before the label is read.
   function tone(wheel, slot) {
     if (wheel === "event") return slot === "ball" ? "ball" : slot === "stop5" ? "game-mini" : "game-" + slot;
-    if (wheel === "lapballs") return slot >= 4 ? "gold" : slot >= 3 ? "champagne" : slot >= 2 ? "high" : "mid";
+    if (wheel === "lapballs") return slot >= 5 ? "jackpot" : slot >= 4 ? "gold" : slot >= 3 ? "champagne" : slot >= 2 ? "high" : "mid";
     if (wheel === "super") return slot.lucky ? "gold" : slot.take >= 10 ? "worst" : slot.take || slot.resetBalls || slot.resetItems ? "bad" : "safe";
     if (wheel === "accident") return slot.super ? "worst" : slot.give ? (slot.give >= 5 ? "gold" : "high") : slot.start ? "worst" : slot.back ? "bad" : slot.take >= 4 ? "worst" : slot.take ? "bad" : "safe";
     // (10.270: it reads ×1.5 now, so it looks like the other ×1.5 slots)
@@ -1965,7 +1965,7 @@
   }
   function slotLabel(wheel, slot) {
     if (wheel === "event") return slot === "ball" ? "BALL" : { stop5: "STOP×5", blackjack: "BJ", dice: "DICE", chinchiro: "チンチロ" }[slot];
-    if (wheel === "lapballs") return "●×" + slot;
+    if (wheel === "lapballs") return slot + "個";
     if (wheel === "super") return slot.lucky ? "LUCKY" : slot.resetBalls ? "ボール消" : slot.resetItems ? "アイテム消" : slot.take ? "−×" + slot.take : "SAFE";
     if (wheel === "accident") return slot.super ? "!!" : slot.give ? "+×" + slot.give : slot.start ? "START" : slot.back ? "−" + slot.back + "マス" : slot.take ? "−×" + slot.take : "SAFE";
     // Looks like any ×1.5 slot (×0 before 10.270): the player finds out when the bonus effect starts.
@@ -2008,19 +2008,29 @@
     svg.append(lamps);
     const disc = el("g", { class: "sg-disc" });
     const at = (deg, rad) => [Math.sin((deg * Math.PI) / 180) * rad, -Math.cos((deg * Math.PI) / 180) * rad];
+    // 10.270: the START BALL wheel's equal slots side by side (1 ball eight times, 2 six times…) are drawn as one big
+    // slice each, with one label, as a 桃鉄 wheel is (it lands at the same place: the slices are the same size in all).
+    const merge = e.wheel === "lapballs";
+    const groups = [];
     e.slots.forEach((slot, i) => {
-      const a = (i * 360) / n,
-        b = ((i + 1) * 360) / n,
+      const last = groups[groups.length - 1];
+      if (merge && last && JSON.stringify(last.slot) === JSON.stringify(slot)) last.to = i + 1;
+      else groups.push({ slot, from: i, to: i + 1 });
+    });
+    groups.forEach(({ slot, from, to }) => {
+      const i = from,
+        a = (from * 360) / n,
+        b = (to * 360) / n,
         [x1, y1] = at(a, r),
         [x2, y2] = at(b, r);
-      disc.append(el("path", { d: "M0 0L" + x1 + " " + y1 + "A" + r + " " + r + " 0 0 1 " + x2 + " " + y2 + "Z", class: "sg-seg is-" + tone(e.wheel, slot) }));
+      disc.append(el("path", { d: "M0 0L" + x1 + " " + y1 + "A" + r + " " + r + " 0 " + (b - a > 180 ? 1 : 0) + " 1 " + x2 + " " + y2 + "Z", class: "sg-seg is-" + tone(e.wheel, slot) }));
       const mid = (a + b) / 2,
-        [tx, ty] = at(mid, n > 12 ? 80 : 68),
+        [tx, ty] = at(mid, (merge ? groups.length : n) > 12 ? 80 : 66),
         label = slotLabel(e.wheel, slot);
       // On a crowded wheel (the normal one) each label runs along its slice, from the rim in.
       const dense = n > 24,
         [dx, dy] = dense ? at(mid, 74) : [tx, ty];
-      const text = el("text", { transform: "translate(" + dx + " " + dy + ") rotate(" + (dense ? mid - 90 : mid) + ")", class: "sg-seg-text is-" + tone(e.wheel, slot) + (dense ? " is-dense" : (label.length > 4 ? " is-long" : "") + (n > 12 ? " is-many" : "")) });
+      const text = el("text", { transform: "translate(" + dx + " " + dy + ") rotate(" + (dense ? mid - 90 : mid) + ")", class: "sg-seg-text is-" + tone(e.wheel, slot) + (dense ? " is-dense" : (label.length > 4 ? " is-long" : "") + (n > 12 && !merge ? " is-many" : "")) });
       text.textContent = label;
       // The ITEM roulette shows each item's picture (dice stacked as in the bag), not its name.
       if (e.wheel === "item" && !slot.miss) {

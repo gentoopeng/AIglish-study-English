@@ -284,9 +284,16 @@ const SAVE = "aiglish_sugoroku_GUEST-000_practice",
     // Die 1 onto START (10.262: the squares laid out again from one draw, the START wheel on 1 ball), START's wheel on its
     // ×0.5 slot (10.270: there is no ×0 any more). A ball on an open number pays 100 (as every ball) and fills the gauge by one.
     const zeroAt = await page.evaluate(() => window.SugorokuModel.RULES.normal[100].findIndex((x) => x.x === 0.5));
+    await page.evaluate(() => {
+      window.__lapSegs = [];
+      const layer = document.querySelector(".sg-layer");
+      new MutationObserver(() => layer.classList.contains("is-lapballs") && window.__lapSegs.push([...layer.querySelectorAll(".sg-seg-text")].map((t) => t.textContent).join())).observe(layer, { childList: true, subtree: true });
+    });
     await fix([0, 0, 0, missNo - 1, zeroAt]);
     await screen.locator("[data-sg-roll]").click();
     await settled();
+    // 10.270: the START BALL wheel shows one slice for each number of balls (not twenty thin ones).
+    assert.ok((await page.evaluate(() => window.__lapSegs)).includes("1個,2個,3個,4個,5個"), JSON.stringify(await page.evaluate(() => window.__lapSegs)));
     const missed = await saved();
     assert.equal(missed.won - before.won, 100 + 50);
     assert.equal(missed.gauge, (before.gauge || 0) + 1);
