@@ -97,10 +97,33 @@ const { chromium } = require("playwright"),
     assert.equal(await label(), "第8問");
     assert.match(await page.locator(".duel-combo").textContent(), /^7連続正解/);
     await reply("wrong");
+    // 10.268: once 次の問題 can be pressed, its text is left alone (it was written again every 0.1 s, and a phone could
+    // lose the tap), and a tap with a finger moves on.
+    {
+      await ready();
+      const prompt = await page.locator(".duel-prompt").textContent(),
+        item = answers[prompt],
+        before = await label();
+      if (item.kind === "year") {
+        await page.locator(".duel-typed input").fill("1");
+        await page.locator(".duel-typed button").click();
+      } else {
+        const texts = (await page.locator(".duel-options button").allTextContents()).slice(0, 10),
+          at = texts.indexOf(item.answer);
+        await page.locator(".duel-options button").nth(((at < 0 ? 9 : at) + 1) % 9).click();
+      }
+      await page.waitForFunction(() => !document.querySelector("[data-duel-next]").disabled, null, { timeout: 5000 });
+      await page.evaluate(() => (window.__nextText = document.querySelector("[data-duel-next]").firstChild));
+      await page.waitForTimeout(500);
+      assert.equal(await page.evaluate(() => document.querySelector("[data-duel-next]").firstChild === window.__nextText), true, "the button's text is not written again");
+      // A finger: pointer down and up on the button (the click may not come on a phone).
+      await page.locator("[data-duel-next]").dispatchEvent("pointerup", { pointerType: "touch" });
+      await page.waitForFunction((b) => document.querySelector(".duel-question-label").textContent !== b, before, { timeout: 3000 });
+    }
     await reply("pass");
     await reply("right");
     await reply("right");
-    assert.equal(await label(), "第12問", "one question per answer: none skipped, none shown twice");
+    assert.equal(await label(), "第13問", "one question per answer: none skipped, none shown twice");
     assert.deepEqual(errors, [], "no error reached the page");
     console.log("PASS: 単語バトル goes on with every answer effect broken: 7 in a row (combo call-out), a miss and 次の問題, わからない, and on");
   } finally {

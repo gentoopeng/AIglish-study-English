@@ -9,6 +9,16 @@
     timer = null,
     waitingTimer = null,
     sending = null,
+    // 10.267: answers are sent at most every PUBLISH_GAP ms (the room is one document for everyone, and Firestore takes
+    // about one write a second on one document: four players writing after every answer collided and failed), and a
+    // send that fails is tried again by itself.
+    pushTimer = null,
+    pushFails = 0,
+    lastPushAt = 0,
+    // The room's live updates: started again by itself when the connection drops.
+    listenFails = 0,
+    relistenTimer = null,
+    netNote = "",
     revision = 0,
     published = -1,
     finishing = false,
@@ -45,13 +55,55 @@
   function stop() {
     unsubscribe?.();
     unsubscribe = null;
+    clearTimeout(relistenTimer);
+    relistenTimer = null;
     stopTimers();
+  }
+  const PUBLISH_GAP = 1200;
+  // A network note in the status line, cleared by itself once things work again (other messages are left alone).
+  function netStatus(text) {
+    const node = dialog?.querySelector(".duel-status");
+    if (!node) return;
+    if (text) {
+      netNote = text;
+      node.textContent = text;
+    } else if (netNote && node.textContent === netNote) {
+      node.textContent = "";
+      netNote = "";
+    }
+  }
+  // The answers so far go to the room once the gap since the last send has passed; a failed send is tried again after
+  // 1, 2, 4… seconds (at most 15) while the battle lasts. Answers are sent as the whole list each time, so a send that
+  // is late or tried again loses nothing.
+  function schedulePush(target, delay) {
+    if (target.solo || pushTimer) return;
+    // (never longer than the gap itself: a clock set back, or a time kept from another battle, must not hold answers back)
+    const wait = delay ?? Math.min(PUBLISH_GAP, Math.max(250, lastPushAt + PUBLISH_GAP - Date.now()));
+    pushTimer = setTimeout(async () => {
+      pushTimer = null;
+      if (session !== target || target.finished || finishing) return;
+      lastPushAt = Date.now();
+      try {
+        await publish(target);
+        if (pushFails) netStatus("");
+        pushFails = 0;
+      } catch (error) {
+        console.warn("[duel] send", error);
+        pushFails++;
+        netStatus("通信が不安定です。答えを送り直しています…");
+        if (session === target && !target.finished) schedulePush(target, Math.min(15000, 1000 * 2 ** Math.min(4, pushFails - 1)));
+      }
+    }, wait);
   }
   function stopTimers() {
     clearInterval(timer);
     clearTimeout(waitingTimer);
     clearTimeout(answerTimer);
     answerTimer = null;
+    clearTimeout(pushTimer);
+    pushTimer = null;
+    pushFails = 0;
+    lastPushAt = 0;
     timer = null;
     waitingTimer = null;
   }
@@ -606,10 +658,29 @@
   }
   function listen(code) {
     unsubscribe?.();
+    clearTimeout(relistenTimer);
+    relistenTimer = null;
+    // 10.267: when the live updates stop with an error (the connection dropped, the network changed), they are started
+    // again after 1, 2, 4… seconds (at most 15), and the player is told meanwhile. Before, they stopped for good and the
+    // other players' scores froze.
+    const lost = (error) => {
+      console.warn("[duel] room updates", error);
+      unsubscribe = null;
+      if (!session || session.code !== code || session.finished) return;
+      listenFails++;
+      netStatus("通信が切れました。つなぎ直しています…");
+      relistenTimer = setTimeout(() => {
+        if (session && session.code === code && !session.finished) listen(code);
+      }, Math.min(15000, 1000 * 2 ** Math.min(4, listenFails - 1)));
+    };
     unsubscribe = window.fbOnSnapshot(
       ref(code),
       (snapshot) => {
         if (!session || session.code !== code || uid() !== session.id) return;
+        if (listenFails) {
+          listenFails = 0;
+          netStatus("");
+        }
         if (!snapshot.exists()) {
           status("部屋が見つかりません。");
           stop();
@@ -689,13 +760,20 @@
         }
         opponent();
       },
-      () => {
-        status(
-          "接続できません。回答記録は保持しています。終了後に再確認できます。",
-        );
-      },
+      lost,
     );
   }
+  // Back online (the phone left a tunnel, Wi-Fi came back): the room's updates and the answers not yet sent go at once.
+  addEventListener("online", () => {
+    if (!session || session.solo || session.finished || !session.code) return;
+    listenFails = 0;
+    if (!unsubscribe) listen(session.code);
+    if (session.start && published !== revision) {
+      clearTimeout(pushTimer);
+      pushTimer = null;
+      schedulePush(session, 0);
+    }
+  });
 
   // Callouts float over the screen without blocking taps. They use the Web Animations API,
   // which keeps working where page-wide CSS animation is switched off for stability on iOS.
@@ -1099,7 +1177,16 @@
       } else opponentPortrait(session, id, person);
     }
     dialog.querySelector(".duel-leave").onclick = () => finish(true);
-    dialog.querySelector("[data-duel-next]").onclick = question;
+    // 次の問題: on the click and, in case a phone drops the click, when the finger lifts too (once: only while a miss is
+    // shown, so the second of the two does nothing).
+    const goNext = () => {
+      if (session?.reviewing && Date.now() >= (session.penaltyUntil || 0)) question();
+    };
+    const nextButton = dialog.querySelector("[data-duel-next]");
+    nextButton.onclick = goNext;
+    nextButton.onpointerup = (event) => {
+      if (event.pointerType !== "mouse") goNext();
+    };
     question();
     clearInterval(timer);
     timer = setInterval(tick, 100);
@@ -1431,11 +1518,7 @@
         console.warn("[duel] correction", error);
       }
     }
-    if (!target.solo && !sending)
-      setTimeout(() => {
-        if (session === target && !target.finished)
-          publish(target).catch((error) => status(error.message));
-      }, 250);
+    if (!target.solo) schedulePush(target);
     if (target.answers.length === m.maxAnswers) finish();
   }
   function opponent(scores) {
@@ -1525,12 +1608,60 @@
       session.leader = leader;
     }
   }
+  // 10.268: what keeps the battle going runs first, each part on its own, and the rest of the screen (the clock, the
+  // count-down call-outs, the event strip) after it: before, the 次の問題 button was set again only after the clock and
+  // the call-outs, so an error there left it on 「あと3秒」 for good.
   function tick() {
     if (!session || session.finished) return;
     if (uid() !== session.id) {
       closeScreen();
       return;
     }
+    try {
+      const next = dialog.querySelector("[data-duel-next]");
+      if (next && session.reviewing) {
+        const wait = Math.max(0, Math.ceil(((session.penaltyUntil || 0) - Date.now()) / 1000)),
+          label = wait ? "あと" + wait + "秒" : "次の問題";
+        // 10.268: changed only when it changes. It was written again every 0.1 s; a button whose text is replaced while
+        // it is being tapped can lose the tap (on phones the tap then does nothing).
+        if (next.disabled !== wait > 0) next.disabled = wait > 0;
+        if (next.textContent !== label) next.textContent = label;
+        const correction = dialog.querySelector(".duel-correction");
+        if (correction?.hidden) correction.hidden = false;
+      }
+    } catch (error) {
+      console.warn("[duel] next button", error);
+    }
+    const remain = session.start - Date.now();
+    try {
+      if (remain <= -session.duration) finish();
+    } catch (error) {
+      console.warn("[duel] finish", error);
+    }
+    if (session.finished) return;
+    try {
+      // 10.266, a safety net: a right answer moves on after 180 ms. If that did not happen (anything stopped it), the next
+      // question is shown here; and a question answered but not yet replaced is shown again. The battle never waits for
+      // nothing.
+      if (
+        remain <= 0 &&
+        !session.finished &&
+        session.answers.length < m.maxAnswers &&
+        ((session.answering && Date.now() - (session.answeringAt || 0) > 1500) ||
+          (!session.answering && !session.reviewing && session.shownIndex !== session.answers.length))
+      )
+        question();
+    } catch (error) {
+      console.warn("[duel] safety net", error);
+    }
+    try {
+      tickView();
+    } catch (error) {
+      console.warn("[duel] tick", error);
+    }
+  }
+  function tickView() {
+    if (!session || session.finished) return;
     const remain = session.start - Date.now(),
       duration = session.duration,
       clock = dialog.querySelector(".duel-clock"),
@@ -1581,29 +1712,7 @@
     // throw on a record it cannot validate (e.g. one written by another app
     // version), and a throw there must never leave the button stuck on its
     // penalty countdown for the length of an event.
-    const next = dialog.querySelector("[data-duel-next]");
-    if (next && session.reviewing) {
-      const wait = Math.max(
-        0,
-        Math.ceil(((session.penaltyUntil || 0) - Date.now()) / 1000),
-      );
-      next.disabled = wait > 0;
-      next.textContent = wait ? "あと" + wait + "秒" : "次の問題";
-      // (10.266: the button is always in view while a miss is shown)
-      const correction = dialog.querySelector(".duel-correction");
-      if (correction?.hidden) correction.hidden = false;
-    }
-    // 10.266, a safety net: a right answer moves on after 180 ms. If that did not happen (anything stopped it), the next
-    // question is shown here; and a question answered but not yet replaced is shown again. The battle never waits for
-    // nothing.
-    if (
-      remain <= 0 &&
-      !session.finished &&
-      session.answers.length < m.maxAnswers &&
-      ((session.answering && Date.now() - (session.answeringAt || 0) > 1500) ||
-        (!session.answering && !session.reviewing && session.shownIndex !== session.answers.length))
-    )
-      question();
+    // (the 次の問題 button is set in tick(), before this)
     if (remain <= -duration) finish();
     if (session.finished) return;
     try {
