@@ -1177,7 +1177,16 @@
       } else opponentPortrait(session, id, person);
     }
     dialog.querySelector(".duel-leave").onclick = () => finish(true);
-    dialog.querySelector("[data-duel-next]").onclick = question;
+    // 次の問題: on the click and, in case a phone drops the click, when the finger lifts too (once: only while a miss is
+    // shown, so the second of the two does nothing).
+    const goNext = () => {
+      if (session?.reviewing && Date.now() >= (session.penaltyUntil || 0)) question();
+    };
+    const nextButton = dialog.querySelector("[data-duel-next]");
+    nextButton.onclick = goNext;
+    nextButton.onpointerup = (event) => {
+      if (event.pointerType !== "mouse") goNext();
+    };
     question();
     clearInterval(timer);
     timer = setInterval(tick, 100);
@@ -1611,9 +1620,12 @@
     try {
       const next = dialog.querySelector("[data-duel-next]");
       if (next && session.reviewing) {
-        const wait = Math.max(0, Math.ceil(((session.penaltyUntil || 0) - Date.now()) / 1000));
-        next.disabled = wait > 0;
-        next.textContent = wait ? "あと" + wait + "秒" : "次の問題";
+        const wait = Math.max(0, Math.ceil(((session.penaltyUntil || 0) - Date.now()) / 1000)),
+          label = wait ? "あと" + wait + "秒" : "次の問題";
+        // 10.268: changed only when it changes. It was written again every 0.1 s; a button whose text is replaced while
+        // it is being tapped can lose the tap (on phones the tap then does nothing).
+        if (next.disabled !== wait > 0) next.disabled = wait > 0;
+        if (next.textContent !== label) next.textContent = label;
         const correction = dialog.querySelector(".duel-correction");
         if (correction?.hidden) correction.hidden = false;
       }
@@ -1700,18 +1712,7 @@
     // throw on a record it cannot validate (e.g. one written by another app
     // version), and a throw there must never leave the button stuck on its
     // penalty countdown for the length of an event.
-    const next = dialog.querySelector("[data-duel-next]");
-    if (next && session.reviewing) {
-      const wait = Math.max(
-        0,
-        Math.ceil(((session.penaltyUntil || 0) - Date.now()) / 1000),
-      );
-      next.disabled = wait > 0;
-      next.textContent = wait ? "あと" + wait + "秒" : "次の問題";
-      // (10.266: the button is always in view while a miss is shown)
-      const correction = dialog.querySelector(".duel-correction");
-      if (correction?.hidden) correction.hidden = false;
-    }
+    // (the 次の問題 button is set in tick(), before this)
     if (remain <= -duration) finish();
     if (session.finished) return;
     try {
