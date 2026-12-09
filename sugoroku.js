@@ -85,7 +85,7 @@
   const ITEM_SHORT = { dice2: "ダブル", dice3: "トリプル", exact: "ぴったり", guard: "ガード", x2: "倍がけ" };
   const LOG_NAMES = { bingo: "BINGO", jp: "JACKPOT", sjp: "SUPER JACKPOT" };
   const RULES_TEXT = [
-    "賭けは1回100。ログイン中はポイント、ゲストとオフラインは練習チップです。",
+    "賭けは1回100。ログイン中はポイント、ゲストとオフラインは練習チップです。足りないポイントは借金になります。",
     "マスの並びは、STARTを通るたびに入れ替わります。",
     "ルーレットマス：ルーレットで賭けの0.5〜2倍。マイナスはありません。アイテムの枠（アイテムと×1か×2）、DICE・チンチロはそのゲームを1回、●はボール、STOP・連打はミニゲーム。たまにBONUS。",
     "＋（青）マス：ポイントがもらえます。−（赤）マス：ポイントが引かれます。どちらも金額はルーレットで決まります。",
@@ -97,7 +97,7 @@
     "1列そろうと、ルーレットが2回まわります。1つ目は「ビンゴルーレット」で、ビンゴ賞金（700）の1〜10倍。ボール1個につき100×倍が、その列のボールの持ち主に、置いたときの賭け額に応じて配られます（2列同時や自分のボールだけの列のボーナスはここだけ）。ほかの人の分は次に遊んだときに届き、30日で消えます。2つ目は「ビンゴボーナス」で、ジャックポット、スーパージャックポットチャンス、×10〜×50。こちらはそろえた人だけのものです。",
     "STOP：止める回数（1回・2回連続・5回連続）は、始まるときに決まります。回数が多いほど、もらえる額も大きくなります。",
     "連打：10秒間の連打の数 × ルーレットの倍率（×1〜×5）。",
-    "アイテム：ルーレットマスのアイテムの枠に止まるともらえます。ダブルダイス（サイコロ2個）・トリプルダイス（3個）・ぴったり（出目を選ぶ）は振る前に押します。足りないポイントは借金になります。",
+    "アイテム：ルーレットマスのアイテムの枠に止まるともらえます。ダブルダイス（サイコロ2個）・トリプルダイス（3個）・ぴったり（出目を選ぶ）は振る前に押します。",
     "倍がけ：振る前に押すと、この回の増減と、この回で始まるゲームの結果が何倍かになります（倍率は振ったときに決まります）。ボールとアイテムは2倍出ます。ほかのアイテムやガードとはいっしょに使えません。",
     "ガード：マイナスが出たときに使えます。ただし、必ず効くとは限りません。",
     "ジャックポットは、カジノの賭けから貯まります。",
@@ -2137,8 +2137,8 @@
                     : "×" + slot.x + "　+" + fmt(e.amount) + api.unit() + (slot.ball ? "　BALL" : "") + (e.total > e.amount ? "（みんなに " + fmt(e.total - e.amount) + "）" : "");
     box.classList.add("is-done");
     if (slot.next || slot.jackpot || slot.balls || slot.ball || slot.x >= 5) layer.classList.add("is-hotter");
-    // A hidden bonus slot: it reads ×0 for a moment, then the room goes gold and shakes.
-    // (A hidden slot that did not start the bonus reads and pays ×0, like any other ×0.)
+    // A hidden bonus slot: it reads ×1.5 (×0 before 10.270) for a moment, then the room goes gold and shakes.
+    // (A hidden slot that did not start the bonus reads and pays ×1.5, like the other ×1.5 slots.)
     if (slot.kakuhen && e.chance !== false) {
       await wait(900);
       layer.classList.add("is-hot", "is-hotter");

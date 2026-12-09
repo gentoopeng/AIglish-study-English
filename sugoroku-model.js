@@ -132,8 +132,8 @@
       ...N(4), ...N(5), ...N(6), ...N(8), ...N(10), ...N(12), ...N(14), ...N(16), ...N(20),
       { x: 0, balls: 4 }, { x: 0, balls: 4 }, { x: 0, balls: 4 },
     ]),
-    // The hidden 確変 slot starts the 確変 wheel only 1 time in chanceOdds (otherwise it reads and pays ×0 like
-    // the plain ×0 slots): about 1 in 24 of the landings that read ×0, and 1 in about 200 rolls. Rare and big.
+    // The hidden 確変 slot starts the 確変 wheel only 1 time in chanceOdds (otherwise it reads and pays its ×1.5 —
+    // ×0 before 10.270 — like the other ×1.5 slots). Rare and big.
     chanceOdds: 4,
     // The event wheel's four choices, and what each result pays back as multiples of the bet.
     // 10.265: the blackjack slot became STOP five times in a row (owner's request), played as a mini game.
@@ -191,10 +191,11 @@
     // stop / hilo are the normal squares' quick games, paid in multiples of the bet: stop the
     // light in the gold (perfect) or silver (good) part of the bar; say whether the next card is
     // higher or lower. In 早送り they are not played and pay `auto`.
-    // The slots of the bingo wheel besides the jackpot and the super chance (each twice on the wheel).
+    // The slots of the bingo wheel besides the jackpot and the super chance (10 slots in all).
     // (10.262: 暗算 is gone: its slot is a ハズレ.)
     // 10.270 (owner's request): no ハズレ and no mini games on the bingo wheels: ×points instead.
-    wheelParts: { others: [{ x: 10 }, { x: 15 }, { x: 20 }, { x: 15 }, { x: 10 }, { x: 30 }, { x: 50 }] },
+    // (Still 10 slots: the ハズレ became ×20, so the JACKPOT and the super chance stay 1 in 10.)
+    wheelParts: { others: [{ x: 10 }, { x: 15 }, { x: 20 }, { x: 15 }, { x: 10 }, { x: 30 }, { x: 50 }, { x: 20 }] },
     // STOP (10.262): a level is drawn when it starts (70 / 25 / 5 in 100): stop once, twice in a row or five times in a
     // row; cleared it pays levels[n] times the bet, a miss pays nothing. (The old perfect / good / miss still settle.)
     games: { stop: { pay: { perfect: 2, good: 0.75, miss: 0, clear: 0 }, levels: { 1: 1.25, 2: 2, 5: 10 }, odds: [[1, 70], [2, 25], [5, 5]], auto: 0.5, seconds: 5 }, hilo: { pay: { win: 1.25, tie: 10, lose: 0 }, auto: 0.5 }, timer: { target: 10, max: 1000, per: 5 }, tap: { seconds: 10, per: 10, max: 100 }, tapex: { seconds: 10, per: 15, max: 100 }, rush: { seconds: 10, max: 100, rates: [1, 2, 3, 4, 5] }, dice: { count: 3, per: 50 }, math: { easy: { seconds: 15, prize: 600 }, normal: { seconds: 15, prize: 1000 }, hard: { seconds: 30, prize: 3000 } } },
@@ -360,6 +361,9 @@
     if ("xm" in out && !okXm(out.xm)) delete out.xm;
     if ("level" in out && !okLevel(out.level)) delete out.level;
     if ("rate" in out && !RULES.games.rush.rates.includes(out.rate)) delete out.rate;
+    // (10.270: the bet and the multiple too — a save is not trusted: a mult of a million would pay a million times)
+    if ("bet" in out && ![50, 100, 200].includes(out.bet)) out.bet = 100;
+    if ("mult" in out && ![1, 1.5, 2].includes(out.mult)) out.mult = 1;
     return out;
   };
   function upgrade(state) {

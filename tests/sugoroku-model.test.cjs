@@ -72,11 +72,11 @@ test("the board, card and wheels have the agreed shape", () => {
   assert.equal(prizeWheel.length, 10);
   assert.deepEqual(prizeWheel.map((x) => x.x).sort((a, b) => a - b), [1, 1, 1, 1, 1, 2, 2, 3, 5, 10]);
   assert.ok(prizeWheel.filter((x) => x.x === 1).length > prizeWheel.filter((x) => x.x === 10).length, "the small multiples come up more");
-  // The bonus roulette (the finisher's alone): 9 slots – the JACKPOT, the super chance, and multiples of the bet
-  // (10.270: no ハズレ and no mini games).
+  // The bonus roulette (the finisher's alone): 10 slots – the JACKPOT, the super chance, and multiples of the bet
+  // (10.270: no ハズレ and no mini games; still 10 slots, so the JACKPOT stays 1 in 10).
   const bingo = S.RULES.wheels.bingo;
-  assert.equal(bingo.length, 9);
-  assert.deepEqual(bingo.filter((x) => x.x).map((x) => x.x).sort((a, b) => a - b), [10, 10, 15, 15, 20, 30, 50]);
+  assert.equal(bingo.length, 10);
+  assert.deepEqual(bingo.filter((x) => x.x).map((x) => x.x).sort((a, b) => a - b), [10, 10, 15, 15, 20, 20, 30, 50]);
   assert.equal(bingo.filter((x) => x.game || x.miss).length, 0);
   assert.equal(bingo.filter((x) => x.jackpot === "jp").length, 1, "one JACKPOT slot");
   assert.equal(bingo.filter((x) => x.next === "sjp").length, 1);
@@ -1083,6 +1083,10 @@ test("連打 on the normal wheel: its rate (×1–5) is drawn on landing and the
     assert.equal(S.settleBonus(out.state, 500).gain, 100 * rate, "at most 100 taps");
     assert.equal(S.settleBonus(out.state, null).gain, 0, "left: nothing");
   }
+  // A save's bet and multiple that are not the rules' own are set back (a save is not trusted, 10.270).
+  const forged = S.upgrade({ v: 3, pos: 0, stake: 0, laps: 0, rolls: 0, bet: 0, won: 0, balls: 0, bonus: [{ game: "rush", mult: 1e6, bet: 1e6, rate: 5 }], pending: { game: "dice", bet: 100, mult: 7 } });
+  assert.deepEqual([forged.bonus[0].mult, forged.bonus[0].bet], [1, 100]);
+  assert.equal(S.settleBonus(forged, 100).gain, 500);
   // A rate that is not one of the rules' own is dropped from a save (then ×1).
   const up = S.upgrade({ v: 3, pos: 0, stake: 0, laps: 0, rolls: 0, bet: 0, won: 0, balls: 0, bonus: [{ game: "rush", mult: 1, bet: 100, rate: 9 }] });
   assert.equal("rate" in up.bonus[0], false);
