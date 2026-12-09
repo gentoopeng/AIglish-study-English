@@ -54,9 +54,12 @@
   const GAME = (game, n = 1) => Array(n).fill({ x: 0, game });
   const EVENT = (event) => [{ x: 0, event }];
   // (A second kind of ×0 so the wheel can be laid out without equal slots side by side.)
-  const KAKU = (n = 1) => Array(n).fill({ x: 0, kakuhen: true });
+  // (10.270: it reads and pays ×1.5, as there are no ×0 slots any more.)
+  const KAKU = (n = 1) => Array(n).fill({ x: 1.5, kakuhen: true });
   // A normal-wheel slot that spins the item wheel.
   const ITEM = (n = 1) => Array(n).fill({ x: 0, item: true });
+  // 10.270: an item on the normal wheel itself (no item wheel): the item, and the bet × x besides.
+  const ITEMS = (x) => ["dice2", "dice3", "exact", "guard", "x2"].map((id) => ({ x, give: id }));
   const GET = (item, n = 1) => Array(n).fill({ item });
   const RULES = {
     // The bet of a roll: 50, 100 or 200. Every payout is a multiple of it, so nothing is better value at one
@@ -68,8 +71,8 @@
     boardCounts: { n: 30, E: 5, A: 14, X: 1, B: 28, R: 20, H: 1 },
     board: "",
     // Blue and red squares (10.262): a reel of points, any whole number in [min, max] (for a bet of 100; scaled by the bet).
-    blue: { min: 100, max: 500, curve: 2 },
-    red: { min: 50, max: 150 },
+    blue: { min: 200, max: 500, curve: 2 },
+    red: { min: 100, max: 250 },
     // Every ball pays this many times the bet, on a closed number or an open one (10.262; before: 0 / missPay).
     ballPay: 1,
     // The ball gauge: each ball on an already open number adds 1; at gaugeMax the next ball is a closed number.
@@ -98,10 +101,11 @@
         // games and the balls are the big ones). The plain slots are mostly plus, because the wheel as a whole (what the
         // ITEM, ball, STOP, ハイ＆ロー, card-game and 確変 slots are worth included) has to pay back about 0.90 of the bet
         // (see the test "pays back about 0.90"). It was 0.95 with five ×2 slots more: players won too much, so two ×2 became ×1.5. 10.115: the games are now valued at a 65% win rate (players do win about that often), which lifted the wheel to about 0.985, so one ×1.5 slot became −2.
-        ...N(-2, 5), ...N(-1), ...N(0, 2), ...ITEM(5),
-        ...N(1, 2), ...N(1.5, 7), ...N(2, 5),
-        // 10.262: the blackjack slots became ×1 and the ハイ＆ロー slots ×0.5 (about what they were worth).
-        ...BALL(0, 2), ...GAME("stop", 2), ...N(0.5, 2), ...N(1, 2), ...EVENT("dice"), ...EVENT("dice"), ...EVENT("chinchiro"), ...EVENT("chinchiro"),
+        // 10.270 (owner's request): no minus, ×0 or ×1 slots; the item wheel is gone and each item is on this wheel
+        // twice, once with ×1 and once with ×2; and 連打 (tap for 10 seconds, the taps × a 1–5 wheel).
+        ...ITEMS(1), ...ITEMS(2),
+        ...N(1.5, 7), ...N(2, 5),
+        ...BALL(0, 2), ...GAME("stop", 2), ...GAME("rush", 2), ...N(0.5, 2), ...EVENT("dice"), ...EVENT("dice"), ...EVENT("chinchiro"), ...EVENT("chinchiro"),
       ]),
     },
     // Items: held as a count of each (itemMax in all). They are not sold. The item wheel decides
@@ -177,7 +181,7 @@
       prize: spread([{ x: 1 }, { x: 1 }, { x: 1 }, { x: 1 }, { x: 1 }, { x: 2 }, { x: 2 }, { x: 3 }, { x: 5 }, { x: 10 }]),
       bingo: null, // (see bingoWheel)
       // (10.262: one SUPER JACKPOT slot, the other a ハズレ.)
-      sjp: [{ jackpot: "sjp" }, { jackpot: "jp" }, { game: "tapex" }, { miss: true }, { back: true }],
+      sjp: [{ jackpot: "sjp" }, { jackpot: "jp" }, { x: 20 }, { x: 30 }, { back: true }],
     },
     // Mini games, scored in points (multiplied like the line's other prizes):
     // timer – stop at 10 seconds: 1,000 less 5 for every 0.01 s off; tap / tapex – taps in 10
@@ -189,10 +193,11 @@
     // higher or lower. In 早送り they are not played and pay `auto`.
     // The slots of the bingo wheel besides the jackpot and the super chance (each twice on the wheel).
     // (10.262: 暗算 is gone: its slot is a ハズレ.)
-    wheelParts: { others: [{ game: "timer" }, { game: "tap" }, { game: "dice" }, { miss: true }, { x: 10 }, { x: 30 }, { x: 50 }] },
+    // 10.270 (owner's request): no ハズレ and no mini games on the bingo wheels: ×points instead.
+    wheelParts: { others: [{ x: 10 }, { x: 15 }, { x: 20 }, { x: 15 }, { x: 10 }, { x: 30 }, { x: 50 }] },
     // STOP (10.262): a level is drawn when it starts (70 / 25 / 5 in 100): stop once, twice in a row or five times in a
     // row; cleared it pays levels[n] times the bet, a miss pays nothing. (The old perfect / good / miss still settle.)
-    games: { stop: { pay: { perfect: 2, good: 0.75, miss: 0, clear: 0 }, levels: { 1: 1.25, 2: 2, 5: 10 }, odds: [[1, 70], [2, 25], [5, 5]], auto: 0.5, seconds: 5 }, hilo: { pay: { win: 1.25, tie: 10, lose: 0 }, auto: 0.5 }, timer: { target: 10, max: 1000, per: 5 }, tap: { seconds: 10, per: 10, max: 100 }, tapex: { seconds: 10, per: 15, max: 100 }, dice: { count: 3, per: 50 }, math: { easy: { seconds: 15, prize: 600 }, normal: { seconds: 15, prize: 1000 }, hard: { seconds: 30, prize: 3000 } } },
+    games: { stop: { pay: { perfect: 2, good: 0.75, miss: 0, clear: 0 }, levels: { 1: 1.25, 2: 2, 5: 10 }, odds: [[1, 70], [2, 25], [5, 5]], auto: 0.5, seconds: 5 }, hilo: { pay: { win: 1.25, tie: 10, lose: 0 }, auto: 0.5 }, timer: { target: 10, max: 1000, per: 5 }, tap: { seconds: 10, per: 10, max: 100 }, tapex: { seconds: 10, per: 15, max: 100 }, rush: { seconds: 10, max: 100, rates: [1, 2, 3, 4, 5] }, dice: { count: 3, per: 50 }, math: { easy: { seconds: 15, prize: 600 }, normal: { seconds: 15, prize: 1000 }, hard: { seconds: 30, prize: 3000 } } },
   };
   RULES.normal[50] = RULES.normal[200] = RULES.normal[100];
   // The bonus roulette after the prize roulette: 10 slots, the finisher's alone (no line bonus on it).
@@ -200,7 +205,7 @@
   function bingoWheel(cost) {
     const others = RULES.wheelParts.others,
       // (10.262: one JACKPOT slot, the other a ハズレ.)
-      list = [{ jackpot: "jp" }, { miss: true }, { next: "sjp" }];
+      list = [{ jackpot: "jp" }, { next: "sjp" }];
     for (const o of others) list.push(o.x ? { x: o.x } : o.miss ? { miss: true } : { ...o, boost: RULES.bingoGameBoost });
     return spread(list);
   }
@@ -354,6 +359,7 @@
     const out = { ...g };
     if ("xm" in out && !okXm(out.xm)) delete out.xm;
     if ("level" in out && !okLevel(out.level)) delete out.level;
+    if ("rate" in out && !RULES.games.rush.rates.includes(out.rate)) delete out.rate;
     return out;
   };
   function upgrade(state) {
@@ -513,6 +519,8 @@
     const g = RULES.games[game],
       scale = bet / 100;
     if (game === "timer") return Number.isFinite(Number(done)) ? money(Math.max(0, g.max - Math.round(Math.abs(Number(done) - g.target) * 100) * g.per) * scale) : 0;
+    // 連打 of the normal wheel (10.270): the taps × the rate its wheel stopped on, in points (for a bet of 100).
+    if (game === "rush") return money(Math.min(g.max, Math.max(0, Math.floor(Number(done) || 0))) * (RULES.games.rush.rates.includes(level) ? level : 1) * scale);
     if (game === "tap" || game === "tapex") return money(Math.min(g.max, Math.max(0, Math.floor(Number(done) || 0))) * g.per * scale);
     // dice: the sum of the three dice (3 to 18); math: the level that was answered right (true = the old 500).
     if (game === "dice") return money(Math.min(6 * g.count, Math.max(0, Math.floor(Number(done) || 0))) * g.per * scale);
@@ -549,7 +557,7 @@
     if (!before.bonus?.length) throw Error("no bonus");
     const state = clone(before),
       [game, ...rest] = state.bonus,
-      score = done === null ? 0 : gameScore(game.game, done, game.bet || 100, game.level || 1),
+      score = done === null ? 0 : gameScore(game.game, done, game.bet || 100, game.game === "rush" ? game.rate : game.level || 1),
       gain = bonusGain(game, score);
     state.bonus = rest;
     state.won += gain;
@@ -756,13 +764,23 @@
       spin.amount = amount;
       gain += amount;
       if (slot.item) gain += spinItem(state, random, events, cost, dbl);
+      // 10.270: an item on the wheel itself (×2 under 倍がけ).
+      if (slot.give)
+        for (let k = 0; k < dbl; k++) {
+          const entry = { t: "itemGet", id: slot.give, amount: 0, wheel: true };
+          if (state.items.length < RULES.itemMax) state.items.push(slot.give);
+          else entry.full = true;
+          events.push(entry);
+        }
       if (slot.ball) gain += balls(dbl);
       if (slot.kakuhen) spin.chance = random(RULES.chanceOdds) === 0;
       if (slot.kakuhen && spin.chance) gain += spinKakuhen(state, card, me, random, events, cost, runBalls);
       if (slot.game) {
         // 倍がけ used on this roll doubles the game's result (settleBonus), not only this roll's pay.
         // STOP (10.262): its level is drawn now (once, twice or five times in a row).
-        let level;
+        let level, rate;
+        // 連打 (10.270): its rate (×1–5) is drawn now, and shown on its own wheel when the game starts.
+        if (slot.game === "rush") rate = RULES.games.rush.rates[random(RULES.games.rush.rates.length)];
         if (slot.game === "stop") {
           let r = random(100);
           for (const [l, w] of RULES.games.stop.odds) {
@@ -773,8 +791,8 @@
             r -= w;
           }
         }
-        state.bonus = (state.bonus || []).concat([{ game: slot.game, mult: 1, bet: cost, ...(level ? { level } : {}), ...(picked.x2 ? { x2: true, xm: mult } : {}) }]);
-        events.push({ t: "bonus", game: slot.game, mult: 1, ...(level ? { level } : {}) });
+        state.bonus = (state.bonus || []).concat([{ game: slot.game, mult: 1, bet: cost, ...(level ? { level } : {}), ...(rate ? { rate } : {}), ...(picked.x2 ? { x2: true, xm: mult } : {}) }]);
+        events.push({ t: "bonus", game: slot.game, mult: 1, ...(level ? { level } : {}), ...(rate ? { rate } : {}) });
       }
       if (slot.event) {
         // A plain game for the bet: a win pays as the game does, a loss takes the bet, no ball.

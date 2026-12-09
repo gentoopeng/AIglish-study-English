@@ -298,10 +298,10 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     assert.match(await testGame.locator(".sg-testbanner").innerText(), /テスト版[\s\S]*練習チップ/);
     assert.match(await testGame.locator("[data-cs-balance]").innerText(), /枚$/);
     const walletBefore = await page.evaluate(() => JSON.stringify(window.__wallet["users/casino-a/learningPoints/main"]));
-    // (A roll that lands on a plain ×0 slot, so no game or wheel stays on the screen.)
+    // (A roll that lands on a plain ×0.5 slot (10.270: no ×0), so no game or wheel stays on the screen.)
     await page.evaluate(() => {
       const S = window.SugorokuModel,
-        q = [0, S.RULES.normal[100].findIndex((x) => x.x === 0 && !x.ball && !x.game && !x.event && !x.kakuhen && !x.item)],
+        q = [0, S.RULES.normal[100].findIndex((x) => x.x === 0.5)],
         real = crypto.getRandomValues.bind(crypto);
       crypto.getRandomValues = (a) => (q.length ? ((a[0] = q.shift()), a) : real(a));
       document.querySelector("[data-sg-roll]").click();
@@ -340,7 +340,7 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     await sg.locator("[data-sg-roll]").waitFor();
     await page.evaluate(() => {
       const S = window.SugorokuModel,
-        q = [0, S.RULES.normal[100].findIndex((x) => x.x === 0 && !x.ball && !x.game && !x.event && !x.kakuhen && !x.item)],
+        q = [0, S.RULES.normal[100].findIndex((x) => x.x === 0.5)],
         real = crypto.getRandomValues.bind(crypto);
       crypto.getRandomValues = (a) => (q.length ? ((a[0] = q.shift()), a) : real(a));
       // Pressed in the same step, so nothing running in the background takes the fixed draws.
@@ -350,22 +350,22 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     await page.waitForFunction(() => !document.querySelector(".cs-body.is-spinning"));
     // The roll shows in the balance at once, but its wallet move waits with the others (one
     // write every 20 seconds at most), here until the game closes.
-    assert.equal(await page.evaluate(() => window.Casino.balance()), 140);
+    assert.equal(await page.evaluate(() => window.Casino.balance()), 190, "(10.270: the ×0.5 slot gives 50 back)");
     assert.equal(await page.evaluate(() => window.__wallet["users/casino-a/learningPoints/main"].balance), 240);
     assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem("aiglish_sugoroku_casino-a"))).rolls, 1);
     await sg.getByRole("button", { name: "すごろくビンゴを閉じる" }).click();
-    await page.waitForFunction(() => window.__wallet["users/casino-a/learningPoints/main"].balance === 140);
-    assert.equal(await page.evaluate(() => window.StudyPoints.balance()), 140);
+    await page.waitForFunction(() => window.__wallet["users/casino-a/learningPoints/main"].balance === 190);
+    assert.equal(await page.evaluate(() => window.StudyPoints.balance()), 190);
     const sgKeys = await page.evaluate(() => Object.keys(window.__wallet["users/casino-a/learningPoints/main"].poker));
     assert.equal(sgKeys.length, keysBefore + 1);
     assert.ok(sgKeys.some((k) => /^casino:sugoroku:batch:/.test(k)));
     assert.equal(await page.evaluate(() => localStorage.getItem("aiglish_casino_batch_casino-a")), null);
     await page.waitForFunction(() => Number(localStorage.getItem("aiglish_casino_jackpot_pending")) + (window.__wallet["shared/casino_jackpot"]?.bet || 0) === 160);
-    assert.equal(await tab.locator("[data-casino-balance]").innerText(), "140pt");
+    assert.equal(await tab.locator("[data-casino-balance]").innerText(), "190pt");
     // The casino's wins and losses are kept with the wallet, one line per game in a row (the
     // two poker hands, −10 and +10, make one line of ±0), and show in the points history.
     const log = await page.evaluate(() => window.__wallet["users/casino-a/learningPoints/main"].casinoLog.map((e) => [e.g, e.d, e.n]));
-    assert.deepEqual(log, [["blackjack", -60, 1], ["poker", 0, 2], ["sugoroku", -100, 1]]);
+    assert.deepEqual(log, [["blackjack", -60, 1], ["poker", 0, 2], ["sugoroku", -50, 1]]);
     assert.deepEqual(await page.evaluate(() => window.Poker.casinoLog().map((e) => e.g)), ["blackjack", "poker", "sugoroku"]);
     // Lifetime totals per game (for the ranking): the blackjack round was one 60pt bet and no payout
     // (net -60, one play); the poker lines settled here carried no bet; すごろくビンゴ's totals come
@@ -374,18 +374,18 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     const stats = await page.evaluate(() => window.__wallet["users/casino-a/learningPoints/main"].casinoStats);
     assert.deepEqual(stats.blackjack, { b: 60, n: -60, p: 1 });
     assert.deepEqual(stats.poker, { b: 0, n: 0, p: 0 });
-    assert.deepEqual([stats.sugoroku.b, stats.sugoroku.n, stats.sugoroku.p], [100, -100, 1]);
+    assert.deepEqual([stats.sugoroku.b, stats.sugoroku.n, stats.sugoroku.p], [100, -50, 1]);
     assert.equal(stats.roulette, undefined);
     assert.deepEqual(await page.evaluate(() => window.__wallet["users/casino-a"].casinoStatsV1), stats);
     assert.deepEqual(await page.evaluate(() => window.Poker.casinoStats()), stats);
     await page.evaluate(() => window.openStudyPoints());
     const casinoRows = page.locator(".study-points-dialog .points-history li.is-casino");
     assert.equal(await casinoRows.count(), 3);
-    assert.match(await casinoRows.first().innerText(), /すごろくビンゴ[\s\S]*カジノ[\s\S]*−100pt/);
+    assert.match(await casinoRows.first().innerText(), /すごろくビンゴ[\s\S]*カジノ[\s\S]*−50pt/);
     assert.match(await casinoRows.nth(1).innerText(), /ポーカー[\s\S]*2回分[\s\S]*±0pt/);
     await page.getByRole("button", { name: "ポイントを閉じる" }).click();
     // The same game on the same day is one line, however the lines were split in the record
-    // (here more すごろくビンゴ lines with a ルーレット line between): 7 plays, −100 − 300 + 120.
+    // (here more すごろくビンゴ lines with a ルーレット line between): 7 plays, −50 − 300 + 120 (10.270: the first roll lost 50).
     await page.evaluate(() => {
       const key = "aiglish_casino_log_casino-a",
         log = JSON.parse(localStorage.getItem(key) || "[]"),
@@ -396,7 +396,7 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
       window.openStudyPoints();
     });
     assert.equal(await casinoRows.count(), 4);
-    assert.match(await casinoRows.filter({ hasText: "すごろくビンゴ" }).first().innerText(), /7回分[\s\S]*−280pt/);
+    assert.match(await casinoRows.filter({ hasText: "すごろくビンゴ" }).first().innerText(), /7回分[\s\S]*−230pt/);
     assert.equal(await casinoRows.filter({ hasText: "すごろくビンゴ" }).count(), 1);
     await page.getByRole("button", { name: "ポイントを閉じる" }).click();
     await page.evaluate(() => localStorage.setItem("aiglish_casino_log_casino-a", window.__logBefore));

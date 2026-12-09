@@ -76,25 +76,28 @@
     }
     return icon;
   }
-  const WHEEL_NAMES = { lapballs: "START BALL", item: "ITEM ROULETTE", event: "EVENT", accident: "ACCIDENT", prize: "BINGO ROULETTE", bingo: "BINGO BONUS", sjp: "SUPER JACKPOT CHANCE", kakuhen: "BONUS", special: "SPECIAL BALL", super: "SUPER ACCIDENT" };
+  const WHEEL_NAMES = { rush: "連打 RATE", lapballs: "START BALL", item: "ITEM ROULETTE", event: "EVENT", accident: "ACCIDENT", prize: "BINGO ROULETTE", bingo: "BINGO BONUS", sjp: "SUPER JACKPOT CHANCE", kakuhen: "BONUS", special: "SPECIAL BALL", super: "SUPER ACCIDENT" };
   const HOT = new Set(["prize", "bingo", "sjp", "kakuhen", "special"]);
-  const MINI = { timer: "10秒ぴったり", tap: "連打", tapex: "連打EX", dice: "サイコロ", math: "暗算", stop: "ストップ", hilo: "ハイ＆ロー" };
+  const MINI = { timer: "10秒ぴったり", tap: "連打", tapex: "連打EX", dice: "サイコロ", math: "暗算", stop: "ストップ", hilo: "ハイ＆ロー", rush: "連打" };
   // The normal squares' quick games (paid in multiples of the bet, in the wallet's unit).
-  const QUICK_GAMES = new Set(["stop", "hilo"]);
+  const QUICK_GAMES = new Set(["stop", "hilo", "rush"]);
+  // 10.270: the items on the normal wheel, short names for its narrow slices.
+  const ITEM_SHORT = { dice2: "ダブル", dice3: "トリプル", exact: "ぴったり", guard: "ガード", x2: "倍がけ" };
   const LOG_NAMES = { bingo: "BINGO", jp: "JACKPOT", sjp: "SUPER JACKPOT" };
   const RULES_TEXT = [
     "賭けは1回100。ログイン中はポイント、ゲストとオフラインは練習チップです。",
     "マスの並びは、STARTを通るたびに入れ替わります。",
-    "ルーレットマス：ルーレット（−2〜+2倍）。DICE・チンチロはそのゲームを1回、●はボール、STOPはミニゲーム。たまにBONUS。足りないポイントは借金になります。",
+    "ルーレットマス：ルーレットで賭けの0.5〜2倍。マイナスはありません。アイテムの枠（アイテムと×1か×2）、DICE・チンチロはそのゲームを1回、●はボール、STOP・連打はミニゲーム。たまにBONUS。",
     "＋（青）マス：ポイントがもらえます。−（赤）マス：ポイントが引かれます。どちらも金額はルーレットで決まります。",
     "★：ラッキールーレット。ストップ5連続チャレンジ・ダイスポーカー・チンチロ・確定ボールのどれか。ダイスポーカーとチンチロはカジノと同じルールで、勝つと配当とボール、引き分けは賭けが戻ります。",
     "！：赤いルーレット。何倍かが引かれる、3マス戻る、STARTに戻るなど。！！：盤面に1つ。踏むと大事故かも。↩：盤面に1つ。STARTに戻ります（ガードは使えません）。",
     "STARTを通ると、ルーレットで決まった数（1〜5個）のボールが出ます。",
     "ビンゴカードは2枚で全員共通（左右にスワイプ）。ボールは1〜99の抽選で、1個出るたびに100もらえます。空いた番号なら自分のボールが入ります。★の数字はスペシャルルーレット。",
     "ボールゲージ：もう開いている番号が出ると1つたまります。10たまると、次のボールは必ず空いている番号に入ります。",
-    "1列そろうと、ルーレットが2回まわります。1つ目は「ビンゴルーレット」で、ビンゴ賞金（700）の1〜10倍。ボール1個につき100×倍が、その列のボールの持ち主に、置いたときの賭け額に応じて配られます（2列同時や自分のボールだけの列のボーナスはここだけ）。ほかの人の分は次に遊んだときに届き、30日で消えます。2つ目は「ビンゴボーナス」で、ジャックポット、スーパージャックポットチャンス、ミニゲーム、×10・×30・×50など。こちらはそろえた人だけのものです。",
+    "1列そろうと、ルーレットが2回まわります。1つ目は「ビンゴルーレット」で、ビンゴ賞金（700）の1〜10倍。ボール1個につき100×倍が、その列のボールの持ち主に、置いたときの賭け額に応じて配られます（2列同時や自分のボールだけの列のボーナスはここだけ）。ほかの人の分は次に遊んだときに届き、30日で消えます。2つ目は「ビンゴボーナス」で、ジャックポット、スーパージャックポットチャンス、×10〜×50。こちらはそろえた人だけのものです。",
     "STOP：止める回数（1回・2回連続・5回連続）は、始まるときに決まります。回数が多いほど、もらえる額も大きくなります。",
-    "アイテム：ITEMのルーレットで1個（ガードと倍がけの2個の枠、ハズレも）と150pt。ダブルダイス（サイコロ2個）・トリプルダイス（3個）・ぴったり（出目を選ぶ）は振る前に押します。",
+    "連打：10秒間の連打の数 × ルーレットの倍率（×1〜×5）。",
+    "アイテム：ルーレットマスのアイテムの枠に止まるともらえます。ダブルダイス（サイコロ2個）・トリプルダイス（3個）・ぴったり（出目を選ぶ）は振る前に押します。足りないポイントは借金になります。",
     "倍がけ：振る前に押すと、この回の増減と、この回で始まるゲームの結果が何倍かになります（倍率は振ったときに決まります）。ボールとアイテムは2倍出ます。ほかのアイテムやガードとはいっしょに使えません。",
     "ガード：マイナスが出たときに使えます。ただし、必ず効くとは限りません。",
     "ジャックポットは、カジノの賭けから貯まります。",
@@ -1944,7 +1947,10 @@
     if (wheel === "lapballs") return slot >= 4 ? "gold" : slot >= 3 ? "champagne" : slot >= 2 ? "high" : "mid";
     if (wheel === "super") return slot.lucky ? "gold" : slot.take >= 10 ? "worst" : slot.take || slot.resetBalls || slot.resetItems ? "bad" : "safe";
     if (wheel === "accident") return slot.super ? "worst" : slot.give ? (slot.give >= 5 ? "gold" : "high") : slot.start ? "worst" : slot.back ? "bad" : slot.take >= 4 ? "worst" : slot.take ? "bad" : "safe";
-    if (slot.kakuhen) return "zero";
+    // (10.270: it reads ×1.5 now, so it looks like the other ×1.5 slots)
+    if (slot.kakuhen) return "high";
+    if (wheel === "rush") return slot >= 5 ? "gold" : slot >= 4 ? "champagne" : slot >= 3 ? "high" : "mid";
+    if (slot.give) return slot.x >= 2 ? "gold" : "champagne";
     if (wheel === "item") return slot.miss ? "zero" : slot.twice ? "gold" : slot.item === "ball" ? "gold" : slot.item === "exact" ? "champagne" : "high";
     if (slot.item === true) return "gold";
     if (wheel === "prize") return slot.x >= 5 ? "gold" : slot.x >= 3 ? "champagne" : slot.x >= 2 ? "high" : "mid";
@@ -1962,15 +1968,17 @@
     if (wheel === "lapballs") return "●×" + slot;
     if (wheel === "super") return slot.lucky ? "LUCKY" : slot.resetBalls ? "ボール消" : slot.resetItems ? "アイテム消" : slot.take ? "−×" + slot.take : "SAFE";
     if (wheel === "accident") return slot.super ? "!!" : slot.give ? "+×" + slot.give : slot.start ? "START" : slot.back ? "−" + slot.back + "マス" : slot.take ? "−×" + slot.take : "SAFE";
-    // Looks like any ×0 slot: the player finds out when the bonus effect starts.
-    if (slot.kakuhen) return "×0";
+    // Looks like any ×1.5 slot (×0 before 10.270): the player finds out when the bonus effect starts.
+    if (slot.kakuhen) return "×1.5";
+    if (wheel === "rush") return "×" + slot;
+    if (slot.give) return ITEM_SHORT[slot.give] + "×" + slot.x;
     if (wheel === "item") return slot.miss ? "ハズレ" : slot.twice ? "2個" : ITEM_INFO[slot.item].n;
     if (slot.item === true) return "ITEM";
     if (slot.balls) return "●×" + slot.balls;
     if (slot.ball) return "●×1";
     if (slot.next) return "SJP";
     if (slot.jackpot) return slot.jackpot === "jp" ? "JACKPOT" : "SUPER";
-    if (slot.game) return { timer: "10秒", tap: "連打", tapex: "連打EX", dice: "サイコロ", math: "暗算", stop: "STOP", hilo: "H&L" }[slot.game];
+    if (slot.game) return { timer: "10秒", tap: "連打", tapex: "連打EX", dice: "サイコロ", math: "暗算", stop: "STOP", hilo: "H&L", rush: "連打" }[slot.game];
     if (slot.event) return { blackjack: "BJ", dice: "DICE", chinchiro: "チンチロ" }[slot.event];
     if (slot.miss) return "ハズレ";
     if (slot.back) return "もう一回";
@@ -2050,10 +2058,10 @@
     if (e.mult > 1 && e.wheel === "prize") box.append(node("p", "sg-wheel-base", "列のボーナス ×" + Math.round(e.mult * 100) / 100));
     layer.replaceChildren(box);
     const n = e.slots.length,
-      turns = { lapballs: 4, normal: 4, event: 4, accident: 4, super: 5, prize: 4, bingo: 5, jp: 6, sjp: 7, kakuhen: 5, special: 5, item: 4 }[e.wheel],
+      turns = { rush: 4, lapballs: 4, normal: 4, event: 4, accident: 4, super: 5, prize: 4, bingo: 5, jp: 6, sjp: 7, kakuhen: 5, special: 5, item: 4 }[e.wheel],
       jitter = (random(60) - 30) / 100,
       angle = turns * 360 - ((e.index + 0.5 + jitter * 0.8) * 360) / n;
-    const full = { lapballs: 1800, normal: 1700, event: 2000, accident: 2000, super: 2600, prize: 2800, bingo: 3000, jp: 3800, sjp: 4600, kakuhen: 3200, special: 3200, item: 2200 }[e.wheel],
+    const full = { rush: 2000, lapballs: 1800, normal: 1700, event: 2000, accident: 2000, super: 2600, prize: 2800, bingo: 3000, jp: 3800, sjp: 4600, kakuhen: 3200, special: 3200, item: 2200 }[e.wheel],
       time = full * pace();
     box.classList.add("is-spinning");
     disc.style.transition = time ? "transform " + time + "ms cubic-bezier(.15,.6,.1,1)" : "none";
@@ -2088,6 +2096,10 @@
                 : "セーフ"
           : e.wheel === "lapballs"
             ? "ボール " + slot + "個！"
+          : e.wheel === "rush"
+            ? "連打数 ×" + slot + "！"
+          : slot.give
+            ? ITEM_INFO[slot.give].n + " ゲット！　+" + fmt(e.amount) + api.unit()
           : e.wheel === "item"
             ? slot.miss ? "ハズレ" : slot.twice ? slot.items.map((id) => ITEM_INFO[id].n).join("と") + "！" : ITEM_INFO[slot.item].n
           : e.wheel === "prize"
@@ -2407,6 +2419,7 @@
     timer: "心の中で10秒数えて、ちょうどでストップ。表示は3秒で消えます。1,000点から、0.01秒ずれるごとに5点減ります。",
     tap: "10秒間、できるだけ連打。1回10点（100回まで）。",
     tapex: "10秒間、できるだけ連打。1回15点（100回まで）。",
+    rush: "10秒間、できるだけ連打。連打した数 × ルーレットの倍率（×1〜×5）がもらえます（100回まで）。",
     dice: "サイコロ3個の合計×50点。",
     math: "むずかしさを選んで、時間内に答えます。正解で、かんたん600点・ふつう1,000点・むずかしい3,000点（むずかしいは30秒）。",
     stop: "動く光を、金色のところで止めます。決められた回数を続けて成功すると賞金。1回でも外すと0です（1回5秒まで）。",
@@ -2421,7 +2434,16 @@
           box.append(node("p", "sg-game-line", "途中でやめたので0点です。"));
           finish(null);
         });
-      } else done = await miniShell(item, (box, finish) => miniGame(item, box, finish));
+      } else {
+        // 連打 (10.270): its rate wheel first (the rate was drawn when the square was landed on).
+        if (item.game === "rush" && S.RULES.games.rush.rates.includes(item.rate)) {
+          view.busy = true;
+          const rates = S.RULES.games.rush.rates;
+          await wheel({ t: "wheel", wheel: "rush", slots: rates, index: rates.indexOf(item.rate), base: item.bet || 100 });
+          if (!view) return;
+        }
+        done = await miniShell(item, (box, finish) => miniGame(item, box, finish));
+      }
       const out = S.settleBonus(view.state, done);
       view.state = out.state;
       save(out.state);
@@ -2441,7 +2463,7 @@
       view.busy = true;
       hud();
       const box = node("div", "sg-game sg-mini");
-      box.append(node("p", "sg-wheel-title", MINI[item.game] + (item.mult > 1 ? "　×" + item.mult : "") + (item.x2 ? "　倍がけ×" + (item.xm || 2) : "")), node("p", "sg-game-rule", RULE_TEXT[item.game]));
+      box.append(node("p", "sg-wheel-title", MINI[item.game] + (item.game === "rush" && item.rate ? "　×" + item.rate : "") + (item.mult > 1 ? "　×" + item.mult : "") + (item.x2 ? "　倍がけ×" + (item.xm || 2) : "")), node("p", "sg-game-rule", RULE_TEXT[item.game]));
       // The bingo wheels' games pay at least a floor (a miss included).
       const least = S.bonusGain(item, 0);
       if (least > 0) box.append(node("p", "sg-game-rule", "最低でも " + fmt(least) + "点"));
@@ -2471,7 +2493,7 @@
     go.type = "button";
     go.dataset.sgGame = "start";
     box.append(show, line, go);
-    const score = (done) => S.bonusGain(item, S.gameScore(item.game, done, item.bet || 100, item.level || 1));
+    const score = (done) => S.bonusGain(item, S.gameScore(item.game, done, item.bet || 100, item.game === "rush" ? item.rate : item.level || 1));
     const end = (done, text) => {
       go.remove();
       // A normal square's quick game pays in chips or points; the bigger games score points.
@@ -2501,7 +2523,7 @@
         show.textContent = t.toFixed(2);
         end(t, "ずれ " + Math.abs(t - 10).toFixed(2) + "秒");
       };
-    } else if (item.game === "tap" || item.game === "tapex") {
+    } else if (item.game === "tap" || item.game === "tapex" || item.game === "rush") {
       show.textContent = "0";
       go.onclick = async () => {
         started(item);
@@ -2537,7 +2559,7 @@
           }, 50);
         });
         pad.remove();
-        end(taps, taps + "回");
+        end(taps, taps + "回" + (item.game === "rush" ? " × " + (S.RULES.games.rush.rates.includes(item.rate) ? item.rate : 1) : ""));
       };
     } else if (item.game === "stop") {
       // 10.262: STOP is cleared by stopping the light on the gold part a number of times in a row (item.level: 1, 2
@@ -2545,7 +2567,7 @@
       // four of the bar (its gold part not always in the middle) or the ring, then a very fast bar. Where the light is
       // comes from the clock, not from the screen; a round left for 5 seconds is a miss.
       const level = S.RULES.games.stop.levels[item.level] ? item.level : 1,
-        plan = level === 1 ? [{ ring: false, mid: 0.5, period: 1400 }] : level === 2 ? [{ ring: false, mid: 0.5, period: 1400 }, { ring: true, period: 1600 }] : [...Array(4)].map(() => (random(2) ? { ring: true, period: 1500 } : { ring: false, mid: random(2) ? 0.5 : 0.2 + random(61) / 100, period: 1300 })).concat([{ ring: false, mid: 0.5, period: 520 }]);
+        plan = level === 1 ? [{ ring: false, mid: 0.5, period: 1400 }] : level === 2 ? [{ ring: false, mid: 0.5, period: 1400 }, { ring: true, period: 1600 }] : [...Array(4)].map(() => (random(2) ? { ring: true, period: 1500 } : { ring: false, mid: random(2) ? 0.5 : 0.2 + random(61) / 100, period: 1300 })).concat([{ ring: false, mid: 0.5, period: 850 }]);
       line.textContent = level + "回" + (level > 1 ? "連続" : "") + "成功で " + fmt(score("clear")) + api.unit();
       if (level > 1) box.querySelector(".sg-wheel-title")?.append(node("small", "sg-stop-level", "　" + level + "連続チャレンジ"));
       const stage = node("div", "sg-stopstage"),

@@ -38,10 +38,10 @@ const SAVE = "aiglish_sugoroku_GUEST-000_practice";
     await tab.locator(".casino-game.mode-sugoroku").click();
     await screen.locator(".sg-card").first().waitFor();
     assert.equal(await screen.locator(".sg-skip").isVisible(), false, "no スキップ before a roll");
-    // The die 1, the reel's draw 759,800 (+331).
+    // The die 1, the reel's draw 660,970 (+331; 10.270: blue from +200).
     await page.evaluate(() => {
       const real = crypto.getRandomValues.bind(crypto),
-        queue = [0, 759800];
+        queue = [0, 660970];
       crypto.getRandomValues = (a) => (queue.length && new Error().stack.includes("sugoroku-model.js") ? ((a[0] = queue.shift()), a) : real(a));
     });
     const before = JSON.parse(await page.evaluate((name) => localStorage.getItem(name), SAVE));
