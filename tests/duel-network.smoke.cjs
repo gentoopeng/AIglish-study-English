@@ -137,12 +137,25 @@ const { chromium, webkit } = require("playwright"),
         });
         window.__tx = 0;
         window.__failTx = 0;
+        window.__active = 0;
+        window.__maxActive = 0;
+        window.__slow = 0;
         window.fbRunTransaction = async (_, fn) => {
           window.__tx++;
           if (window.__failTx > 0) {
             window.__failTx--;
             throw Error("unavailable (test)");
           }
+          window.__active++;
+          window.__maxActive = Math.max(window.__maxActive, window.__active);
+          try {
+            if (window.__slow) await new Promise((r) => setTimeout(r, window.__slow));
+            return await runTx(fn);
+          } finally {
+            window.__active--;
+          }
+        };
+        const runTx = async (fn) => {
           for (let attempt = 0; attempt < 20; attempt++) {
             const reads = {},
               writes = [];
@@ -313,6 +326,18 @@ const { chromium, webkit } = require("playwright"),
     await a.clock.fastForward(1300);
     await b.waitForFunction(() => document.querySelector('[data-player-id="duel-a"] .duel-player-correct')?.textContent === "✓6", null, { timeout: 8000 });
     assert.equal(await correct(b, "duel-a"), "✓6");
+    // A slow send (3 seconds) while a keeps answering: one send at a time, and everything arrives (10.268, Codex).
+    await a.evaluate(() => {
+      window.__slow = 3000;
+      window.__maxActive = 0;
+    });
+    for (let i = 0; i < 4; i++) {
+      await answer(a);
+      await a.clock.fastForward(1500);
+    }
+    for (let i = 0; i < 8; i++) await a.clock.fastForward(1500);
+    await b.waitForFunction(() => document.querySelector('[data-player-id="duel-a"] .duel-player-correct')?.textContent === "✓10", null, { timeout: 8000 });
+    assert.equal(await a.evaluate(() => window.__maxActive), 1, "never two sends at once");
     assert.deepEqual(errors, []);
     console.log("PASS: 単語バトル on an unsteady connection: few sends, failed sends tried again, room updates started again after an error");
   } finally {

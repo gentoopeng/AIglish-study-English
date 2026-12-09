@@ -13,6 +13,7 @@
     // about one write a second on one document: four players writing after every answer collided and failed), and a
     // send that fails is tried again by itself.
     pushTimer = null,
+    pushing = false,
     pushFails = 0,
     lastPushAt = 0,
     // The room's live updates: started again by itself when the connection drops.
@@ -59,7 +60,10 @@
     relistenTimer = null;
     stopTimers();
   }
-  const PUBLISH_GAP = 1200;
+  // 10.268: the gap grows with the players in the room (one second per player, at least 1.2), so the room as a whole
+  // gets about one write a second however many play (the gap was per browser: four players still wrote three times a
+  // second), with a little jitter so that browsers do not write at the same moment.
+  const pushGap = (target) => Math.max(1200, 1000 * Math.max(1, Object.keys(target.room?.players || {}).length));
   // A network note in the status line, cleared by itself once things work again (other messages are left alone).
   function netStatus(text) {
     const node = dialog?.querySelector(".duel-status");
@@ -75,14 +79,19 @@
   // The answers so far go to the room once the gap since the last send has passed; a failed send is tried again after
   // 1, 2, 4… seconds (at most 15) while the battle lasts. Answers are sent as the whole list each time, so a send that
   // is late or tried again loses nothing.
+  // One send at a time (10.268): an answer made while a send is on its way waits for it, and the answers not yet sent
+  // then go after the gap (before, a slow send and the next one could start back to back).
   function schedulePush(target, delay) {
-    if (target.solo || pushTimer) return;
+    if (target.solo || pushTimer || pushing) return;
+    const gap = pushGap(target);
     // (never longer than the gap itself: a clock set back, or a time kept from another battle, must not hold answers back)
-    const wait = delay ?? Math.min(PUBLISH_GAP, Math.max(250, lastPushAt + PUBLISH_GAP - Date.now()));
+    const wait = delay ?? Math.min(gap, Math.max(250, lastPushAt + gap - Date.now())) + Math.floor(Math.random() * 250);
     pushTimer = setTimeout(async () => {
       pushTimer = null;
       if (session !== target || target.finished || finishing) return;
+      pushing = true;
       lastPushAt = Date.now();
+      let retry = null;
       try {
         await publish(target);
         if (pushFails) netStatus("");
@@ -91,8 +100,13 @@
         console.warn("[duel] send", error);
         pushFails++;
         netStatus("通信が不安定です。答えを送り直しています…");
-        if (session === target && !target.finished) schedulePush(target, Math.min(15000, 1000 * 2 ** Math.min(4, pushFails - 1)));
+        retry = Math.min(15000, 1000 * 2 ** Math.min(4, pushFails - 1));
+      } finally {
+        pushing = false;
       }
+      if (session !== target || target.finished) return;
+      if (retry !== null) schedulePush(target, retry);
+      else if (revision !== published) schedulePush(target);
     }, wait);
   }
   function stopTimers() {
@@ -1851,8 +1865,7 @@
     } finally {
       if (sending === task) sending = null;
     }
-    if (!done && session === target && revision !== published)
-      await publish(target);
+    // (answers made meanwhile go with the next scheduled send, after the gap: schedulePush)
   }
   async function finish(abandoned = false) {
     dialog?.classList.remove("is-playing");
