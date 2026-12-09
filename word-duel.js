@@ -1599,12 +1599,57 @@
       session.leader = leader;
     }
   }
+  // 10.268: what keeps the battle going runs first, each part on its own, and the rest of the screen (the clock, the
+  // count-down call-outs, the event strip) after it: before, the 次の問題 button was set again only after the clock and
+  // the call-outs, so an error there left it on 「あと3秒」 for good.
   function tick() {
     if (!session || session.finished) return;
     if (uid() !== session.id) {
       closeScreen();
       return;
     }
+    try {
+      const next = dialog.querySelector("[data-duel-next]");
+      if (next && session.reviewing) {
+        const wait = Math.max(0, Math.ceil(((session.penaltyUntil || 0) - Date.now()) / 1000));
+        next.disabled = wait > 0;
+        next.textContent = wait ? "あと" + wait + "秒" : "次の問題";
+        const correction = dialog.querySelector(".duel-correction");
+        if (correction?.hidden) correction.hidden = false;
+      }
+    } catch (error) {
+      console.warn("[duel] next button", error);
+    }
+    const remain = session.start - Date.now();
+    try {
+      if (remain <= -session.duration) finish();
+    } catch (error) {
+      console.warn("[duel] finish", error);
+    }
+    if (session.finished) return;
+    try {
+      // 10.266, a safety net: a right answer moves on after 180 ms. If that did not happen (anything stopped it), the next
+      // question is shown here; and a question answered but not yet replaced is shown again. The battle never waits for
+      // nothing.
+      if (
+        remain <= 0 &&
+        !session.finished &&
+        session.answers.length < m.maxAnswers &&
+        ((session.answering && Date.now() - (session.answeringAt || 0) > 1500) ||
+          (!session.answering && !session.reviewing && session.shownIndex !== session.answers.length))
+      )
+        question();
+    } catch (error) {
+      console.warn("[duel] safety net", error);
+    }
+    try {
+      tickView();
+    } catch (error) {
+      console.warn("[duel] tick", error);
+    }
+  }
+  function tickView() {
+    if (!session || session.finished) return;
     const remain = session.start - Date.now(),
       duration = session.duration,
       clock = dialog.querySelector(".duel-clock"),
@@ -1667,17 +1712,6 @@
       const correction = dialog.querySelector(".duel-correction");
       if (correction?.hidden) correction.hidden = false;
     }
-    // 10.266, a safety net: a right answer moves on after 180 ms. If that did not happen (anything stopped it), the next
-    // question is shown here; and a question answered but not yet replaced is shown again. The battle never waits for
-    // nothing.
-    if (
-      remain <= 0 &&
-      !session.finished &&
-      session.answers.length < m.maxAnswers &&
-      ((session.answering && Date.now() - (session.answeringAt || 0) > 1500) ||
-        (!session.answering && !session.reviewing && session.shownIndex !== session.answers.length))
-    )
-      question();
     if (remain <= -duration) finish();
     if (session.finished) return;
     try {
