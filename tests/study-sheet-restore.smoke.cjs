@@ -2,7 +2,9 @@
 // Run: node tests/study-sheet-restore.smoke.cjs
 // 暗記シート (10.273): the sheets kept in memory are read again after a cloud backup is restored, so a list from before
 // is never saved back over the restored one (10.271 lost players' sheets that way: the list was saved on every render).
-// A deleted shared sheet stops being shared.
+// A deleted shared sheet stops being shared. 10.274: a restore merges the sheets with the backup (an empty backup does
+// not wipe them, a deleted sheet does not come back, a tie goes to the side saved later), and the sheets lost on this
+// device that are still in the cloud (shared with everyone or in a shared folder) are offered back, the player choosing.
 const { chromium } = require("playwright"),
   assert = require("node:assert/strict");
 (async () => {
@@ -66,8 +68,74 @@ const { chromium } = require("playwright"),
     await page.waitForFunction(() => !window.__docs.has("sharedStudySheets/rs-a__sheet_x1"));
     assert.deepEqual(Object.keys(await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_sheet_deleted_rs-a")))), ["sheet_x1"]);
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_sheet_shared_rs-a")).sheet_x1), undefined);
+    // ---- 10.274: a restore merges ----
+    const restore = (list, extra = {}, savedAt = new Date().toISOString()) => page.evaluate(([key, list, extra, savedAt]) => window.__restoreSaveStorage({ savedAt, data: { localStorage: { [key]: JSON.stringify(list), ...extra } } }, "rs-a"), [KEY, list, extra, savedAt]);
+    const now = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)).map((s) => s.id).sort(), KEY);
+    const before = await now();
+    // An empty backup (as 10.271 could send) does not wipe this device's sheets.
+    await restore([]);
+    assert.deepEqual(await now(), before, "an empty backup wipes nothing");
+    // The deleted 源頼朝 (marked) does not come back from a backup that still has it; a new sheet there is added.
+    await restore([sheet("sheet_x1", "源頼朝"), sheet("sheet_y9", "平清盛")]);
+    assert.deepEqual(await now(), [...before, "sheet_y9"].sort());
+    // A tie (same time on both sides): the side saved later wins — an old backup does not undo this device's change.
+    await page.evaluate((key) => {
+      const list = JSON.parse(localStorage.getItem(key));
+      list.find((s) => s.id === "sheet_x2").folder = "鎌倉";
+      localStorage.setItem(key, JSON.stringify(list));
+      localStorage.setItem("aiglish_sheet_saved_at_rs-a", String(Date.now()));
+      window.StudySheetsApi.reload();
+    }, KEY);
+    await restore([sheet("sheet_x2", "北条時政")], {}, new Date(Date.now() - 60000).toISOString());
+    assert.equal(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).find((s) => s.id === "sheet_x2").folder, KEY), "鎌倉", "an older backup does not undo the move");
+    await restore([{ ...sheet("sheet_x2", "北条時政"), folder: "執権" }], {}, new Date(Date.now() + 60000).toISOString());
+    assert.equal(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).find((s) => s.id === "sheet_x2").folder, KEY), "執権", "a later backup wins the tie");
+    // ---- 10.274: sheets lost here that are still in the cloud are offered, the player choosing ----
+    await page.evaluate((key) => {
+      // This device lost everything (as 10.271 could do); the cloud has two sheets shared with everyone (one deleted
+      // here on purpose since 10.273: marked) and one in a shared folder.
+      localStorage.setItem(key, "[]");
+      window.StudySheetsApi.reload();
+      window.fbWhere = (field, op, value) => ({ where: [field, op, value] });
+      window.fbQuery = (c, ...parts) => ({ ...c, parts });
+      window.fbGetDoc = async (ref) => ({ exists: () => window.__docs.has(ref.path), data: () => window.__docs.get(ref.path) });
+      window.fbGetDocs = async (q) => {
+        const where = (q.parts || []).find((p) => p.where)?.where;
+        const rows = [...window.__docs.entries()].filter(([p, v]) => p.startsWith(q.coll + "/") && p.split("/").length === 2 && (!where || v[where[0]] === where[2]));
+        return { docs: rows.map(([p, v]) => ({ id: p.slice(q.coll.length + 1), data: () => structuredClone(v) })) };
+      };
+      window.fbRunTransaction = async () => {};
+      window.__docs.set("sharedStudySheets/rs-a__sheet_x2", { v: 1, by: "rs-a", name: "エー", title: "北条時政", text: "「北条時政」が初代執権。", choices: {}, at: 5 });
+      window.__docs.set("sharedStudySheets/rs-a__sheet_x1", { v: 1, by: "rs-a", name: "エー", title: "源頼朝", text: "「源頼朝」", choices: {}, at: 5 });
+      window.__docs.set("sharedStudySheets/zz__sheet_q", { v: 1, by: "zz", name: "ズー", title: "他人", text: "「他人」", choices: {}, at: 5 });
+      window.__docs.set("sharedSheetFolders/rs-a__abc123def", { v: 1, by: "rs-a", name: "エー", title: "室町", at: 5, sheets: [{ id: "sheet_m1", title: "足利義満", at: 7, count: 1 }, { id: "sheet_m2", title: "足利義政", at: 7, count: 1 }] });
+      window.__docs.set("sharedSheetFolders/rs-a__abc123def/sheets/sheet_m1", { v: 1, by: "rs-a", title: "足利義満", text: "「足利義満」が金閣を建てた。", choices: {}, at: 7 });
+      window.__docs.set("sharedSheetFolders/rs-a__abc123def/sheets/sheet_m2", { v: 1, by: "rs-a", title: "足利義政", text: "「足利義政」が銀閣を建てた。", choices: {}, at: 7 });
+      window.renderStudySheets();
+    }, KEY);
+    const banner = root.locator(".sheet-recover-banner");
+    await banner.waitFor();
+    assert.match(await banner.innerText(), /共有していたシートが 3 枚見つかりました/, "the deleted 源頼朝 and someone else's are not offered");
+    await banner.getByRole("button", { name: "確認する" }).click();
+    const rows = dialog.locator(".sheet-recover-row");
+    assert.equal(await rows.count(), 3);
+    // 足利義政 is left out (the player deleted it once, say): the other two come back, 足利義満 in its folder 室町.
+    await rows.filter({ hasText: "足利義政" }).locator("input").uncheck();
+    await dialog.getByRole("button", { name: "選んだシートを戻す" }).click();
+    await root.getByText("北条時政").waitFor();
+    const back = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).map((s) => [s.id, s.title, s.folder]).sort(), KEY);
+    assert.deepEqual(back, [["sheet_m1", "足利義満", "室町"], ["sheet_x2", "北条時政", ""]]);
+    assert.equal(await banner.count(), 0, "the offer is gone");
+    assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_sheet_recover_skip_rs-a")).sheet_m2), "what was left out is not offered again");
+    // A broken copy in a backup leaves this device's list as it is, and a backup does not take away what was left out of
+    // the offer or a 削除 mark (both sides' are kept).
+    const kept = await now();
+    await page.evaluate(([key]) => window.__restoreSaveStorage({ savedAt: new Date(Date.now() + 120000).toISOString(), data: { localStorage: { [key]: "null", "aiglish_sheet_recover_skip_rs-a": "{}", "aiglish_sheet_deleted_rs-a": "{}" } } }, "rs-a"), [KEY]);
+    assert.deepEqual(await now(), kept, "a broken backup copy changes nothing");
+    assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_sheet_recover_skip_rs-a")).sheet_m2));
+    assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_sheet_deleted_rs-a")).sheet_x1));
     assert.deepEqual(errors, []);
-    console.log("PASS: study sheets are read again after a restore (nothing restored lost), another tab's change is seen, a deleted shared sheet stops being shared");
+    console.log("PASS: study sheets are read again after a restore and merged with it (empty backup wipes nothing, deleted ones stay deleted, ties to the later side), lost shared sheets offered back by choice, a deleted shared sheet stops being shared");
   } finally {
     await browser.close();
   }
