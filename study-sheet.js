@@ -2052,23 +2052,24 @@ try { window.openWordPopoverFromVocab(null, entry.word, entry.word.word);} catch
 try {
 if (window.SiteSearch && window.SiteSearch.jump && entry.book) {
 Promise.resolve(window.SiteSearch.jump({ book: entry.book, num: entry.num })).then(function () {
-centerCard(entry.num);
+centerCard(entry.num, fallback);
 }, fallback);
 } else {
 if (window.switchTab) window.switchTab("vocab");
-setTimeout(function () { if (!centerCard(entry.num)) fallback(); }, 400);
+setTimeout(function () { centerCard(entry.num, fallback); }, 400);
 }
 showReturn(back);
 } catch (e) { fallback();}
 }
-function centerCard(num) {
+// The word is not there after all (the book did not load, 10.279): its card is shown over the page instead.
+function centerCard(num, missing) {
 var tries = 0;
 (function attempt() {
 var card = document.querySelector('#vocabListContainer .word-row-container[data-word-num="' + String(num).replace(/"/g, "") + '"]') || document.querySelector('[data-word-num="' + String(num).replace(/"/g, "") + '"]');
 if (card) { card.scrollIntoView({ block: "center" }); return; }
 if (++tries <= 14) setTimeout(attempt, 150);
+else if (missing) missing();
 })();
-return true;
 }
 var returnBtn = null, returnWatch = false;
 function hideReturn() { if (returnBtn) { returnBtn.remove(); returnBtn = null; } }
