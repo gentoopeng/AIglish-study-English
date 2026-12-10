@@ -66,9 +66,26 @@ try { sheetsCache = JSON.parse(localStorage.getItem(storeKey()) || "[]");} catch
 if (!Array.isArray(sheetsCache)) sheetsCache = [];
 return sheetsCache;
 }
+// 10.273: the list in memory is dropped when the device's copy is changed under it — a cloud backup restored
+// (save-system.js calls StudySheetsApi.reload) or another tab. Before, a list read before a restore stayed in memory and
+// the next save wrote it back over the restored sheets; with the list saved on every render in 10.271, players lost
+// their sheets (and the empty list then went to the cloud backup).
+function reloadSheets() { sheetsCache = null; }
+window.addEventListener("storage", function (e) { if (!e.key || e.key === storeKey()) reloadSheets(); });
 function saveSheets() {
 try { localStorage.setItem(storeKey(), JSON.stringify(loadSheets()));}
 catch (e) { if (window.showToast) window.showToast("保存できませんでした（容量不足の可能性があります）", "error");}
+}
+// 10.273: the sheets this account deleted ({ id: when }), so that a copy of the list from before (a backup, another
+// device) does not bring them back when the two are merged (save-system.js, StudySheetMerge).
+function deletedKey() { return "aiglish_sheet_deleted_" + uid(); }
+function markDeleted(id) {
+try {
+var map = JSON.parse(localStorage.getItem(deletedKey()) || "{}");
+if (!map || typeof map !== "object" || Array.isArray(map)) map = {};
+map[id] = Date.now();
+localStorage.setItem(deletedKey(), JSON.stringify(map));
+} catch (e) {}
 }
 // Writes a changed sheet back (one of this account's own; a followed folder's sheet keeps its state elsewhere).
 function persist(sheet) { if (sheet && sheet.remote && window.StudySheetFollow) window.StudySheetFollow.saveState(sheet); else saveSheets(); }
@@ -79,7 +96,7 @@ return loadSheets().find(function (s) { return s.id === id;}) || null;
 }
 // (10.261) The name shown with something shared: one's own is one's name now, not the one when it was shared.
 function ownerName(item) { return (window.SelfIdentity && window.SelfIdentity.name(item.by, item.name)) || item.name || "名前なし"; }
-window.StudySheetsApi = { list: function () { return loadSheets(); },
+window.StudySheetsApi = { list: function () { return loadSheets(); }, reload: reloadSheets,
 // A new sheet from text (10.259: a note turned into a sheet); it is opened. Returns its id, or null.
 create: function (title, text) {
 var parsed = parseInput(String(text || ""));
@@ -789,14 +806,19 @@ window.renderStudySheets();
 function confirmDelete(sheet) {
 var modal = window.openLibraryDialog(
 "シートを削除",
-'<p class="library-editor-hint">「' + escapeHtml(sheet.title || "無題のシート") + '」を削除します。元に戻せません。</p>' +
+'<p class="library-editor-hint">「' + escapeHtml(sheet.title || "無題のシート") + '」を削除します。元に戻せません。' + (window.StudySheetShare && window.StudySheetShare.isShared(sheet.id) ? "みんなの暗記シートへの共有もやめます。" : "") + '</p>' +
 '<p class="library-editor-error" role="alert"></p>' +
 '<div class="library-editor-actions"><button type="button" data-library-close>キャンセル</button>' +
 '<button type="button" class="library-editor-primary" data-sheet-delete="ok">削除する</button></div>'
 );
 modal.querySelector('[data-sheet-delete="ok"]').onclick = function () {
-sheetsCache = loadSheets().filter(function (s) { return s.id!== sheet.id;});
+var kept = loadSheets().filter(function (s) { return s.id!== sheet.id;});
+loadSheets().length = 0;
+Array.prototype.push.apply(loadSheets(), kept);
+markDeleted(sheet.id);
 saveSheets();
+// (10.273) A deleted sheet is no longer shared with everyone either (before, its public copy stayed).
+if (window.StudySheetShare && window.StudySheetShare.isShared(sheet.id)) window.StudySheetShare.unshare(sheet.id).catch(function () {});
 folderChanged(folderOf(sheet), { remove: [sheet.id] });
 if (openSheetId === sheet.id) openSheetId = null;
 window.closeLibraryDialog();
