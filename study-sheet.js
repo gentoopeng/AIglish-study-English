@@ -188,6 +188,8 @@ function pendingUnshare(id, add) {
 var list = [];
 try { list = JSON.parse(localStorage.getItem(unshareKey()) || "[]"); } catch (e) {}
 if (!Array.isArray(list)) list = [];
+// (only read when there is nothing to change: nothing is written for nothing — Codex, PR #636)
+if (id == null) return list;
 list = list.filter(function (x) { return x !== id; });
 if (add) list.push(id);
 try { localStorage.setItem(unshareKey(), JSON.stringify(list)); } catch (e) {}

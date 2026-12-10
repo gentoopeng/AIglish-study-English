@@ -1296,6 +1296,8 @@ function restoreSaveStorage(save,id){
       if(key==='aiglish_reader_local'||key==='aiglish_reader_changed')continue; // This device's own change marks.
       // (the sheets, their 削除 marks, the sheets left out of the recovery offer and this device's save time: merged above, never replaced)
       if(key==='aiglish_study_sheets_'+id||key==='aiglish_sheet_deleted_'+id||key==='aiglish_sheet_saved_at_'+id||key==='aiglish_sheet_recover_skip_'+id)continue;
+      // (the deleted sheets whose sharing this device still has to stop: this device's own, never replaced by a backup — Codex, PR #636)
+      if(key==='aiglish_sheet_unshare_pending_'+id)continue;
       if(key.indexOf('core_v4_profile_customization_')===0)continue; // The profile (name/photo) is this device's own, synced by profile.js; a backup must not bring back a name from before a rename.
       if(key==='aiglish_shelf_lost')continue; // What this device set aside.
       if((shelfMerged||keepReader||shelfDeviceOwned)&&shelfKeys.indexOf(key)>=0)continue;
