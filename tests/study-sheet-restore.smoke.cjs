@@ -46,6 +46,16 @@ const { chromium } = require("playwright"),
       window.dispatchEvent(new StorageEvent("storage", { key }));
     }, [KEY, [sheet("sheet_x3", "北条義時")]]);
     assert.equal(await page.evaluate(() => window.StudySheetsApi.list().length), 4);
+    // The sheet objects already held stay the same objects, now with the stored contents (a rating made on the open sheet
+    // right after is not lost — Codex, PR #634).
+    assert.equal(await page.evaluate(([key]) => {
+      const held = window.StudySheetsApi.list().find((s) => s.id === "sheet_x2");
+      const list = JSON.parse(localStorage.getItem(key));
+      list.find((s) => s.id === "sheet_x2").title = "北条時政（改）";
+      localStorage.setItem(key, JSON.stringify(list));
+      window.dispatchEvent(new StorageEvent("storage", { key }));
+      return window.StudySheetsApi.list().find((s) => s.id === "sheet_x2") === held && held.title === "北条時政（改）";
+    }, [KEY]), true);
     // A deleted sheet that was shared with everyone is no longer shared, and is remembered as deleted.
     await page.evaluate(() => {
       window.__docs = new Map([["sharedStudySheets/rs-a__sheet_x1", { v: 1, by: "rs-a", title: "源頼朝", text: "「源頼朝」", at: 1 }]]);
@@ -66,7 +76,22 @@ const { chromium } = require("playwright"),
     assert.match(await dialog.innerText(), /みんなの暗記シートへの共有もやめます/);
     await dialog.getByRole("button", { name: "削除する" }).click();
     await page.waitForFunction(() => !window.__docs.has("sharedStudySheets/rs-a__sheet_x1"));
-    assert.deepEqual(Object.keys(await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_sheet_deleted_rs-a")))), ["sheet_x1"]);
+    // Offline: the sheet is deleted, the player is told sharing stops later, and it does when the list is shown online.
+    await page.evaluate(() => {
+      window.__docs.set("sharedStudySheets/rs-a__sheet_x3", { v: 1, by: "rs-a", title: "北条義時", text: "「北条義時」", at: 1 });
+      localStorage.setItem("aiglish_sheet_shared_rs-a", JSON.stringify({ ...JSON.parse(localStorage.getItem("aiglish_sheet_shared_rs-a") || "{}"), sheet_x3: { key: "rs-a__sheet_x3", at: 1 } }));
+      window.__del = window.fbDeleteDoc;
+      window.fbDeleteDoc = async () => { throw Error("offline"); };
+      window.renderStudySheets();
+    });
+    await root.getByText("北条義時").waitFor();
+    await page.evaluate(() => [...document.querySelectorAll('#studySheetRoot button[aria-label="削除"]')].find((b) => b.parentElement.textContent.includes("北条義時")).click());
+    await dialog.getByRole("button", { name: "削除する" }).click();
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("aiglish_sheet_unshare_pending_rs-a") || "[]").includes("sheet_x3"));
+    assert.ok(await page.evaluate(() => window.__docs.has("sharedStudySheets/rs-a__sheet_x3")), "still shared while offline");
+    await page.evaluate(() => { window.fbDeleteDoc = window.__del; window.renderStudySheets(); });
+    await page.waitForFunction(() => !window.__docs.has("sharedStudySheets/rs-a__sheet_x3") && !JSON.parse(localStorage.getItem("aiglish_sheet_unshare_pending_rs-a") || "[]").length);
+    assert.deepEqual(Object.keys(await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_sheet_deleted_rs-a")))), ["sheet_x1", "sheet_x3"]);
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_sheet_shared_rs-a")).sheet_x1), undefined);
     // ---- 10.274: a restore merges ----
     const restore = (list, extra = {}, savedAt = new Date().toISOString()) => page.evaluate(([key, list, extra, savedAt]) => window.__restoreSaveStorage({ savedAt, data: { localStorage: { [key]: JSON.stringify(list), ...extra } } }, "rs-a"), [KEY, list, extra, savedAt]);

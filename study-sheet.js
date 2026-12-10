@@ -73,8 +73,28 @@ return sheetsCache;
 // (the lost sheets are looked for again too: the list changed)
 // (after a restore the lost sheets are looked for again too; not after another tab's save — that would read the cloud
 // at every save there)
-function reloadSheets(again) { sheetsCache = null; if (again !== false && typeof recover === "object" && recover && !recover.running) { recover.owner = ""; recover.items = null; recover.triedAt = 0; recover.closed = false; } }
-window.addEventListener("storage", function (e) { if (!e.key || e.key === storeKey()) reloadSheets(false); });
+// (Read again in place: the sheet objects already held — the open sheet, a quiz's — are the same objects, now with the
+// stored contents, so a rating or an edit made on them right after is not lost — Codex, PR #634.)
+function reloadSheets(again) {
+if (sheetsCache && sheetsOwner === uid()) {
+var fresh = [];
+try { fresh = JSON.parse(localStorage.getItem(storeKey()) || "[]"); } catch (e) { fresh = null; }
+if (Array.isArray(fresh)) {
+var old = {};
+sheetsCache.forEach(function (x) { if (x && x.id) old[x.id] = x; });
+var next = fresh.filter(function (x) { return x && typeof x === "object"; }).map(function (x) {
+var held = old[x.id];
+if (!held) return x;
+Object.keys(held).forEach(function (k) { delete held[k]; });
+return Object.assign(held, x);
+});
+sheetsCache.length = 0;
+Array.prototype.push.apply(sheetsCache, next);
+} else sheetsCache = null;
+} else sheetsCache = null;
+if (again !== false && typeof recover === "object" && recover && !recover.running) { recover.owner = ""; recover.items = null; recover.triedAt = 0; recover.closed = false; }
+}
+window.addEventListener("storage", function (e) { if (!e.key || e.key === storeKey()) { reloadSheets(false); if (root() && !quiz && window.renderStudySheets) window.renderStudySheets(); } });
 function saveSheets() {
 try { localStorage.setItem(storeKey(), JSON.stringify(loadSheets())); localStorage.setItem("aiglish_sheet_saved_at_" + uid(), String(Date.now())); }
 catch (e) { if (window.showToast) window.showToast("保存できませんでした（容量不足の可能性があります）", "error");}
@@ -161,6 +181,29 @@ if (window.showToast) window.showToast(stored >= list.length ? back + "枚のシ
 window.renderStudySheets();
 };
 modal.querySelector("[data-library-close]").addEventListener("click", function () { recover.closed = true; window.renderStudySheets(); });
+}
+// (10.273) Deleted sheets whose sharing could not be stopped yet: tried again when the list is shown.
+function unshareKey() { return "aiglish_sheet_unshare_pending_" + uid(); }
+function pendingUnshare(id, add) {
+var list = [];
+try { list = JSON.parse(localStorage.getItem(unshareKey()) || "[]"); } catch (e) {}
+if (!Array.isArray(list)) list = [];
+list = list.filter(function (x) { return x !== id; });
+if (add) list.push(id);
+try { localStorage.setItem(unshareKey(), JSON.stringify(list)); } catch (e) {}
+return list;
+}
+var unsharing = false;
+function retryUnshares() {
+var S = window.StudySheetShare;
+if (unsharing || !S || !S.usable()) return;
+var list = pendingUnshare(null, false);
+if (!list.length) return;
+unsharing = true;
+Promise.all(list.map(function (id) {
+if (!S.isShared(id)) { pendingUnshare(id, false); return null; }
+return S.unshare(id).then(function () { pendingUnshare(id, false); }, function () {});
+})).then(function () { unsharing = false; });
 }
 // 10.273: the sheets this account deleted ({ id: when }), so that a copy of the list from before (a backup, another
 // device) does not bring them back when the two are merged (save-system.js, StudySheetMerge).
@@ -417,6 +460,7 @@ else if (followView) renderFollowed(r, index);
 else renderList(r, index);
 refreshIcons();
 // (10.271) Copies of shared sheets follow their originals: the one open now, or a few from the list.
+retryUnshares();
 // (10.274) Looked for once per account and session, from the list: sheets lost on this device that are in the cloud.
 if (!sheet && !browsing && !followView && recover.owner !== uid()) findLost().then(function (any) { if (any && root() && !openSheetId && !browsing && !followView) window.renderStudySheets(); });
 if (!quiz) {
@@ -916,7 +960,11 @@ Array.prototype.push.apply(loadSheets(), kept);
 markDeleted(sheet.id);
 saveSheets();
 // (10.273) A deleted sheet is no longer shared with everyone either (before, its public copy stayed).
-if (window.StudySheetShare && window.StudySheetShare.isShared(sheet.id)) window.StudySheetShare.unshare(sheet.id).catch(function () {});
+if (window.StudySheetShare && window.StudySheetShare.isShared(sheet.id)) window.StudySheetShare.unshare(sheet.id).catch(function () {
+// (offline: tried again later, and the player is told — Codex, PR #634)
+pendingUnshare(sheet.id, true);
+if (window.showToast) window.showToast("みんなの暗記シートの共有を、まだやめられていません。通信できるようになったら自動でやめます。", "error");
+});
 folderChanged(folderOf(sheet), { remove: [sheet.id] });
 if (openSheetId === sheet.id) openSheetId = null;
 window.closeLibraryDialog();
