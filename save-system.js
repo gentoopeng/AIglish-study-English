@@ -1374,6 +1374,9 @@ function restoreSaveStorage(save,id){
       try{localStorage.setItem(key,stored[key]);}catch(e){}
     }
     if(shelfMerged)writeReaderShelf(shelfMerged);
+    // 10.273: the study sheets kept in memory are read again from what was just restored (a list from before must not be
+    // saved back over it).
+    try{if(window.StudySheetsApi&&window.StudySheetsApi.reload)window.StudySheetsApi.reload();}catch(e){}
   }
 }
 // ---- The reader's shelf: merged with the backup (reader-shelf-merge.js) -------------------------------------------------
