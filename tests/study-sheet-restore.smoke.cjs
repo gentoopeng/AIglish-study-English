@@ -89,6 +89,9 @@ const { chromium } = require("playwright"),
     await dialog.getByRole("button", { name: "削除する" }).click();
     await page.waitForFunction(() => JSON.parse(localStorage.getItem("aiglish_sheet_unshare_pending_rs-a") || "[]").includes("sheet_x3"));
     assert.ok(await page.evaluate(() => window.__docs.has("sharedStudySheets/rs-a__sheet_x3")), "still shared while offline");
+    // A backup with an empty list of these (another device's) does not take it away (Codex, PR #636).
+    await page.evaluate(() => window.__restoreSaveStorage({ savedAt: new Date().toISOString(), data: { localStorage: { "aiglish_sheet_unshare_pending_rs-a": "[]" } } }, "rs-a"));
+    assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_sheet_unshare_pending_rs-a")).includes("sheet_x3")), "kept through a restore");
     await page.evaluate(() => { window.fbDeleteDoc = window.__del; window.renderStudySheets(); });
     await page.waitForFunction(() => !window.__docs.has("sharedStudySheets/rs-a__sheet_x3") && !JSON.parse(localStorage.getItem("aiglish_sheet_unshare_pending_rs-a") || "[]").length);
     assert.deepEqual(Object.keys(await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_sheet_deleted_rs-a")))), ["sheet_x1", "sheet_x3"]);
