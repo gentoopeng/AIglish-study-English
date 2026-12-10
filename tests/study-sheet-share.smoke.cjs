@@ -2,6 +2,8 @@
 // Run: node tests/study-sheet-share.smoke.cjs
 // みんなの暗記シート (10.247): A shares a sheet; B sees it in the list, previews it and adds a copy (once); A shares
 // it again with new text, then stops; B's copy stays. A guest is told to sign in. Names and titles stay text.
+// 10.271: A's edit is shared again by itself, and B's copy takes it the next time it is opened (the marks of words still
+// there kept); a copy B edited is left alone, with a button to take the original's text.
 const { chromium } = require("playwright"),
   assert = require("node:assert/strict");
 (async () => {
@@ -79,6 +81,61 @@ const { chromium } = require("playwright"),
     await dialog.getByRole("button", { name: "自分のシートで開く" }).click();
     mine = await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_study_sheets_sh-b")));
     assert.equal(mine.length, 1);
+    assert.match(await root.locator(".sheet-from-note").innerText(), /エー<b>さんの共有シート（元のシートが変わると、自動で変わります）/);
+    // B marks 田沼意次 (kept when the original changes, as the word is still there).
+    await page.evaluate(() => {
+      const list = JSON.parse(localStorage.getItem("aiglish_study_sheets_sh-b"));
+      list[0].marks = { 田沼意次: "ok", 工藤平助: "bad" };
+      localStorage.setItem("aiglish_study_sheets_sh-b", JSON.stringify(list));
+    });
+    // A edits the sheet (編集 → 保存): it is shared again by itself (10.271; before, A had to press 出し直す).
+    await page.evaluate(() => { myId = "sh-a"; myName = "エー<b>"; });
+    await open();
+    await root.getByRole("button", { name: /一覧/ }).click().catch(() => {});
+    await root.getByText("江戸の改革<i>").click();
+    await root.getByRole("button", { name: /編集/ }).click();
+    await dialog.locator('[data-sheet-field="body"]').fill("「田沼意次」は「株仲間」を認めた。");
+    await dialog.getByRole("button", { name: "保存" }).click();
+    await page.waitForFunction(() => /株仲間/.test(window.__docs.get("sharedStudySheets/sh-a__sheet_a1")?.text || ""));
+    // B opens the copy: it follows the original (text and choices), and keeps the mark of 田沼意次.
+    await page.evaluate(() => {
+      // (the last check was just now: let the copy be read again; written before B's list is read into memory)
+      const list = JSON.parse(localStorage.getItem("aiglish_study_sheets_sh-b"));
+      list[0].from.checkedAt = Date.now() - 3 * 60000;
+      localStorage.setItem("aiglish_study_sheets_sh-b", JSON.stringify(list));
+      myId = "sh-b";
+      myName = "ビー";
+    });
+    await open();
+    await root.getByRole("button", { name: /一覧/ }).click().catch(() => {});
+    await root.getByText("江戸の改革<i>").click();
+    await page.waitForFunction(() => /株仲間/.test(JSON.parse(localStorage.getItem("aiglish_study_sheets_sh-b"))[0].text));
+    await root.getByText("を認めた").waitFor();
+    mine = await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_study_sheets_sh-b")));
+    assert.deepEqual(mine[0].marks, { 田沼意次: "ok" }, "the mark of a word still there is kept, the gone one dropped");
+    // B edits the copy: it is B's own now and is not changed by the original; a newer original offers a button.
+    await root.getByRole("button", { name: /編集/ }).click();
+    await dialog.locator('[data-sheet-field="body"]').fill("「田沼意次」は老中になった。");
+    await dialog.getByRole("button", { name: "保存" }).click();
+    await page.evaluate(async () => {
+      window.__docs.get("sharedStudySheets/sh-a__sheet_a1").text = "「田沼意次」は「印旛沼」を干拓しようとした。";
+      window.__docs.get("sharedStudySheets/sh-a__sheet_a1").at = Date.now() + 1000;
+      // (another account for a moment, so that B's list is read again with the older check time)
+      myId = "sh-tmp";
+      window.renderStudySheets();
+      const list = JSON.parse(localStorage.getItem("aiglish_study_sheets_sh-b"));
+      list[0].from.checkedAt = Date.now() - 3 * 60000;
+      localStorage.setItem("aiglish_study_sheets_sh-b", JSON.stringify(list));
+      myId = "sh-b";
+    });
+    await open();
+    await root.getByText("江戸の改革<i>").click();
+    const take = root.getByRole("button", { name: "元のシートの新しい内容にする" });
+    await take.waitFor();
+    assert.match(await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_study_sheets_sh-b"))[0].text), /老中/, "B's own text is kept");
+    await take.click();
+    await page.waitForFunction(() => /印旛沼/.test(JSON.parse(localStorage.getItem("aiglish_study_sheets_sh-b"))[0].text));
+    assert.match(await root.locator(".sheet-from-note").innerText(), /元のシートが変わると、自動で変わります/);
     // A shares again with new text, then stops sharing; B's copy stays.
     await page.evaluate(() => {
       myId = "sh-a";

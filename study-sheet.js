@@ -313,6 +313,11 @@ else if (browsing) renderShared(r);
 else if (followView) renderFollowed(r, index);
 else renderList(r, index);
 refreshIcons();
+// (10.271) Copies of shared sheets follow their originals: the one open now, or a few from the list.
+if (!quiz) {
+var follow = sheet ? (sheet.from ? syncCopies([sheet], 2 * 60000, 1) : null) : !browsing && !followView ? syncCopies(loadSheets().slice(), 60 * 60000, 5) : null;
+if (follow) follow.then(function (changed) { if (changed && !quiz && root()) window.renderStudySheets(); });
+}
 };
 
 function renderList(r, index) {
@@ -520,11 +525,14 @@ Object.keys(sheet.marks || {}).forEach(function (w) { if (!oddKey(w) && words.in
 sheet.marks = keep;
 }
 sheet.updatedAt = Date.now();
+// (10.271) A copy of someone's shared sheet that is edited here is the player's own now: it no longer follows the original.
+if (sheet.from) sheet.from.local = true;
 saveSheets();
 folderChanged(folderOf(sheet), putChange(sheet));
 selected = null;
 window.closeLibraryDialog();
-if (window.showToast) window.showToast(window.StudySheetShare && window.StudySheetShare.isShared(sheet.id) ? "保存しました。みんなの暗記シートには「共有中」から出し直すと反映されます。" : "保存しました。", "success");
+var republish = republishShared(sheet);
+if (window.showToast) window.showToast(republish ? "保存しました。みんなの暗記シートにも反映します。" : "保存しました。", "success");
 window.renderStudySheets();
 };
 }
@@ -873,11 +881,74 @@ try { await S.unshare(sheet.id); window.closeLibraryDialog(); window.renderStudy
 catch (e) { error.textContent = (e && e.message) || "やめられませんでした。"; busy(false); }
 };
 }
+// 10.271: the owner's sheet shared with everyone is shared again by itself when it is edited or renamed (before, the
+// owner had to press 「出し直す」). True when a share was started.
+function republishShared(sheet) {
+var S = window.StudySheetShare;
+if (!S || !S.isShared(sheet.id)) return false;
+S.share(sheet).then(function (result) {
+if (result === "big" && window.showToast) window.showToast("本文が長すぎて、みんなの暗記シートには反映できませんでした（" + S.TEXT_MAX + "文字まで）。", "error");
+}).catch(function () {
+if (window.showToast) window.showToast("みんなの暗記シートへの反映に失敗しました。あとで「共有中」から出し直してください。", "error");
+});
+return true;
+}
+// 10.271: a copy of someone's shared sheet follows the original. When the original is newer, the copy takes its text,
+// choices and title (the marks of words still there are kept); a copy the player edited is left alone (they are told,
+// and can take the original's text). Read when the copy is opened (at most every 2 minutes) and, from the list, at most
+// every hour for each copy (a few at a time).
+var syncing = {};
+function takeSource(sheet, item) {
+var changed = item.text !== sheet.text;
+if (!sheet.from.ownTitle) sheet.title = item.title || sheet.title;
+sheet.text = item.text;
+sheet.choices = item.choices || {};
+if (changed) {
+sheet.open = [];
+var keep = {}, words = masksOf(item.text);
+Object.keys(sheet.marks || {}).forEach(function (w) { if (!oddKey(w) && words.indexOf(w) >= 0) keep[w] = sheet.marks[w]; });
+sheet.marks = keep;
+}
+sheet.from.at = item.at || Date.now();
+sheet.from.local = false;
+delete sheet.from.newer;
+sheet.updatedAt = Date.now();
+}
+async function syncCopies(list, every, most) {
+var S = window.StudySheetShare;
+if (!S || !S.fetchOne || !S.usable()) return false;
+var now = Date.now(), changed = false, done = 0;
+for (var i = 0; i < list.length && done < most; i++) {
+var sheet = list[i];
+if (!sheet || !sheet.from || !sheet.from.key || sheet.from.by === uid() || syncing[sheet.id]) continue;
+if (now - (sheet.from.checkedAt || 0) < every) continue;
+done++;
+syncing[sheet.id] = true;
+try {
+var item = await S.fetchOne(sheet.from.key);
+if (item === undefined) continue;
+sheet.from.checkedAt = Date.now();
+if (item === null) { if (!sheet.from.gone) { sheet.from.gone = true; changed = true; } continue; }
+if (sheet.from.gone) { delete sheet.from.gone; changed = true; }
+if ((item.at || 0) <= (sheet.from.at || 0)) continue;
+if (sheet.from.local) { if (sheet.from.newer !== item.at) { sheet.from.newer = item.at; changed = true; } continue; }
+takeSource(sheet, item);
+folderChanged(folderOf(sheet), putChange(sheet));
+changed = true;
+} catch (e) {
+// (offline or a read failure: tried again next time)
+} finally {
+delete syncing[sheet.id];
+}
+}
+saveSheets();
+return changed;
+}
 // A copy of a shared sheet in this account's sheets (once: adding the same one again opens the copy).
 function addShared(item) {
 var have = loadSheets().find(function (s) { return s.from && s.from.key === item.key; });
 if (!have) {
-have = { id: "sheet_" + Date.now().toString(36), title: item.title, text: item.text, choices: item.choices || {}, createdAt: Date.now(), open: [], from: { key: item.key, by: item.by, name: item.name } };
+have = { id: "sheet_" + Date.now().toString(36), title: item.title, text: item.text, choices: item.choices || {}, createdAt: Date.now(), open: [], from: { key: item.key, by: item.by, name: item.name, at: item.at || 0, checkedAt: Date.now() } };
 loadSheets().push(have);
 saveSheets();
 }
@@ -993,8 +1064,11 @@ var input = modal.querySelector('[data-sheet-field="title"]');
 modal.querySelector('[data-sheet-rename="ok"]').onclick = function () {
 sheet.title = input.value.trim() || sheet.title;
 sheet.updatedAt = Date.now();
+// (10.271) A copy renamed here keeps its own title; its text still follows the original.
+if (sheet.from) sheet.from.ownTitle = true;
 saveSheets();
 folderChanged(folderOf(sheet), putChange(sheet));
+republishShared(sheet);
 window.closeLibraryDialog();
 window.renderStudySheets();
 };
@@ -1064,6 +1138,25 @@ titleBtn.onclick = function () { renameDialog(sheet);};
 }
 head.append(back, titleBtn);
 r.appendChild(head);
+// (10.271) A copy of someone's shared sheet: where it comes from, and the original's newer text when the copy was edited here.
+if (sheet.from && sheet.from.by !== uid()) {
+var note = el("p", "sheet-from-note", (sheet.from.name || "だれか") + "さんの共有シート" + (sheet.from.gone ? "（共有は終わりました）" : sheet.from.local ? "（自分で編集したので、元のシートが変わっても自動では変わりません）" : "（元のシートが変わると、自動で変わります）"));
+if (sheet.from.newer && !sheet.from.gone) {
+var take = el("button", "sheet-btn", "元のシートの新しい内容にする");
+take.type = "button";
+take.onclick = async function () {
+take.disabled = true;
+try {
+var item = await window.StudySheetShare.fetchOne(sheet.from.key);
+if (item) { takeSource(sheet, item); sheet.from.checkedAt = Date.now(); saveSheets(); folderChanged(folderOf(sheet), putChange(sheet)); }
+else if (window.showToast) window.showToast("元のシートを読めませんでした。", "error");
+} catch (e) { if (window.showToast) window.showToast("元のシートを読めませんでした。通信を確かめてください。", "error"); }
+window.renderStudySheets();
+};
+note.append(document.createTextNode(" "), take);
+}
+r.appendChild(note);
+}
 // The sheet's understanding (10.251), like a word book's gauge.
 var gauge = gaugeOf(sheet);
 if (gauge.total) {
