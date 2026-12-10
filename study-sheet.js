@@ -941,7 +941,8 @@ changed = true;
 delete syncing[sheet.id];
 }
 }
-saveSheets();
+// (saved only when a copy was read: nothing to do writes nothing)
+if (done) saveSheets();
 return changed;
 }
 // A copy of a shared sheet in this account's sheets (once: adding the same one again opens the copy).
