@@ -152,6 +152,17 @@ const { chromium } = require("playwright"),
     assert.deepEqual(back, [["sheet_m1", "足利義満", "室町"], ["sheet_x2", "北条時政", ""]]);
     assert.equal(await banner.count(), 0, "the offer is gone");
     assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_sheet_recover_skip_rs-a")).sheet_m2), "what was left out is not offered again");
+    // A backup without the sheets keeps this device's and queues a save, so the cloud gets them (Codex, PR #635).
+    const keptBefore = await now();
+    await page.evaluate(() => {
+      window.__queued = 0;
+      window.__queue0 = window.queueBackgroundSave;
+      window.queueBackgroundSave = () => { window.__queued++; };
+      window.__restoreSaveStorage({ savedAt: new Date().toISOString(), data: { localStorage: { other_key: "1" } } }, "rs-a");
+    });
+    await page.waitForFunction(() => window.__queued > 0);
+    await page.evaluate(() => { window.queueBackgroundSave = window.__queue0; });
+    assert.deepEqual(await now(), keptBefore);
     // A broken copy in a backup leaves this device's list as it is, and a backup does not take away what was left out of
     // the offer or a 削除 mark (both sides' are kept).
     const kept = await now();
