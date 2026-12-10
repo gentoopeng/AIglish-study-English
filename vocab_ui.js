@@ -1730,6 +1730,15 @@
                 if(resumeIdx>=0){vocabPage=Math.floor(resumeIdx/vocabPageSize);vocabResumeScrollNum=String(savedNum);}
             }
         }
+        // A jump to one word (the site search, a 暗記シート's underlined word; 10.279): that word's page, the word in the
+        // middle of the screen. Kept until the word is in the list (the book may still be loading), and for a moment
+        // after (the filters are cleared just after the book opens, which draws the list again from page 1).
+        var focusCenter=false,focus=window.__vocabFocus;
+        if(focus&&focus.seen&&Date.now()-focus.seen>1500)focus=window.__vocabFocus=null;
+        if(focus&&focus.book===currentTextbook){
+            var focusIdx=filtered.findIndex(function(w){return String(w.num)===String(focus.num);});
+            if(focusIdx>=0){vocabPage=Math.floor(focusIdx/vocabPageSize);vocabResumeScrollNum=String(focus.num);focusCenter=true;focus.seen=focus.seen||Date.now();}
+        }
         vocabPage=Math.min(vocabPage,Math.max(0,Math.ceil(filtered.length/vocabPageSize)-1));
         var fragment=document.createDocumentFragment();
         // Where words can be added, a small ＋ after each card puts a new word right there.
@@ -1760,7 +1769,7 @@
             var resumeTarget=vocabResumeScrollNum;vocabResumeScrollNum=null;
             requestAnimationFrame(function(){
                 var card=container.querySelector('.word-row-container[data-word-num="' + resumeTarget + '"]');
-                if(card)card.scrollIntoView({block:'start'});
+                if(card)card.scrollIntoView({block:focusCenter?'center':'start'});
             });
         }
     };
