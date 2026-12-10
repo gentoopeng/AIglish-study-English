@@ -34,6 +34,16 @@
     "aiglish_planner_",
     "aiglish_learning_recovery_",
     "vv4_works_",
+    // 10.277: the study sheets (their ○✕ are in them), their folders, tests, follows and 削除 marks, and the notes (before,
+    // a file backup did not have them).
+    "aiglish_study_sheets_",
+    "aiglish_study_sheet_folders_",
+    "aiglish_sheet_tests_",
+    "aiglish_sheet_follows_",
+    "aiglish_sheet_follow_state_",
+    "aiglish_sheet_deleted_",
+    "aiglish_sheet_shared_",
+    "aiglish_notes_",
   ];
   const fields = new Set([
     "myName",
@@ -67,6 +77,8 @@
   function allowed(key, id) {
     return (
       globals.has(key) ||
+      // (a note's own text: aiglish_note_<note id>_<account id>, 10.277)
+      (key.startsWith("aiglish_note_") && key.endsWith("_" + id) && key.length > ("aiglish_note__" + id).length) ||
       scoped.some(
         (prefix) =>
           key === prefix + id ||

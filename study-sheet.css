@@ -132,3 +132,8 @@
 .sheet-recover-list { display: grid; gap: 6px; max-height: 50vh; overflow: auto; margin: 8px 0; }
 .sheet-recover-row { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; line-height: 1.5; }
 .sheet-recover-row small { opacity: .7; margin-left: 4px; }
+/* 10.277: 「わからない」, and the words of a question that are in a word book (a tap opens them there). */
+.sheet-quiz-dk { opacity: .8; border-style: dashed !important; }
+.sheet-quiz-link { display: inline; padding: 0; margin: 0; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; text-decoration-color: rgba(0, 240, 255, .75); text-decoration-thickness: 2px; text-underline-offset: 3px; cursor: pointer; }
+.sheet-quiz-link:hover, .sheet-quiz-link:focus-visible { color: #7ff5ff; }
+.sheet-safety-btn { margin: 4px 0 8px; font-size: 12px; opacity: .85; }

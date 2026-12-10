@@ -301,6 +301,8 @@ function collectAllData() {
       if(k.indexOf('aiglish_sheetcache_')===0||k.indexOf('aiglish_sheet_folder_pending_')===0||k.indexOf('aiglish_sheet_folder_shared_')===0)continue;
       if((k.indexOf('aiglish_notes_')===0||k.indexOf('aiglish_note_')===0||k.indexOf('aiglish_study_sheets_')===0||k.indexOf('aiglish_study_sheet_folders_')===0||k.indexOf('aiglish_sheet_')===0)&&k!=='aiglish_sheet_quiz_count'&&!(myId&&k.slice(-(myId.length+1))==='_'+myId))continue;
       if(k==='aiglish_cloud_usage_v1'||k.indexOf('core_v4_group_chat_draft_')===0)continue;
+      // (10.277) The device's safety copy of the study sheets: kept on this device only.
+      if(k.indexOf('aiglish_safety_')===0)continue;
       // Device-only: the API key, and the cached shared account list.
       if(k==='core_v4_geminiKey'||k==='core_v4_users')continue;
       if (/^core_v4_(?:flash_queue|flash_cursor|group_synced)_/.test(k)) continue;

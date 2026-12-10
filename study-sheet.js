@@ -95,8 +95,82 @@ Array.prototype.push.apply(sheetsCache, next);
 if (again !== false && typeof recover === "object" && recover && !recover.running) { recover.owner = ""; recover.items = null; recover.triedAt = 0; recover.closed = false; }
 }
 window.addEventListener("storage", function (e) { if (!e.key || e.key === storeKey()) { reloadSheets(false); if (root() && !quiz && window.renderStudySheets) window.renderStudySheets(); } });
+// 10.277: a safety copy on this device. When a save would leave fewer sheets, or many fewer ○✕ marks, than what is stored,
+// the stored list is kept first (aiglish_safety_sheets_<uid>, this device only, the last 3), and the sheet list offers
+// to put it back (10.271 lost sheets and marks that could not be brought back).
+function safetyKey() { return "aiglish_safety_sheets_" + uid(); }
+function markCount(list) { var n = 0; (list || []).forEach(function (x) { if (x && x.marks && typeof x.marks === "object") n += Object.keys(x.marks).length; }); return n; }
+var deliberate = false; // (a sheet the player deletes: no safety copy for that)
+function keepSafety(next) {
+if (deliberate) return;
+try {
+var raw = localStorage.getItem(storeKey());
+if (!raw) return;
+var before = JSON.parse(raw);
+if (!Array.isArray(before) || !before.length) return;
+var marksBefore = markCount(before), marksAfter = markCount(next);
+var fewerSheets = next.length < before.length,
+fewerMarks = marksBefore - marksAfter >= 5 && marksAfter < marksBefore * 0.7;
+if (!fewerSheets && !fewerMarks) return;
+var copies = [];
+try { copies = JSON.parse(localStorage.getItem(safetyKey()) || "[]"); } catch (e) {}
+if (!Array.isArray(copies)) copies = [];
+copies.unshift({ at: Date.now(), sheets: before.length, marks: marksBefore, raw: raw });
+localStorage.setItem(safetyKey(), JSON.stringify(copies.slice(0, 3)));
+} catch (e) {}
+}
+function safetyCopies() {
+try { var c = JSON.parse(localStorage.getItem(safetyKey()) || "[]"); return Array.isArray(c) ? c.filter(function (x) { return x && typeof x.raw === "string" && Date.now() - (Number(x.at) || 0) < 14 * 86400000; }) : []; } catch (e) { return []; }
+}
+// What a safety copy would bring back: its sheets missing now, and its ○✕ on words that have none now (nothing now is
+// replaced or removed).
+function safetyGain(copy) {
+var list = [];
+try { list = JSON.parse(copy.raw); } catch (e) {}
+if (!Array.isArray(list)) return { sheets: [], marks: 0, list: [] };
+var cur = {}, sheets = [], marks = 0;
+loadSheets().forEach(function (x) { cur[x.id] = x; });
+list.forEach(function (c) {
+if (!c || !c.id) return;
+var now = cur[c.id];
+if (!now) { sheets.push(c); return; }
+Object.keys(c.marks || {}).forEach(function (w) { if (!oddKey(w) && !(now.marks && Object.prototype.hasOwnProperty.call(now.marks, w))) marks++; });
+});
+return { sheets: sheets, marks: marks, list: list };
+}
+function safetyDialog(copy) {
+var gain = safetyGain(copy), d = new Date(copy.at);
+var when = (d.getMonth() + 1) + "/" + d.getDate() + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+var modal = window.openLibraryDialog(
+"前の状態から戻す",
+'<p class="library-editor-hint">' + when + ' の状態（シート ' + copy.sheets + ' 枚・○✕ ' + copy.marks + ' 個）から、いま無いシート ' + gain.sheets.length + ' 枚と、いま付いていない○✕ ' + gain.marks + ' 個を戻します。いまのシートや○✕は消えません。</p>' +
+(gain.sheets.length ? '<p class="library-editor-hint">' + gain.sheets.slice(0, 8).map(function (x) { return escapeHtml(x.title || "無題のシート"); }).join("・") + (gain.sheets.length > 8 ? " ほか" : "") + '</p>' : "") +
+'<div class="library-editor-actions"><button type="button" data-library-close>キャンセル</button>' +
+'<button type="button" class="library-editor-primary" data-sheet-safety="ok"' + (gain.sheets.length || gain.marks ? "" : " disabled") + '>戻す</button></div>'
+);
+modal.querySelector('[data-sheet-safety="ok"]').onclick = function () {
+var cur = loadSheets(), byId = {}, dead = deletedMap();
+cur.forEach(function (x) { byId[x.id] = x; });
+gain.list.forEach(function (c) {
+if (!c || !c.id) return;
+var now = byId[c.id];
+if (!now) { cur.push(c); delete dead[c.id]; if (c.folder) addFolder(c.folder); return; }
+Object.keys(c.marks || {}).forEach(function (w) {
+if (oddKey(w) || (now.marks && Object.prototype.hasOwnProperty.call(now.marks, w))) return;
+now.marks = now.marks || {};
+now.marks[w] = c.marks[w];
+});
+});
+try { localStorage.setItem(deletedKey(), JSON.stringify(dead)); } catch (e) {}
+saveSheets();
+if (window.queueBackgroundSave) window.queueBackgroundSave();
+window.closeLibraryDialog();
+if (window.showToast) window.showToast("前の状態から戻しました。", "success");
+window.renderStudySheets();
+};
+}
 function saveSheets() {
-try { localStorage.setItem(storeKey(), JSON.stringify(loadSheets())); localStorage.setItem("aiglish_sheet_saved_at_" + uid(), String(Date.now())); }
+try { var next = loadSheets(); keepSafety(next); localStorage.setItem(storeKey(), JSON.stringify(next)); localStorage.setItem("aiglish_sheet_saved_at_" + uid(), String(Date.now())); }
 catch (e) { if (window.showToast) window.showToast("保存できませんでした（容量不足の可能性があります）", "error");}
 }
 // 10.274: giving back sheets lost on this device. 10.271 could save an old list over the player's sheets (and the
@@ -491,6 +565,17 @@ btnShared.type = "button";
 btnShared.append(icon("users"), document.createTextNode(" みんなの暗記シート"));
 btnShared.onclick = function () { browsing = true; window.renderStudySheets(); };
 r.appendChild(btnShared);
+}
+// (10.277) A safety copy that would bring something back: a small way to it.
+var copy = safetyCopies()[0];
+if (copy) {
+var gainNow = safetyGain(copy);
+if (gainNow.sheets.length || gainNow.marks) {
+var safe = el("button", "sheet-btn sheet-safety-btn", "前の状態から戻す（シート " + gainNow.sheets.length + " 枚・○✕ " + gainNow.marks + " 個）");
+safe.type = "button";
+safe.onclick = function () { safetyDialog(copy); };
+r.appendChild(safe);
+}
 }
 // (10.274) Sheets lost on this device that are still in the cloud: offered.
 if (recover.owner === uid() && recover.items && recover.items.length && !recover.closed) {
@@ -960,7 +1045,8 @@ var kept = loadSheets().filter(function (s) { return s.id!== sheet.id;});
 loadSheets().length = 0;
 Array.prototype.push.apply(loadSheets(), kept);
 markDeleted(sheet.id);
-saveSheets();
+deliberate = true;
+try { saveSheets(); } finally { deliberate = false; }
 // (10.273) A deleted sheet is no longer shared with everyone either (before, its public copy stayed).
 if (window.StudySheetShare && window.StudySheetShare.isShared(sheet.id)) window.StudySheetShare.unshare(sheet.id).catch(function () {
 // (offline: tried again later, and the player is told — Codex, PR #634)
@@ -1730,6 +1816,42 @@ out.push(rest.splice(best >= 0 ? best : 0, 1)[0]);
 }
 return out;
 }
+// 10.277: 「わからない」 — counted as wrong (✕), never one of the choices.
+var DONT_KNOW = "\u2063わからない";
+// 10.277: the words of the question that are in a word book, underlined; a tap opens the word in its word book (the test
+// is kept: 「続きから」 goes on where it was). Japanese headwords are found as they are, the longer first; English words
+// by lookupWord (forms included).
+function linkWords(text, index, skip) {
+var frag = document.createDocumentFragment();
+if (!index) { frag.appendChild(document.createTextNode(text)); return frag; }
+if (!index.jaKeys) index.jaKeys = Array.from(index.byWord.keys()).filter(function (k) { return k.length >= 2 && /[^\x00-\x7F]/.test(k); }).sort(function (a, b) { return b.length - a.length; });
+var hits = [];
+index.jaKeys.forEach(function (k) {
+if (k === skip) return;
+var at = text.indexOf(k);
+while (at >= 0) { hits.push({ s: at, e: at + k.length, entry: index.byWord.get(k) }); at = text.indexOf(k, at + k.length); }
+});
+var re = /[A-Za-z][A-Za-z'-]{1,}/g, m;
+while ((m = re.exec(text))) {
+if (m[0] === skip) continue;
+var entry = lookupWord(index, m[0]);
+if (entry) hits.push({ s: m.index, e: m.index + m[0].length, entry: entry });
+}
+hits.sort(function (a, b) { return a.s - b.s || (b.e - b.s) - (a.e - a.s); });
+var last = 0;
+hits.forEach(function (h) {
+if (h.s < last) return; // (overlapping: the earlier, longer one is kept)
+if (h.s > last) frag.appendChild(document.createTextNode(text.slice(last, h.s)));
+var link = el("button", "sheet-quiz-link", text.slice(h.s, h.e));
+link.type = "button";
+link.title = "単語帳で開く（" + h.entry.bookName + "）";
+link.onclick = function () { if (quiz) saveRun(); openInBook(h.entry); };
+frag.appendChild(link);
+last = h.e;
+});
+if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+return frag;
+}
 // One question answered: marked at once (and rated in its word book), then the next one.
 function answerQuiz(q, opt) {
 if (q.picked) return;
@@ -1781,10 +1903,12 @@ function card(q, qi, done) {
 var box = el("div", "sheet-quiz-q");
 var qh = el("div", "sheet-quiz-qh");
 qh.append(el("span", "sheet-quiz-no", "Q" + (qi + 1)));
-if (done) qh.append(el("span", "sheet-quiz-mark " + (q.picked === q.word? "is-ok": "is-bad"), q.picked === q.word? "○ 正解": (q.picked? "× 不正解": "× 未回答")));
+if (done) qh.append(el("span", "sheet-quiz-mark " + (q.picked === q.word? "is-ok": "is-bad"), q.picked === q.word? "○ 正解": q.picked === DONT_KNOW ? "× わからない" : (q.picked? "× 不正解": "× 未回答")));
 if (q.entry) qh.append(el("span", "sheet-chip-book", q.entry.bookName));
 box.appendChild(qh);
-box.appendChild(el("p", "sheet-quiz-context", done ? q.context.replace("（　　）", "（" + q.word + "）") : q.context));
+var ctx = el("p", "sheet-quiz-context");
+ctx.appendChild(linkWords(done ? q.context.replace("（　　）", "（" + q.word + "）") : q.context, index, done ? null : q.word));
+box.appendChild(ctx);
 var opts = el("div", "sheet-quiz-opts");
 q.options.forEach(function (opt) {
 var b = el("button", "sheet-quiz-opt", opt);
@@ -1796,6 +1920,13 @@ b.disabled = !!done;
 b.onclick = function () { if (!q.picked) { answerQuiz(q, opt); window.renderStudySheets(); } };
 opts.appendChild(b);
 });
+// 「わからない」 (10.277): a ✕, as a wrong answer is.
+if (!done) {
+var dk = el("button", "sheet-quiz-opt sheet-quiz-dk", "わからない");
+dk.type = "button";
+dk.onclick = function () { if (!q.picked) { answerQuiz(q, DONT_KNOW); window.renderStudySheets(); } };
+opts.appendChild(dk);
+}
 box.appendChild(opts);
 return box;
 }
