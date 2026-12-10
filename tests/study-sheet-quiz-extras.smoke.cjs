@@ -77,6 +77,17 @@ const { chromium } = require("playwright"),
     await page.evaluate(() => window.switchTab("status"));
     assert.equal(await page.locator(".sheet-return-btn").count(), 0);
     await page.evaluate(() => { window.switchTab("reader"); window.switchReaderSubTab("sheet"); window.renderStudySheets(); });
+    // The book does not load (the word never shows): the word's card is shown over the page instead.
+    await page.evaluate(() => {
+      window.__jump = window.SiteSearch.jump;
+      window.SiteSearch.jump = async () => { window.switchTab("vocab"); document.getElementById("vocabListContainer").innerHTML = ""; };
+    });
+    await root.locator(".sheet-quiz-link").first().click();
+    await page.locator("#wordPopover.show").waitFor({ timeout: 6000 });
+    assert.ok(["株仲間", "寛政の改革", "reform"].includes((await page.locator("#popWord").textContent()).trim()));
+    await page.evaluate(() => { window.SiteSearch.jump = window.__jump; document.getElementById("wordPopover").classList.remove("show"); document.getElementById("wordPopover").style.display = "none"; });
+    await page.locator(".sheet-return-btn").click();
+    await root.locator(".sheet-quiz-context").waitFor();
     await root.getByRole("button", { name: /中断|一覧/ }).first().click().catch(() => {});
     // ---- the safety copy ----
     await page.evaluate((key) => {

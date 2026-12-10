@@ -6512,3 +6512,17 @@ Fix:
 
 Tests:
 - `tests/study-sheet-quiz-extras.smoke.cjs`：100語の本で85番目の語（3ページ目）が、ヘッダーとタブバーの間に見える。「テストに戻る」でテストに戻り、ボタンが消える。ほかのタブへ移るとボタンが消える。
+
+## 10.280.00.00 — a jump to a word book that did not load showed nothing
+
+What the user would see:
+- 暗記シートの下線の語を押したとき、単語帳の読み込みに失敗すると、単語帳は開いても語は出ず、何も起きないように見える。Codex のレビュー（PR #640）で見つかった。
+
+Cause:
+- `selectVocabLibraryBook` は読み込みの失敗を自分で受け止めて、ふつうに終わる。そのため、10.279 の「失敗したら語のカードを出す」が呼ばれず、語を探す処理も、見つからないまま黙って終わっていた。
+
+Fix:
+- study-sheet.js：`centerCard(num, missing)` は、約2秒探しても語が出なければ `missing` を呼ぶ。そこで語のカード（`openWordPopoverFromVocab`）を出す。
+
+Tests:
+- `tests/study-sheet-quiz-extras.smoke.cjs`：単語帳に語が出ないときに、語のカードが出る。
