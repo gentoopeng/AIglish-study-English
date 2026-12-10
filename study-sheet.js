@@ -2040,30 +2040,61 @@ list.appendChild(el("li", "", (d.getMonth() + 1) + "/" + d.getDate() + " " + Str
 box.appendChild(list);
 }
 
+// Opening a word in its book (10.279): the same way as the site search (the book opens at the word, the word is
+// shown in the middle and flashes), and a 「暗記シートに戻る」 button brings back the sheet or test where it was.
 function openInBook(entry) {
+var back = { y: window.scrollY || 0 };
 var fallback = function () {
 if (window.openWordPopoverFromVocab && entry.word) {
 try { window.openWordPopoverFromVocab(null, entry.word, entry.word.word);} catch (e) {}
 }
 };
 try {
+if (window.SiteSearch && window.SiteSearch.jump && entry.book) {
+Promise.resolve(window.SiteSearch.jump({ book: entry.book, num: entry.num })).then(function () {
+centerCard(entry.num);
+}, fallback);
+} else {
 if (window.switchTab) window.switchTab("vocab");
-setTimeout(function () {
-var clicked = false;
-document.querySelectorAll(".vocab-library-book-entry").forEach(function (elm) {
-if (!clicked && elm.textContent && elm.textContent.indexOf(entry.bookName) >= 0) {
-var b = elm.querySelector("button") || elm;
-b.click();
-clicked = true;
+setTimeout(function () { if (!centerCard(entry.num)) fallback(); }, 400);
 }
-});
-setTimeout(function () {
-var card = document.querySelector('[data-word-num="' + entry.num + '"]');
-if (card) card.scrollIntoView({ block: "center"});
-else if (!clicked) fallback();
-}, clicked? 400: 60);
-}, 80);
+showReturn(back);
 } catch (e) { fallback();}
+}
+function centerCard(num) {
+var tries = 0;
+(function attempt() {
+var card = document.querySelector('#vocabListContainer .word-row-container[data-word-num="' + String(num).replace(/"/g, "") + '"]') || document.querySelector('[data-word-num="' + String(num).replace(/"/g, "") + '"]');
+if (card) { card.scrollIntoView({ block: "center" }); return; }
+if (++tries <= 14) setTimeout(attempt, 150);
+})();
+return true;
+}
+var returnBtn = null, returnWatch = false;
+function hideReturn() { if (returnBtn) { returnBtn.remove(); returnBtn = null; } }
+function showReturn(back) {
+hideReturn();
+returnBtn = el("button", "sheet-return-btn");
+returnBtn.type = "button";
+returnBtn.append(icon("chevron-left"), document.createTextNode(quiz && !quiz.graded ? " テストに戻る" : " 暗記シートに戻る"));
+returnBtn.onclick = function () {
+hideReturn();
+if (window.switchTab) window.switchTab("reader");
+if (window.switchReaderSubTab) window.switchReaderSubTab("sheet");
+else window.renderStudySheets();
+var n = 0;
+(function restore() {
+window.scrollTo(0, back.y);
+if (++n < 4) setTimeout(restore, 120);
+})();
+};
+document.body.appendChild(returnBtn);
+refreshIcons();
+if (!returnWatch && window.onTabChange) {
+returnWatch = true;
+// Going anywhere but the word book (by the menu) puts the button away.
+window.onTabChange(function (tab) { if (tab !== "vocab") hideReturn(); });
+}
 }
 
 function escapeHtml(s) {

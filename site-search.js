@@ -81,7 +81,8 @@
       var selector = '#vocabListContainer .word-row-container[data-word-num="' + String(num).replace(/"/g, "") + '"]';
       var card = document.querySelector(selector);
       if (card) {
-        card.scrollIntoView({ block: "start" });
+        // In the middle of the screen: at the top, the header covered it (10.279).
+        card.scrollIntoView({ block: "center" });
         card.classList.add("site-search-flash");
         setTimeout(function () { card.classList.remove("site-search-flash"); }, 2600);
         return;
@@ -99,6 +100,8 @@
     // pages and scrolls to it through the normal resume restore.
     var key = resumeKey(hit.book);
     if (key) { try { localStorage.setItem(key, String(hit.num)); } catch (e) {} }
+    // The resume position alone did not work when the book was the one open already (10.279): ask for the word itself.
+    window.__vocabFocus = { book: hit.book, num: String(hit.num) };
     // The in-book filters would keep the word out of the rendered list.
     ["vocabSearchInput", "vocabRangeStart", "vocabRangeEnd"].forEach(function (id) {
       var el = document.getElementById(id);

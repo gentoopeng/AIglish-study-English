@@ -134,6 +134,10 @@
 .sheet-recover-row small { opacity: .7; margin-left: 4px; }
 /* 10.277: 「わからない」, and the words of a question that are in a word book (a tap opens them there). */
 .sheet-quiz-dk { opacity: .8; border-style: dashed !important; }
-.sheet-quiz-link { display: inline; padding: 0; margin: 0; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; text-decoration-color: rgba(0, 240, 255, .75); text-decoration-thickness: 2px; text-underline-offset: 3px; cursor: pointer; }
-.sheet-quiz-link:hover, .sheet-quiz-link:focus-visible { color: #7ff5ff; }
+.sheet-quiz-link { display: inline; padding: 0; margin: 0; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; text-decoration-color: rgba(160, 170, 185, .7); text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: pointer; }
+.sheet-quiz-link:hover, .sheet-quiz-link:focus-visible { text-decoration-color: rgba(200, 208, 220, .95); }
 .sheet-safety-btn { margin: 4px 0 8px; font-size: 12px; opacity: .85; }
+
+/* 10.279: back from the word book to the sheet or test where it was */
+.sheet-return-btn { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 1200; display: inline-flex; align-items: center; gap: 4px; padding: 10px 18px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .25); background: rgba(20, 24, 36, .94); color: #fff; font-size: 14px; font-weight: 700; box-shadow: 0 6px 20px rgba(0, 0, 0, .4); cursor: pointer; }
+.sheet-return-btn svg { width: 16px; height: 16px; }
