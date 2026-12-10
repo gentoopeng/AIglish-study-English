@@ -1399,7 +1399,13 @@ function mergeStudySheets(save,id,stored){
   var dead=union(marks(localStorage.getItem(deadKey)),marks(stored[deadKey]));
   var skip=union(marks(localStorage.getItem(skipKey)),marks(stored[skipKey]));
   try{localStorage.setItem(deadKey,JSON.stringify(dead));localStorage.setItem(skipKey,JSON.stringify(skip));}catch(e){}
-  if(stored[sheetKey]==null)return;
+  // (a backup without the sheets — from before them, or one that left them out: this device's sheets are kept and sent
+  // to the cloud, so another device or a later restore has them too — Codex, PR #635)
+  if(stored[sheetKey]==null){
+    var onlyMine=list(localStorage.getItem(sheetKey));
+    if(onlyMine&&onlyMine.length){try{setTimeout(function(){if(window.queueBackgroundSave)window.queueBackgroundSave();},0);}catch(e){}}
+    return;
+  }
   var mine=list(localStorage.getItem(sheetKey)),theirs=list(stored[sheetKey]);
   // (a broken copy on either side: this device's list is left as it is)
   if(!theirs||!mine&&localStorage.getItem(sheetKey))return;
