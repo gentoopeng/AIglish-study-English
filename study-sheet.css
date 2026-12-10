@@ -124,3 +124,6 @@
 .sheet-row-wrap.is-sorting .sheet-row-up { right: 46px; }
 .sheet-row-wrap.is-sorting .sheet-row-down { right: 8px; }
 .sheet-row-wrap.is-sorting .sheet-row-del:disabled { opacity: .3; }
+/* 10.271: where a copy of someone's shared sheet comes from, and whether it follows the original. */
+.sheet-from-note { margin: 6px 0 10px; padding: 7px 10px; border-radius: 10px; background: rgba(0, 240, 255, .07); border: 1px solid rgba(0, 240, 255, .2); font-size: 12px; line-height: 1.6; color: var(--text-sub, #b9c4d3); }
+.sheet-from-note .sheet-btn { margin-top: 6px; font-size: 12px; }

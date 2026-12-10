@@ -91,6 +91,14 @@
     pages.items = pages.items.filter((s) => s.key !== entry.key);
   }
 
+  // 10.271: one shared sheet as it is now (for the copies other players added: they follow the original). The sheet,
+  // null when it is no longer shared, undefined when it could not be read (offline, not signed in).
+  async function fetchOne(key) {
+    if (!usable() || !window.fbGetDoc || !key) return undefined;
+    const snap = await deadline(window.fbGetDoc(window.fbDoc(window.db, COLLECTION, String(key))));
+    return snap && snap.exists() ? clean(snap.data(), key) : null;
+  }
+
   let pages = { items: [], cursor: null, done: false, at: 0 };
   // The next page of shared sheets, newest first: { items, done }. Rejects on a network or quota failure.
   async function list(more) {
@@ -137,5 +145,5 @@
   window.addEventListener("aiglish-profile-changed", () => syncNames());
   window.addEventListener("learning-data-ready", () => setTimeout(() => syncNames(), 6000));
 
-  window.StudySheetShare = Object.freeze({ usable, isShared, share, unshare, list, clean, TEXT_MAX });
+  window.StudySheetShare = Object.freeze({ usable, isShared, share, unshare, list, clean, fetchOne, TEXT_MAX });
 })();
