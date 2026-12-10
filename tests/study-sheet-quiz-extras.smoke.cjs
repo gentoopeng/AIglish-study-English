@@ -88,6 +88,14 @@ const { chromium } = require("playwright"),
       window.FileBackups.allowed("aiglish_safety_sheets_GUEST-000", "GUEST-000"),
       window.FileBackups.allowed("aiglish_study_sheets_someone", "GUEST-000"),
     ]), [true, true, true, true, false, false]);
+    // A note that starts with "[" or "{" is kept as text and does not stop the backup (10.278).
+    assert.deepEqual(await page.evaluate(() => window.FileBackups.clean({ localStorage: {
+      "aiglish_note_n1_GUEST-000": "[メモ] 鎌倉 {1192}",
+      "aiglish_note_n2_GUEST-000": "{\"a\":1",
+    }, memory: {} }, "GUEST-000").localStorage), {
+      "aiglish_note_n1_GUEST-000": "[メモ] 鎌倉 {1192}",
+      "aiglish_note_n2_GUEST-000": "{\"a\":1",
+    });
     assert.deepEqual(errors, []);
     console.log("PASS: わからない is a ✕; the words of a question in a word book are underlined and open it; a safety copy is kept and offered back (nothing now removed); the file backup has the sheets and notes");
   } finally {
