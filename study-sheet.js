@@ -2042,8 +2042,15 @@ box.appendChild(list);
 
 // Opening a word in its book (10.279): the same way as the site search (the book opens at the word, the word is
 // shown in the middle and flashes), and a 「暗記シートに戻る」 button brings back the sheet or test where it was.
+// (10.281) The late fallback is for this jump only, while the word book is still on screen: going back or to another
+// tab first cancels it (it would open the word's card over an unrelated screen).
+var jumpSeq = 0;
+function jumpLive(seq) {
+return seq === jumpSeq && (typeof currentActiveTabId === "undefined" || currentActiveTabId === "vocab");
+}
 function openInBook(entry) {
 var back = { y: window.scrollY || 0 };
+var seq = ++jumpSeq;
 var fallback = function () {
 if (window.openWordPopoverFromVocab && entry.word) {
 try { window.openWordPopoverFromVocab(null, entry.word, entry.word.word);} catch (e) {}
@@ -2052,19 +2059,20 @@ try { window.openWordPopoverFromVocab(null, entry.word, entry.word.word);} catch
 try {
 if (window.SiteSearch && window.SiteSearch.jump && entry.book) {
 Promise.resolve(window.SiteSearch.jump({ book: entry.book, num: entry.num })).then(function () {
-centerCard(entry.num, fallback);
-}, fallback);
+centerCard(entry.num, fallback, seq);
+}, function () { if (jumpLive(seq)) fallback(); });
 } else {
 if (window.switchTab) window.switchTab("vocab");
-setTimeout(function () { centerCard(entry.num, fallback); }, 400);
+setTimeout(function () { centerCard(entry.num, fallback, seq); }, 400);
 }
 showReturn(back);
 } catch (e) { fallback();}
 }
 // The word is not there after all (the book did not load, 10.279): its card is shown over the page instead.
-function centerCard(num, missing) {
+function centerCard(num, missing, seq) {
 var tries = 0;
 (function attempt() {
+if (!jumpLive(seq)) return;
 var card = document.querySelector('#vocabListContainer .word-row-container[data-word-num="' + String(num).replace(/"/g, "") + '"]') || document.querySelector('[data-word-num="' + String(num).replace(/"/g, "") + '"]');
 if (card) { card.scrollIntoView({ block: "center" }); return; }
 if (++tries <= 14) setTimeout(attempt, 150);
@@ -2079,6 +2087,7 @@ returnBtn = el("button", "sheet-return-btn");
 returnBtn.type = "button";
 returnBtn.append(icon("chevron-left"), document.createTextNode(quiz && !quiz.graded ? " テストに戻る" : " 暗記シートに戻る"));
 returnBtn.onclick = function () {
+jumpSeq++;
 hideReturn();
 if (window.switchTab) window.switchTab("reader");
 if (window.switchReaderSubTab) window.switchReaderSubTab("sheet");
@@ -2094,7 +2103,7 @@ refreshIcons();
 if (!returnWatch && window.onTabChange) {
 returnWatch = true;
 // Going anywhere but the word book (by the menu) puts the button away.
-window.onTabChange(function (tab) { if (tab !== "vocab") hideReturn(); });
+window.onTabChange(function (tab) { if (tab !== "vocab") { jumpSeq++; hideReturn(); } });
 }
 }
 

@@ -6526,3 +6526,17 @@ Fix:
 
 Tests:
 - `tests/study-sheet-quiz-extras.smoke.cjs`：単語帳に語が出ないときに、語のカードが出る。
+
+## 10.281.00.00 — the word's card could open over the test after going back
+
+What the user would see:
+- 暗記シートの下線から単語帳へ移り、語が出る前に「テストに戻る」やほかのタブへ移ると、2秒ほどあとで、関係のない画面の上に語のカードが出ることがある。Codex のレビュー（PR #641）で見つかった。
+
+Cause:
+- 10.280 の「語が出なければ語のカードを出す」は、画面を離れても探し続けていた。
+
+Fix:
+- study-sheet.js：ジャンプごとに番号（`jumpSeq`）を付ける。「戻る」やほかのタブへの移動で番号を進め、古いジャンプの探し直しとカードは止める。単語帳が画面に出ているときだけカードを出す（`jumpLive`）。
+
+Tests:
+- `tests/study-sheet-quiz-extras.smoke.cjs`：語が出る前に「テストに戻る」を押すと、3秒待っても語のカードは出ない。

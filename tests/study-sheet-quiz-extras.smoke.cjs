@@ -85,9 +85,16 @@ const { chromium } = require("playwright"),
     await root.locator(".sheet-quiz-link").first().click();
     await page.locator("#wordPopover.show").waitFor({ timeout: 6000 });
     assert.ok(["株仲間", "寛政の改革", "reform"].includes((await page.locator("#popWord").textContent()).trim()));
-    await page.evaluate(() => { window.SiteSearch.jump = window.__jump; document.getElementById("wordPopover").classList.remove("show"); document.getElementById("wordPopover").style.display = "none"; });
+    await page.evaluate(() => { document.getElementById("wordPopover").classList.remove("show"); document.getElementById("wordPopover").style.display = "none"; });
     await page.locator(".sheet-return-btn").click();
     await root.locator(".sheet-quiz-context").waitFor();
+    // Going back before it is shown cancels it (10.281): no card over the test.
+    await root.locator(".sheet-quiz-link").first().click();
+    await page.locator(".sheet-return-btn").click();
+    await root.locator(".sheet-quiz-context").waitFor();
+    await page.waitForTimeout(3000);
+    assert.equal(await page.locator("#wordPopover.show").count(), 0, "no word card over the test");
+    await page.evaluate(() => { window.SiteSearch.jump = window.__jump; });
     await root.getByRole("button", { name: /中断|一覧/ }).first().click().catch(() => {});
     // ---- the safety copy ----
     await page.evaluate((key) => {
