@@ -74,11 +74,14 @@
     "aiglish_learning_recovery_",
     "core_v4_vocab_note_sharing_",
   ]);
+  // A note's own text: aiglish_note_<note id>_<account id> (10.277). It is the user's text, not saved JSON, so it is
+  // kept as it is (a note that starts with "[" or "{" must not stop the backup, 10.278).
+  const noteBody = (key, id) =>
+    key.startsWith("aiglish_note_") && key.endsWith("_" + id) && key.length > ("aiglish_note__" + id).length;
   function allowed(key, id) {
     return (
       globals.has(key) ||
-      // (a note's own text: aiglish_note_<note id>_<account id>, 10.277)
-      (key.startsWith("aiglish_note_") && key.endsWith("_" + id) && key.length > ("aiglish_note__" + id).length) ||
+      noteBody(key, id) ||
       scoped.some(
         (prefix) =>
           key === prefix + id ||
@@ -105,7 +108,7 @@
     for (const [k, v] of Object.entries(data.localStorage || {})) {
       if (!allowed(k, id)) continue;
       if (typeof v !== "string") throw Error("保存データの形式が違います。");
-      if (/^[\[{]/.test(v)) {
+      if (/^[\[{]/.test(v) && !noteBody(k, id)) {
         let parsed;
         try {
           parsed = JSON.parse(v);
@@ -351,5 +354,6 @@
     restore,
     exportFile,
     allowed,
+    clean,
   };
 })();
