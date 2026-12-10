@@ -97,6 +97,25 @@ const { chromium } = require("playwright"),
     await dialog.locator('[data-sheet-field="body"]').fill("「田沼意次」は「株仲間」を認めた。");
     await dialog.getByRole("button", { name: "保存" }).click();
     await page.waitForFunction(() => /株仲間/.test(window.__docs.get("sharedStudySheets/sh-a__sheet_a1")?.text || ""));
+    // Without the cloud the edit is still saved here, and A is told that the shared copy was not changed (Codex, PR #633).
+    await page.evaluate(() => {
+      window.__setDoc = window.fbSetDoc;
+      window.fbSetDoc = undefined;
+      window.__toasts = [];
+      const show = window.showToast;
+      window.showToast = (text, kind) => (window.__toasts.push([text, kind]), show && show(text, kind));
+    });
+    await root.getByRole("button", { name: /編集/ }).click();
+    await dialog.locator('[data-sheet-field="body"]').fill("「田沼意次」は「株仲間」を認めた。（メモ）");
+    await dialog.getByRole("button", { name: "保存" }).click();
+    await page.waitForFunction(() => window.__toasts.some(([t, k]) => k === "error" && /反映できませんでした/.test(t)));
+    assert.doesNotMatch(await page.evaluate(() => window.__docs.get("sharedStudySheets/sh-a__sheet_a1").text), /メモ/);
+    // (back online: the text without the note, shared again)
+    await page.evaluate(() => (window.fbSetDoc = window.__setDoc));
+    await root.getByRole("button", { name: /編集/ }).click();
+    await dialog.locator('[data-sheet-field="body"]').fill("「田沼意次」は「株仲間」を認めた。");
+    await dialog.getByRole("button", { name: "保存" }).click();
+    await page.waitForFunction(() => !/メモ/.test(window.__docs.get("sharedStudySheets/sh-a__sheet_a1").text) && window.__docs.get("sharedStudySheets/sh-a__sheet_a1").at > 0);
     // B opens the copy: it follows the original (text and choices), and keeps the mark of 田沼意次.
     await page.evaluate(() => {
       // (the last check was just now: let the copy be read again; written before B's list is read into memory)

@@ -888,6 +888,8 @@ var S = window.StudySheetShare;
 if (!S || !S.isShared(sheet.id)) return false;
 S.share(sheet).then(function (result) {
 if (result === "big" && window.showToast) window.showToast("本文が長すぎて、みんなの暗記シートには反映できませんでした（" + S.TEXT_MAX + "文字まで）。", "error");
+// (not signed in or no cloud: told, as the shared copy stays as it was — Codex, PR #633)
+else if (result !== "ok" && window.showToast) window.showToast("みんなの暗記シートには反映できませんでした。通信を確かめて、「共有中」から出し直してください。", "error");
 }).catch(function () {
 if (window.showToast) window.showToast("みんなの暗記シートへの反映に失敗しました。あとで「共有中」から出し直してください。", "error");
 });
@@ -927,6 +929,8 @@ syncing[sheet.id] = true;
 try {
 var item = await S.fetchOne(sheet.from.key);
 if (item === undefined) continue;
+// (deleted while it was being read: left deleted — a late change must not bring it back in a shared folder; Codex, PR #633)
+if (loadSheets().indexOf(sheet) < 0) continue;
 sheet.from.checkedAt = Date.now();
 if (item === null) { if (!sheet.from.gone) { sheet.from.gone = true; changed = true; } continue; }
 if (sheet.from.gone) { delete sheet.from.gone; changed = true; }
@@ -1149,7 +1153,7 @@ take.onclick = async function () {
 take.disabled = true;
 try {
 var item = await window.StudySheetShare.fetchOne(sheet.from.key);
-if (item) { takeSource(sheet, item); sheet.from.checkedAt = Date.now(); saveSheets(); folderChanged(folderOf(sheet), putChange(sheet)); }
+if (item && loadSheets().indexOf(sheet) >= 0) { takeSource(sheet, item); sheet.from.checkedAt = Date.now(); saveSheets(); folderChanged(folderOf(sheet), putChange(sheet)); }
 else if (window.showToast) window.showToast("元のシートを読めませんでした。", "error");
 } catch (e) { if (window.showToast) window.showToast("元のシートを読めませんでした。通信を確かめてください。", "error"); }
 window.renderStudySheets();
