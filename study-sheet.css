@@ -127,3 +127,8 @@
 /* 10.271: where a copy of someone's shared sheet comes from, and whether it follows the original. */
 .sheet-from-note { margin: 6px 0 10px; padding: 7px 10px; border-radius: 10px; background: rgba(0, 240, 255, .07); border: 1px solid rgba(0, 240, 255, .2); font-size: 12px; line-height: 1.6; color: var(--text-sub, #b9c4d3); }
 .sheet-from-note .sheet-btn { margin-top: 6px; font-size: 12px; }
+/* 10.274: sheets lost on this device, offered back. */
+.sheet-recover-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: rgba(255, 200, 80, .12); border: 1px solid rgba(255, 200, 80, .45); font-size: 13px; line-height: 1.5; }
+.sheet-recover-list { display: grid; gap: 6px; max-height: 50vh; overflow: auto; margin: 8px 0; }
+.sheet-recover-row { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; line-height: 1.5; }
+.sheet-recover-row small { opacity: .7; margin-left: 4px; }

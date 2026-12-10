@@ -360,7 +360,31 @@
     window.queueBackgroundSave?.();
   }
 
+  // 10.274: the sheets in the folders this account shares, as the cloud has them, for the ids `want(id)` says are lost on
+  // this device (10.271 could save an old list over the sheets). [{ sheetId, folder, title, text, choices, at }].
+  // Reads the folder summaries (one query) and only the wanted bodies, at most `most`.
+  async function ownSheetsInCloud(want, most = 60) {
+    if (!usable() || !window.fbQuery || !window.fbWhere || !window.fbGetDocs || !window.fbCollection) throw Error("off");
+    const owner = me();
+    const snap = await deadline(window.fbGetDocs(window.fbQuery(window.fbCollection(window.db, COLL), window.fbWhere("by", "==", owner))));
+    const out = [];
+    for (const d of snap.docs || []) {
+      const summary = cleanSummary(d.data(), d.id);
+      if (!summary || summary.by !== owner) continue;
+      for (const x of summary.sheets) {
+        if (out.length >= most || !want(x.id)) continue;
+        // (one that cannot be read is left out; the others are still offered)
+        try {
+          const body = await deadline(window.fbGetDoc(window.fbDoc(window.db, COLL, d.id, "sheets", x.id)));
+          const clean = body.exists() ? cleanBody(body.data(), d.id) : null;
+          if (clean) out.push({ sheetId: x.id, folder: summary.title, ...clean });
+        } catch (error) {}
+      }
+    }
+    return out;
+  }
   window.StudySheetFollow = Object.freeze({
+    ownSheetsInCloud,
     usable, fidOf, shareFolder, stopFolder, changed, renamed, flush,
     listFolders, follows, isFollowing, follow, unfollow, cached, refresh, byId, saveState,
     cleanSummary, cleanBody, MAX_SHEETS, TEXT_MAX,

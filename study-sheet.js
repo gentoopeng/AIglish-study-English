@@ -70,11 +70,97 @@ return sheetsCache;
 // (save-system.js calls StudySheetsApi.reload) or another tab. Before, a list read before a restore stayed in memory and
 // the next save wrote it back over the restored sheets; with the list saved on every render in 10.271, players lost
 // their sheets (and the empty list then went to the cloud backup).
-function reloadSheets() { sheetsCache = null; }
-window.addEventListener("storage", function (e) { if (!e.key || e.key === storeKey()) reloadSheets(); });
+// (the lost sheets are looked for again too: the list changed)
+// (after a restore the lost sheets are looked for again too; not after another tab's save — that would read the cloud
+// at every save there)
+function reloadSheets(again) { sheetsCache = null; if (again !== false && typeof recover === "object" && recover && !recover.running) { recover.owner = ""; recover.items = null; recover.triedAt = 0; recover.closed = false; } }
+window.addEventListener("storage", function (e) { if (!e.key || e.key === storeKey()) reloadSheets(false); });
 function saveSheets() {
-try { localStorage.setItem(storeKey(), JSON.stringify(loadSheets()));}
+try { localStorage.setItem(storeKey(), JSON.stringify(loadSheets())); localStorage.setItem("aiglish_sheet_saved_at_" + uid(), String(Date.now())); }
 catch (e) { if (window.showToast) window.showToast("保存できませんでした（容量不足の可能性があります）", "error");}
+}
+// 10.274: giving back sheets lost on this device. 10.271 could save an old list over the player's sheets (and the
+// cloud backup took the empty list). What they shared with everyone, or in a shared folder, is still in the cloud: it is
+// looked for once (per account, per session) and offered — never put back by itself, as a sheet the player deleted on
+// purpose before 10.273 (no 削除 mark then) may be there too. What the player leaves out is not offered again.
+var recover = { owner: "", items: null, running: false, closed: false, triedAt: 0 };
+function deletedMap() { try { var m = JSON.parse(localStorage.getItem(deletedKey()) || "{}"); return m && typeof m === "object" && !Array.isArray(m) ? m : {}; } catch (e) { return {}; } }
+function skipKey() { return "aiglish_sheet_recover_skip_" + uid(); }
+function skipMap() { try { var m = JSON.parse(localStorage.getItem(skipKey()) || "{}"); return m && typeof m === "object" && !Array.isArray(m) ? m : {}; } catch (e) { return {}; } }
+async function findLost() {
+var S = window.StudySheetShare, F = window.StudySheetFollow;
+if (recover.running || recover.owner === uid() || !S || !S.mineInCloud || !S.usable()) return false;
+// (a lookup that could not be made is tried again at most once a minute, not at every render)
+if (Date.now() - recover.triedAt < 60000) return false;
+recover.triedAt = Date.now();
+var owner = uid();
+recover.running = true;
+try {
+var have = {}, dead = deletedMap(), skip = skipMap(), found = {};
+loadSheets().forEach(function (x) { have[x.id] = true; });
+var want = function (id) { return !have[id] && !dead[id] && !skip[id]; };
+(await S.mineInCloud()).forEach(function (x) { if (want(x.sheetId)) found[x.sheetId] = { id: x.sheetId, title: x.title, text: x.text, choices: x.choices || {}, at: x.at || 0, folder: "" }; });
+if (F && F.ownSheetsInCloud)
+(await F.ownSheetsInCloud(want)).forEach(function (x) {
+var prev = found[x.sheetId];
+if (!prev || (x.at || 0) > prev.at) found[x.sheetId] = { id: x.sheetId, title: x.title, text: x.text, choices: x.choices || {}, at: x.at || 0, folder: x.folder || "" };
+else prev.folder = x.folder || "";
+});
+if (uid() !== owner) return false;
+recover.owner = owner;
+recover.closed = false;
+// (a sheet that came back meanwhile — a restore merged it — is not offered)
+var now = {};
+loadSheets().forEach(function (x) { now[x.id] = true; });
+recover.items = Object.keys(found).filter(function (k) { return !now[k]; }).map(function (k) { return found[k]; });
+return recover.items.length > 0;
+} catch (e) {
+return false; // (offline or a read failure: looked for again next time)
+} finally {
+recover.running = false;
+}
+}
+function recoverDialog() {
+var items = recover.items || [];
+var rows = items.map(function (x, i) {
+return '<label class="sheet-recover-row"><input type="checkbox" data-recover="' + i + '" checked> <span>' + escapeHtml(x.title || "無題のシート") + (x.folder ? '<small>（' + escapeHtml(x.folder) + '）</small>' : "") + '</span></label>';
+}).join("");
+var modal = window.openLibraryDialog(
+"消えたシートを戻す",
+'<p class="library-editor-hint">共有していたシートが ' + items.length + ' 枚、クラウドに残っていました。戻すシートを選んでください（自分で消したシートは、チェックを外してください）。○✕の記録は戻りません。</p>' +
+'<div class="sheet-recover-list">' + rows + '</div>' +
+'<p class="library-editor-error" role="alert"></p>' +
+'<div class="library-editor-actions"><button type="button" data-library-close>あとで</button>' +
+'<button type="button" class="library-editor-primary" data-sheet-recover="ok">選んだシートを戻す</button></div>'
+);
+modal.querySelector('[data-sheet-recover="ok"]').onclick = function () {
+var owner = recover.owner;
+if (uid() !== owner) { window.closeLibraryDialog(); return; }
+var picked = [], skip = skipMap();
+modal.querySelectorAll("[data-recover]").forEach(function (box) {
+var x = items[Number(box.dataset.recover)];
+if (!x) return;
+if (box.checked) picked.push(x);
+else skip[x.id] = Date.now();
+});
+try { localStorage.setItem(skipKey(), JSON.stringify(skip)); } catch (e) {}
+var list = loadSheets(), back = 0;
+picked.forEach(function (x) {
+if (list.some(function (s) { return s.id === x.id; }) || deletedMap()[x.id]) return;
+list.push({ id: x.id, title: x.title || "無題のシート", text: x.text, choices: x.choices || {}, createdAt: x.at || Date.now(), updatedAt: x.at || Date.now(), open: [], folder: x.folder || "" });
+if (x.folder) addFolder(x.folder);
+back++;
+});
+saveSheets();
+var stored = 0;
+try { stored = JSON.parse(localStorage.getItem(storeKey()) || "[]").length; } catch (e) {}
+recover.items = [];
+window.closeLibraryDialog();
+if (window.queueBackgroundSave) window.queueBackgroundSave();
+if (window.showToast) window.showToast(stored >= list.length ? back + "枚のシートを戻しました。" : "保存できませんでした（容量不足の可能性があります）。", stored >= list.length ? "success" : "error");
+window.renderStudySheets();
+};
+modal.querySelector("[data-library-close]").addEventListener("click", function () { recover.closed = true; window.renderStudySheets(); });
 }
 // 10.273: the sheets this account deleted ({ id: when }), so that a copy of the list from before (a backup, another
 // device) does not bring them back when the two are merged (save-system.js, StudySheetMerge).
@@ -331,6 +417,8 @@ else if (followView) renderFollowed(r, index);
 else renderList(r, index);
 refreshIcons();
 // (10.271) Copies of shared sheets follow their originals: the one open now, or a few from the list.
+// (10.274) Looked for once per account and session, from the list: sheets lost on this device that are in the cloud.
+if (!sheet && !browsing && !followView && recover.owner !== uid()) findLost().then(function (any) { if (any && root() && !openSheetId && !browsing && !followView) window.renderStudySheets(); });
 if (!quiz) {
 var follow = sheet ? (sheet.from ? syncCopies([sheet], 2 * 60000, 1) : null) : !browsing && !followView ? syncCopies(loadSheets().slice(), 60 * 60000, 5) : null;
 if (follow) follow.then(function (changed) { if (changed && !quiz && root()) window.renderStudySheets(); });
@@ -357,6 +445,16 @@ btnShared.type = "button";
 btnShared.append(icon("users"), document.createTextNode(" みんなの暗記シート"));
 btnShared.onclick = function () { browsing = true; window.renderStudySheets(); };
 r.appendChild(btnShared);
+}
+// (10.274) Sheets lost on this device that are still in the cloud: offered.
+if (recover.owner === uid() && recover.items && recover.items.length && !recover.closed) {
+var lost = el("div", "sheet-recover-banner");
+lost.append(el("span", "", "共有していたシートが " + recover.items.length + " 枚見つかりました。消えてしまったシートを戻せます。"));
+var see = el("button", "sheet-btn sheet-btn-primary", "確認する");
+see.type = "button";
+see.onclick = recoverDialog;
+lost.append(see);
+r.appendChild(lost);
 }
 var all = sortSheets(loadSheets());
 var FF = window.StudySheetFollow;

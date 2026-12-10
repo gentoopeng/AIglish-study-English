@@ -1289,8 +1289,13 @@ function restoreSaveStorage(save,id){
     window.__readerShelfMerge=shelfMerged?{id:id,merged:shelfMerged}:null;
     if(shelfMerged)keepLostReaderTexts(save,id,shelfMerged.shelf,shelfMerged.deleted);
     else if(!keepReader){var savedSide=savedReaderSide(save);keepLostReaderTexts(save,id,savedSide.shelf,savedSide.deleted);}
+    // 10.274: the study sheets are merged with the backup, not replaced by it (an empty or older list in the backup —
+    // 10.271 could save one — must not wipe this device's sheets, nor this device's an older backup's).
+    mergeStudySheets(save,id,stored);
     for(var key in stored){
       if(key==='aiglish_reader_local'||key==='aiglish_reader_changed')continue; // This device's own change marks.
+      // (the sheets, their 削除 marks, the sheets left out of the recovery offer and this device's save time: merged above, never replaced)
+      if(key==='aiglish_study_sheets_'+id||key==='aiglish_sheet_deleted_'+id||key==='aiglish_sheet_saved_at_'+id||key==='aiglish_sheet_recover_skip_'+id)continue;
       if(key.indexOf('core_v4_profile_customization_')===0)continue; // The profile (name/photo) is this device's own, synced by profile.js; a backup must not bring back a name from before a rename.
       if(key==='aiglish_shelf_lost')continue; // What this device set aside.
       if((shelfMerged||keepReader||shelfDeviceOwned)&&shelfKeys.indexOf(key)>=0)continue;
@@ -1378,6 +1383,43 @@ function restoreSaveStorage(save,id){
     // saved back over it).
     try{if(window.StudySheetsApi&&window.StudySheetsApi.reload)window.StudySheetsApi.reload();}catch(e){}
   }
+}
+// ---- Study sheets: merged with the backup (10.274) ---------------------------------------------------------------------
+// One list by sheet id: a sheet on both sides — the one changed later (updatedAt, else createdAt); on a tie, the side saved
+// later (the backup's time against this device's last save of the sheets). A sheet on one side only is kept unless it was
+// deleted (the 削除 marks of both sides, kept a year). The merged list and marks are written here; when they differ from
+// the backup, a save is queued so the cloud has them too.
+function mergeStudySheets(save,id,stored){
+  if(!id)return;
+  var sheetKey='aiglish_study_sheets_'+id,deadKey='aiglish_sheet_deleted_'+id,savedKey='aiglish_sheet_saved_at_'+id,skipKey='aiglish_sheet_recover_skip_'+id;
+  function list(text){try{var v=JSON.parse(text||'[]');return Array.isArray(v)?v.filter(function(x){return x&&typeof x==='object'&&typeof x.id==='string'&&x.id;}):null;}catch(e){return null;}}
+  function marks(text){try{var v=JSON.parse(text||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch(e){return {};}}
+  function union(a,b){var out={},now=Date.now();[a,b].forEach(function(m){for(var k in m){if(Object.prototype.hasOwnProperty.call(m,k)&&(Number(m[k])||0)>(Number(out[k])||0))out[k]=Number(m[k])||0;}});for(var k2 in out){if(now-out[k2]>365*86400000)delete out[k2];}return out;}
+  // The 削除 marks and the sheets left out of the recovery offer: both sides' (a backup never takes one away).
+  var dead=union(marks(localStorage.getItem(deadKey)),marks(stored[deadKey]));
+  var skip=union(marks(localStorage.getItem(skipKey)),marks(stored[skipKey]));
+  try{localStorage.setItem(deadKey,JSON.stringify(dead));localStorage.setItem(skipKey,JSON.stringify(skip));}catch(e){}
+  if(stored[sheetKey]==null)return;
+  var mine=list(localStorage.getItem(sheetKey)),theirs=list(stored[sheetKey]);
+  // (a broken copy on either side: this device's list is left as it is)
+  if(!theirs||!mine&&localStorage.getItem(sheetKey))return;
+  if(!mine)mine=[];
+  var backupAt=Date.parse(save&&save.savedAt||'')||0,localAt=Number(localStorage.getItem(savedKey))||0,backupLater=backupAt>localAt;
+  var stamp=function(x){return Number(x.updatedAt)||Number(x.createdAt)||0;};
+  var byId={},order=[],first=backupLater?theirs:mine,second=backupLater?mine:theirs;
+  first.concat(second).forEach(function(x){if(order.indexOf(x.id)<0)order.push(x.id);});
+  mine.forEach(function(x){byId[x.id]={mine:x};});
+  theirs.forEach(function(x){(byId[x.id]=byId[x.id]||{}).theirs=x;});
+  var merged=[];
+  order.forEach(function(sid){
+    if(dead[sid])return;
+    var pair=byId[sid];
+    if(pair.mine&&pair.theirs){var a=stamp(pair.mine),b=stamp(pair.theirs);merged.push(a>b?pair.mine:b>a?pair.theirs:backupLater?pair.theirs:pair.mine);}
+    else merged.push(pair.mine||pair.theirs);
+  });
+  // (storage full: this device's list is left as it is, never the backup's written instead)
+  try{localStorage.setItem(sheetKey,JSON.stringify(merged));}catch(e){return;}
+  if(JSON.stringify(merged)!==JSON.stringify(theirs)){try{setTimeout(function(){if(window.queueBackgroundSave)window.queueBackgroundSave();},0);}catch(e){}}
 }
 // ---- The reader's shelf: merged with the backup (reader-shelf-merge.js) -------------------------------------------------
 function readerJson(text){try{return JSON.parse(text||'null');}catch(e){return null;}}

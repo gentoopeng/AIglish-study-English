@@ -99,6 +99,22 @@
     return snap && snap.exists() ? clean(snap.data(), key) : null;
   }
 
+  // 10.274: the sheets this account shared with everyone, as the cloud has them (to give back sheets lost on this device:
+  // 10.271 could save an old list over the sheets). [{ sheetId, ...sheet }]; rejects on a network failure.
+  async function mineInCloud() {
+    // (not ready yet: rejects, so the caller looks again later rather than taking "nothing" for an answer)
+    if (!usable() || !window.fbQuery || !window.fbWhere || !window.fbGetDocs) throw Error("off");
+    const snap = await deadline(window.fbGetDocs(window.fbQuery(window.fbCollection(window.db, COLLECTION), window.fbWhere("by", "==", me()))));
+    const prefix = docId(me(), ""),
+      out = [];
+    for (const d of snap.docs || []) {
+      const item = clean(d.data(), d.id);
+      if (!item || item.by !== me() || String(d.id).indexOf(prefix) !== 0) continue;
+      out.push({ ...item, sheetId: String(d.id).slice(prefix.length) });
+    }
+    return out;
+  }
+
   let pages = { items: [], cursor: null, done: false, at: 0 };
   // The next page of shared sheets, newest first: { items, done }. Rejects on a network or quota failure.
   async function list(more) {
@@ -145,5 +161,5 @@
   window.addEventListener("aiglish-profile-changed", () => syncNames());
   window.addEventListener("learning-data-ready", () => setTimeout(() => syncNames(), 6000));
 
-  window.StudySheetShare = Object.freeze({ usable, isShared, share, unshare, list, clean, fetchOne, TEXT_MAX });
+  window.StudySheetShare = Object.freeze({ usable, isShared, share, unshare, list, clean, fetchOne, mineInCloud, TEXT_MAX });
 })();
