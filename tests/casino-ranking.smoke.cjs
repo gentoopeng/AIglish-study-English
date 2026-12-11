@@ -21,8 +21,8 @@ const { chromium } = require("playwright"),
       recent = new Date(now - 1000).toISOString(),
       user = (id, name, stats, extra = {}) => ({ id, data: { playerName: name, lastActiveAt: recent, lastLoginAt: recent, studyPoints: 100, ...(stats ? { casinoStatsV1: stats } : {}), ...extra } });
     const rows = [
-      user("a", "エー", { poker: { b: 1000, n: -400, p: 8 }, blackjack: { b: 500, n: 900, p: 5 }, sugoroku: { b: 2000, n: 500, p: 20, g: 4, j: 1, s: 0, l: 90 } }, { profileCustomizationJson: JSON.stringify({ nameColor: "#0d1b2a" }) }),
-      user("b", "ビー", { poker: { b: 300, n: 250, p: 3 }, roulette: { b: 100, n: -100, p: 1 }, sugoroku: { b: 900, n: -300, p: 9, g: 1, j: 0, s: 1, l: 40 } }),
+      user("a", "エー", { poker: { b: 1000, n: -400, p: 8 }, blackjack: { b: 500, n: 900, p: 5 }, sugoroku: { b: 2000, n: 500, p: 20, g: 4, j: 1, s: 0, l: 90, t: 131 } }, { profileCustomizationJson: JSON.stringify({ nameColor: "#0d1b2a" }) }),
+      user("b", "ビー", { poker: { b: 300, n: 250, p: 3 }, roulette: { b: 100, n: -100, p: 1 }, sugoroku: { b: 900, n: -300, p: 9, g: 1, j: 0, s: 1, l: 40, t: 999 } }),
       // A made-up poker total (won far more than could be) is not shown; the dice one is fine.
       user("c", "シー", { poker: { b: 100, n: 99999999, p: 3 }, dice: { b: 50, n: 10, p: 2 } }),
       user("d", "ディー", null),
@@ -98,8 +98,8 @@ const { chromium } = require("playwright"),
         // (The podiums rise when they first appear: measured after that.)
         await page.waitForTimeout(900);
         const result = await fits();
-        assert.equal(result.count, game === "sugoroku-bingo" ? 5 : 3, game);
-        // 記録 has five panels stacked one under another and scrolls inside its own list (the page does not move).
+        assert.equal(result.count, game === "sugoroku-bingo" ? 6 : 3, game);
+        // 記録 has six panels (10.282: 連打の最高) stacked one under another and scrolls inside its own list (the page does not move).
         if (game === "sugoroku-bingo") assert.deepEqual([result.page, await page.evaluate(() => document.getElementById("rankingPodium").scrollHeight > document.getElementById("rankingPodium").clientHeight)], [true, true], game + " " + JSON.stringify(result));
         else assert.deepEqual([result.host, result.page, result.inside], [true, true, true], game + " " + viewport.width + "x" + viewport.height + " " + JSON.stringify(result));
         // The seven buttons sit on one row and none is cut off.
@@ -129,7 +129,7 @@ const { chromium } = require("playwright"),
     await page.locator('[data-casino-game="sugoroku"]').click();
     assert.deepEqual(await panelsOf(), ["累計賭け額", "累計得額", "プレイ回数"]);
     await page.locator('[data-casino-game="sugoroku-bingo"]').click();
-    assert.deepEqual(await panelsOf(), ["ビンゴ回数", "JP回数", "SJP回数", "ボール排出回数", "周回数"]);
+    assert.deepEqual(await panelsOf(), ["ビンゴ回数", "JP回数", "SJP回数", "ボール排出回数", "周回数", "連打の最高"]);
     await page.screenshot({ path: "/tmp/casino-ranking-sugoroku.png" });
     await page.locator('[data-casino-game="poker"]').click();
     assert.equal(requests.length, 1, "choosing a game does not read");
@@ -150,6 +150,8 @@ const { chromium } = require("playwright"),
     assert.deepEqual(await places("sugoroku:s"), ["—", "ビー 1回", "—"]);
     assert.deepEqual(await places("sugoroku:l"), ["ビー 40回", "エー 90回", "—"]);
     assert.deepEqual(await places("sugoroku:g"), ["ビー 1回", "エー 4回", "—"]);
+    // 連打の最高 (10.282): エー 131; ビー's 999 in 10 seconds is no person's and is not shown.
+    assert.deepEqual(await places("sugoroku:t"), ["—", "エー 131回", "—"]);
     // Your own place under each panel, from this device's totals.
     await page.locator('[data-casino-game="poker"]').click();
     assert.equal(await page.locator('[data-podium-metric="poker:b"] .ranking-mini-self').innerText(), "あなた · 2位　700pt");

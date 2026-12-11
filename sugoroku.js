@@ -944,6 +944,7 @@
       ["ボール", fmt(state.balls) + "個"],
       ["ビンゴ", fmt(state.bingos) + "列"],
       ["1回の最高", fmt(state.best) + api.unit()],
+      ["連打の最高", fmt(state.taps || 0) + "回"],
       ["ほかの人のビンゴの分け前", fmt(state.shared) + api.unit()],
       ["JACKPOT / SUPER", (state.jps || 0) + "回 / " + (state.sjps || 0) + "回"],
     ]) {
@@ -2427,9 +2428,9 @@
   // back scores it 0 instead of trying again.
   const RULE_TEXT = {
     timer: "心の中で10秒数えて、ちょうどでストップ。表示は3秒で消えます。1,000点から、0.01秒ずれるごとに5点減ります。",
-    tap: "10秒間、できるだけ連打。1回10点（100回まで）。",
-    tapex: "10秒間、できるだけ連打。1回15点（100回まで）。",
-    rush: "10秒間、できるだけ連打。連打した数 × ルーレットの倍率（×1〜×5）がもらえます（100回まで）。",
+    tap: "10秒間、できるだけ連打。1回10点。",
+    tapex: "10秒間、できるだけ連打。1回15点。",
+    rush: "10秒間、できるだけ連打。連打した数 × ルーレットの倍率（×1〜×5）がもらえます。",
     dice: "サイコロ3個の合計×50点。",
     math: "むずかしさを選んで、時間内に答えます。正解で、かんたん600点・ふつう1,000点・むずかしい3,000点（むずかしいは30秒）。",
     stop: "動く光を、金色のところで止めます。決められた回数を続けて成功すると賞金。1回でも外すと0です（1回5秒まで）。",
@@ -2542,7 +2543,8 @@
           line.textContent = n;
           await new Promise((r) => setTimeout(r, calm() ? 10 : 600));
         }
-        // Only real presses count (not ones made by a script), up to the cap.
+        // Only real presses count (not ones made by a script). No cap a person can reach (10.282): the rules keep one
+        // far above (40 a second) against tools that press for you.
         let taps = 0;
         const most = S.RULES.games[item.game].max;
         const tap = (e) => {
@@ -2811,7 +2813,7 @@
       const state = JSON.parse(localStorage.getItem("aiglish_sugoroku_" + id) || "null");
       if (!S.valid(state)) return null;
       const n = (v) => (Number.isSafeInteger(v) && v > 0 ? v : 0);
-      return { b: n(state.bet), n: Math.round((Number(state.won) || 0) - n(state.bet)), p: n(state.rolls), g: n(state.bingos), j: n(state.jps), s: n(state.sjps), l: n(state.balls), r: n(state.laps) };
+      return { b: n(state.bet), n: Math.round((Number(state.won) || 0) - n(state.bet)), p: n(state.rolls), g: n(state.bingos), j: n(state.jps), s: n(state.sjps), l: n(state.balls), r: n(state.laps), t: n(state.taps) };
     } catch {
       return null;
     }

@@ -404,8 +404,8 @@ test("a mini game waits in state.bonus, blocks rolling and pays its score, at le
   assert.deepEqual(["easy", "normal", "hard"].map((l) => S.gameScore("math", l)), [600, 1000, 3000]);
   assert.equal(S.gameScore("math", false), 0);
   assert.equal(S.gameScore("math", false), 0);
-  // 連打 of the normal wheel (10.270): the taps (at most 100) × its rate.
-  assert.deepEqual([S.gameScore("rush", 60, 100, 3), S.gameScore("rush", 150, 100, 5), S.gameScore("rush", 60, 200, 2), S.gameScore("rush", 60, 100, "constructor")], [180, 500, 240, 60]);
+  // 連打 of the normal wheel (10.270): the taps × its rate (no cap a person reaches, 400 against tools; 10.282).
+  assert.deepEqual([S.gameScore("rush", 60, 100, 3), S.gameScore("rush", 150, 100, 5), S.gameScore("rush", 60, 200, 2), S.gameScore("rush", 60, 100, "constructor"), S.gameScore("rush", 5000, 100, 1)], [180, 750, 240, 60, 400]);
   // The sums come out whole.
   const random = rng(5);
   for (let i = 0; i < 600; i++) {
@@ -549,6 +549,20 @@ test("a queue read back is cleaned: known games with a whole bet, nothing else",
   assert.deepEqual(S.upgrade(dirty).queue, [{ game: "dice", bet: 100, plain: true }, { game: "blackjack", bet: 50, x2: true }]);
   assert.deepEqual(S.upgrade({ ...S.newState(), queue: "bad" }).queue, []);
   assert.deepEqual(S.upgrade({ ...S.newState() }).queue, []);
+});
+
+test("the most taps in one 連打 is kept for the ranking: real taps only, never past the rules' own bound (10.282)", () => {
+  const at = (game, done, taps = 0) => S.settleBonus({ ...S.newState(), taps, bonus: [{ game, mult: 1, bet: 100, ...(game === "rush" ? { rate: 2 } : {}) }] }, done).state.taps;
+  assert.equal(S.newState().taps, 0);
+  assert.equal(at("rush", 130), 130);
+  assert.equal(at("tap", 90, 120), 120, "a lower count keeps the best");
+  assert.equal(at("tapex", 150, 120), 150);
+  assert.equal(at("rush", 99999), 400);
+  assert.equal(at("rush", null, 50), 50, "a game left changes nothing");
+  assert.equal(at("timer", 10, 50), 50, "not a 連打");
+  assert.equal(S.upgrade({ ...S.newState(), taps: 1e9 }).taps, 400);
+  assert.equal(S.upgrade({ ...S.newState(), taps: -3 }).taps, 0);
+  assert.equal(S.upgrade({ v: 3, pos: 0, stake: 0, laps: 0, rolls: 0, bet: 0, won: 0, balls: 0 }).taps, 0, "a save from before");
 });
 
 test("tapping counts up to the cap, and odd mini-game results score nothing", () => {
@@ -1080,7 +1094,8 @@ test("連打 on the normal wheel: its rate (×1–5) is drawn on landing and the
     assert.deepEqual(out.state.bonus, [{ game: "rush", mult: 1, bet: 100, rate }]);
     assert.deepEqual(out.events.find((e) => e.t === "bonus"), { t: "bonus", game: "rush", mult: 1, rate });
     assert.equal(S.settleBonus(out.state, 60).gain, 60 * rate);
-    assert.equal(S.settleBonus(out.state, 500).gain, 100 * rate, "at most 100 taps");
+    assert.equal(S.settleBonus(out.state, 150).gain, 150 * rate, "past 100 taps (10.282)");
+    assert.equal(S.settleBonus(out.state, 5000).gain, 400 * rate, "at most 400 taps (no person's)");
     assert.equal(S.settleBonus(out.state, null).gain, 0, "left: nothing");
   }
   // A save's bet and multiple that are not the rules' own are set back (a save is not trusted, 10.270).

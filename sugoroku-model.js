@@ -198,7 +198,7 @@
     wheelParts: { others: [{ x: 10 }, { x: 15 }, { x: 20 }, { x: 15 }, { x: 10 }, { x: 30 }, { x: 50 }, { x: 20 }] },
     // STOP (10.262): a level is drawn when it starts (70 / 25 / 5 in 100): stop once, twice in a row or five times in a
     // row; cleared it pays levels[n] times the bet, a miss pays nothing. (The old perfect / good / miss still settle.)
-    games: { stop: { pay: { perfect: 2, good: 0.75, miss: 0, clear: 0 }, levels: { 1: 1.25, 2: 2, 5: 10 }, odds: [[1, 70], [2, 25], [5, 5]], auto: 0.5, seconds: 5 }, hilo: { pay: { win: 1.25, tie: 10, lose: 0 }, auto: 0.5 }, timer: { target: 10, max: 1000, per: 5 }, tap: { seconds: 10, per: 10, max: 100 }, tapex: { seconds: 10, per: 15, max: 100 }, rush: { seconds: 10, max: 100, rates: [1, 2, 3, 4, 5] }, dice: { count: 3, per: 50 }, math: { easy: { seconds: 15, prize: 600 }, normal: { seconds: 15, prize: 1000 }, hard: { seconds: 30, prize: 3000 } } },
+    games: { stop: { pay: { perfect: 2, good: 0.75, miss: 0, clear: 0 }, levels: { 1: 1.25, 2: 2, 5: 10 }, odds: [[1, 70], [2, 25], [5, 5]], auto: 0.5, seconds: 5 }, hilo: { pay: { win: 1.25, tie: 10, lose: 0 }, auto: 0.5 }, timer: { target: 10, max: 1000, per: 5 }, tap: { seconds: 10, per: 10, max: 400 }, tapex: { seconds: 10, per: 15, max: 400 }, rush: { seconds: 10, max: 400, rates: [1, 2, 3, 4, 5] }, dice: { count: 3, per: 50 }, math: { easy: { seconds: 15, prize: 600 }, normal: { seconds: 15, prize: 1000 }, hard: { seconds: 30, prize: 3000 } } },
   };
   RULES.normal[50] = RULES.normal[200] = RULES.normal[100];
   // The bonus roulette after the prize roulette: 10 slots, the finisher's alone (no line bonus on it).
@@ -329,7 +329,7 @@
   // Which copy of a game is further on: counts a roll and a purchase (a save from before has only its rolls).
   const revOf = (state) => (Number.isFinite(state?.rev) && state.rev >= 0 ? state.rev : Number(state?.rolls) || 0);
   function newState() {
-    return { v: 3, pos: 0, stake: 0, laps: 0, rolls: 0, bet: 0, won: 0, balls: 0, bingos: 0, best: 0, jps: 0, sjps: 0, shared: 0, pending: null, queue: [], bonus: [], jpWait: [], items: [], hell: 0, gauge: 0, rev: 0 };
+    return { v: 3, pos: 0, stake: 0, laps: 0, rolls: 0, bet: 0, won: 0, balls: 0, bingos: 0, best: 0, taps: 0, jps: 0, sjps: 0, shared: 0, pending: null, queue: [], bonus: [], jpWait: [], items: [], hell: 0, gauge: 0, rev: 0 };
   }
   // A player's own state; an older save (with its own card) keeps its place and counts.
   function valid(state) {
@@ -369,7 +369,7 @@
   function upgrade(state) {
     const { card, marks, lines, cards, layout, ...rest } = state;
     const count = (k) => (Number.isFinite(rest[k]) && rest[k] >= 0 ? rest[k] : 0);
-    return { ...newState(), ...rest, v: 3, queue: cleanQueue(rest.queue), pending: rest.pending ? tidyGame(rest.pending) : rest.pending ?? null, bingos: count("bingos"), best: count("best"), jps: count("jps"), sjps: count("sjps"), shared: count("shared"), bonus: Array.isArray(rest.bonus) ? rest.bonus.map(tidyGame) : [], items: itemsOf({ items: [...itemsOf(rest), ...(count("guard") > 0 ? ["guard"] : [])] }), hell: 0, ...(validLayout(layout) ? { layout } : {}), gauge: Number.isInteger(rest.gauge) && rest.gauge >= 0 && rest.gauge <= RULES.gaugeMax ? rest.gauge : 0, rev: revOf(rest), jpWait: Array.isArray(rest.jpWait) ? rest.jpWait.filter((k) => k === "jp" || k === "sjp") : [] };
+    return { ...newState(), ...rest, v: 3, queue: cleanQueue(rest.queue), pending: rest.pending ? tidyGame(rest.pending) : rest.pending ?? null, bingos: count("bingos"), best: count("best"), taps: Math.min(RULES.games.rush.max, Math.floor(count("taps"))), jps: count("jps"), sjps: count("sjps"), shared: count("shared"), bonus: Array.isArray(rest.bonus) ? rest.bonus.map(tidyGame) : [], items: itemsOf({ items: [...itemsOf(rest), ...(count("guard") > 0 ? ["guard"] : [])] }), hell: 0, ...(validLayout(layout) ? { layout } : {}), gauge: Number.isInteger(rest.gauge) && rest.gauge >= 0 && rest.gauge <= RULES.gaugeMax ? rest.gauge : 0, rev: revOf(rest), jpWait: Array.isArray(rest.jpWait) ? rest.jpWait.filter((k) => k === "jp" || k === "sjp") : [] };
   }
   const isOpen = (card, i) => card.owners[i] !== "";
   const reach = (card) => LINES.map((_, i) => i).filter((i) => LINES[i].filter((c) => !isOpen(card, c)).length === 1);
@@ -567,6 +567,8 @@
     state.won += gain;
     state.rev = revOf(before) + 1;
     state.best = Math.max(state.best || 0, gain);
+    // The most taps in one 連打 (10.282), for the カジノ ranking.
+    if (done !== null && (game.game === "tap" || game.game === "tapex" || game.game === "rush")) state.taps = Math.max(Number(state.taps) || 0, Math.min(RULES.games[game.game].max, Math.max(0, Math.floor(Number(done) || 0))));
     return { state, events: [{ t: "bonusResult", game: game.game, score, mult: game.mult, amount: gain }], gain };
   }
   // A sum for the mental-arithmetic game, by level. easy: one step with two-digit numbers; normal: middle-school
