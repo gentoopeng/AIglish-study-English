@@ -83,9 +83,11 @@ test("clean keeps only known fields, the pull records are trimmed, levels and se
   assert.deepEqual(c.pulls.k.ids, ["tfc1"]);
   assert.equal(c.extra, undefined);
   const pulls = Object.fromEntries(Array.from({ length: 40 }, (_, i) => ["k" + i, { at: i, ids: [] }]));
-  const kept = M.trimPulls(pulls);
+  const kept = M.trimPulls(pulls, 30);
   assert.equal(Object.keys(kept).length, 30);
   assert.ok(kept.k39 && !kept.k0);
+  assert.equal(M.KEEP_PULLS, 300);
+  assert.equal(Object.keys(M.trimPulls(pulls)).length, 40);
   // The pull being written stays, even when other devices' clocks put 30 records after it.
   const skewed = { ...pulls, now: { at: -5, ids: [] } };
   const mine = M.trimPulls(skewed, 30, "now");

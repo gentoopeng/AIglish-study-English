@@ -167,13 +167,18 @@
   }
 
   // (10.285) The member card in place of the old header card, when profile-card.js is there.
-  function memberCard(d) {
-    const card = root.ProfileCard.render({
+  // (10.290) What it shows, also for the bag's preview: the gacha title, background and effect when worn.
+  function memberData(d = collect()) {
+    const worn = d.guest ? null : safe(() => root.Bag?.mine?.(), null);
+    return {
       name: d.name,
       photo: d.photo,
       appearance: JSON.stringify({ nameColor: d.profile?.nameColor || "", frame: d.frame || "" }),
-      // (the title chosen in the old title list, until the gacha's titles come)
-      title: d.title ? [{ word: d.title, rarity: "C", level: 0 }] : null,
+      // The gacha title when one is worn, else the title chosen in the old title list.
+      title: worn?.title || (d.title ? [{ word: d.title, rarity: "C", level: 0 }] : null),
+      bg: worn?.bg || null,
+      fx: worn?.fx || null,
+      set: worn?.set || null,
       // (10.286) 総合 from the last ranking read (none before one)
       place: d.guest ? null : safe(() => root.LearningRanking?.overallPlace?.(), null),
       today: d.study.today,
@@ -181,11 +186,14 @@
       total: d.study.total,
       // (10.287) an unreadable balance stays unknown (—), as in the points panel
       points: d.points.balance == null ? null : d.points.balance,
-      collection: null,
+      collection: worn && worn.collection > 0 ? worn.collection : null,
       badges: [],
       tangon: d.profile?.tangon || "auto",
       online: !d.guest,
-    });
+    };
+  }
+  function memberCard(d) {
+    const card = root.ProfileCard.render(memberData(d));
     card.classList.add("sb-member");
     card.querySelector(".pc-name")?.classList.add("sb-name");
     card.querySelector(".pc-title")?.classList.add("sb-chip-title");
@@ -577,7 +585,7 @@
       stats = typeof userStats === "object" && userStats ? userStats : {};
     // (Study time in 5-minute steps: a warm-up over the card adds seconds all the time.)
     // (10.256: the name too: the card could be drawn before the guest's name was set and kept "プレイヤー1".)
-    return [me(), typeof myName === "string" ? myName : "", pool, Math.floor(num(stats.study_total_secs) / 300), stats.vocab_rated_count, stats.flash_count, safe(() => localStorage.getItem("core_v4_study_points_" + me()) || "", ""), safe(() => (localStorage.getItem("aiglish_planner_" + me()) || "").length, 0), safe(() => localStorage.getItem("aiglish_mastery_selection_" + me()) || "", "")].join("|");
+    return [me(), typeof myName === "string" ? myName : "", pool, Math.floor(num(stats.study_total_secs) / 300), stats.vocab_rated_count, stats.flash_count, safe(() => localStorage.getItem("core_v4_study_points_" + me()) || "", ""), safe(() => (localStorage.getItem("aiglish_planner_" + me()) || "").length, 0), safe(() => localStorage.getItem("aiglish_mastery_selection_" + me()) || "", ""), safe(() => JSON.stringify(root.Bag?.mine?.() || null), "")].join("|");
   }
   let last = "";
   function start(opts) {
@@ -618,5 +626,5 @@
     // (Not while the player is scrolling: it waits until the page is still.)
     if (signature() !== last && performance.now() - scrolledAt > 1500) start({ quiet: true });
   }, 1500);
-  root.StatusBoard = Object.freeze({ collect, render });
+  root.StatusBoard = Object.freeze({ collect, render, memberData });
 })(window);

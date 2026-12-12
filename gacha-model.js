@@ -17,6 +17,9 @@
   const OF_LETTER = { c: "C", u: "UC", r: "R", s: "SR" };
   const COST = { 1: 100, 10: 1000 };
   const SHARDS_PER_TICKET = 10;
+  // Pull records kept (10.290: 300, so a pull whose reply was lost is still found after many pulls on another
+  // device; about 200 bytes each).
+  const KEEP_PULLS = 300;
   // Study time while a title half is worn: Lv1 10 minutes … Lv5 10 hours.
   const LEVELS = [10, 60, 180, 300, 600].map((m) => m * 60000);
   const rank = (r) => RARITIES.indexOf(r);
@@ -127,7 +130,7 @@
   }
   // Keeps the newest `keep` pull records (the map is replaced as a whole when written).
   // `must` (the pull being written) is always kept, whatever the clocks of other devices said.
-  function trimPulls(pulls, keep = 30, must = null) {
+  function trimPulls(pulls, keep = KEEP_PULLS, must = null) {
     const rest = Object.entries(pulls).filter(([k]) => k !== must).sort((a, b) => b[1].at - a[1].at);
     const kept = rest.slice(0, must && pulls[must] ? keep - 1 : keep);
     return Object.fromEntries(must && pulls[must] ? [[must, pulls[must]], ...kept] : kept);
@@ -146,7 +149,7 @@
   }
   const odds = () => RARITIES.slice().reverse().map((r) => [r, WEIGHT[r]]);
 
-  const api = { RARITIES, WEIGHT, COST, SHARDS_PER_TICKET, LEVELS, rank, catalog, parse, known, rarityOf, roll, ticketDraw, clean, apply, trimPulls, level, setOf, odds };
+  const api = { RARITIES, WEIGHT, COST, SHARDS_PER_TICKET, KEEP_PULLS, LEVELS, rank, catalog, parse, known, rarityOf, roll, ticketDraw, clean, apply, trimPulls, level, setOf, odds };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GachaModel = Object.freeze(api);
 })(typeof window !== "undefined" ? window : globalThis);

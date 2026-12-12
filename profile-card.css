@@ -39,3 +39,6 @@
 .pc-badges>*{width:32px;height:35px}
 @media (prefers-reduced-motion:reduce){.pc-card *{animation:none!important}}
 html[data-motion="off"] .pc-card *{animation:none!important}
+/* (10.290) gacha background / effect / set on the card */
+.pc-card.has-bg .pc-bg,.pc-card.has-bg .pc-shade{display:none}
+.pc-setmark{display:inline-block;margin-left:6px;vertical-align:middle;padding:0 6px;border:1px solid rgba(201,169,97,.55);border-radius:99px;background:rgba(15,23,42,.6);color:#cbb27c;font:10px/1.6 "Hiragino Mincho ProN","Yu Mincho",serif;white-space:nowrap;pointer-events:none}
