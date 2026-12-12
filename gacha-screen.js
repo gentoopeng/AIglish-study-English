@@ -177,7 +177,7 @@
           }
           const at = Date.now(),
             out = M.apply(col, ids, at);
-          out.col.pulls = M.trimPulls({ ...out.col.pulls, [job.key]: { at, ids, dup: out.dup, tickets: out.tickets } }, 30, job.key);
+          out.col.pulls = M.trimPulls({ ...out.col.pulls, [job.key]: { at, ids, dup: out.dup, tickets: out.tickets } }, M.KEEP_PULLS, job.key);
           out.col.revision += 1;
           // The whole document is written (it was read above), so the kept pull records really are trimmed.
           tx.set(colRef, out.col);
@@ -196,6 +196,8 @@
       if (uid() === id) {
         keep(result.col, id);
         loaded = id;
+        // (10.290) The public card's count of owned items.
+        if (!result.again) root.Bag?.refreshCard?.();
         if (result.wallet) {
           try {
             root.StudyPoints?.restore?.({ balance: result.wallet.balance, revision: result.wallet.revision, publishedRevision: result.wallet.revision });
@@ -341,10 +343,13 @@
     dlg.querySelector(".gs-skip")?.remove();
     const after = node("div", "gs-after"),
       again = node("button", "gs-btn", "もう一度"),
-      close = node("button", "gs-btn", "とじる");
+      close = node("button", "gs-btn", root.Bag ? "カバンを見る" : "とじる");
     again.type = close.type = "button";
     again.onclick = reset;
-    close.onclick = () => dlg.close();
+    close.onclick = () => {
+      dlg.close();
+      root.Bag?.open();
+    };
     after.append(again, close);
     dlg.append(after);
     showBalance();
@@ -462,5 +467,5 @@
     return b;
   }
 
-  root.Gacha = Object.freeze({ open, banner, draw, mine, describe, catalog, load });
+  root.Gacha = Object.freeze({ open, banner, draw, mine, keep, describe, catalog, load });
 })(window);

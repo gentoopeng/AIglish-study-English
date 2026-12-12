@@ -24,11 +24,18 @@
     return cell;
   }
   // d: { name, photo, appearance (JSON: nameColor, frame), title: [{ word, rarity, level }...] | null, place: number |
-  // null, today, streak, total (ms), points, collection | null, badges: [Element] | [], tangon: "auto" | pose, online }
+  // null, today, streak, total (ms), points, collection | null, badges: [Element] | [], tangon: "auto" | pose, online,
+  // bg, fx: gacha item ids | null, set: a rarity | null (10.290) }
   function render(d) {
     const card = el("section", "pc-card");
     card.setAttribute("aria-label", (d.name || "プレイヤー") + "のカード");
     card.append(el("div", "pc-bg"), el("div", "pc-shade"));
+    // (10.290) The background, effect and set effect from the gacha (gacha-art.js), when worn.
+    if ((d.bg || d.fx || d.set) && root.GachaArt) {
+      root.GachaArt.paint(card, { bg: d.bg, fx: d.fx, set: d.set });
+      if (d.bg) card.classList.add("has-bg");
+    }
+
     const inner = el("div", "pc-inner");
     // head: icon, name and title, place
     const head = el("div", "pc-head");
@@ -51,6 +58,12 @@
       const title = el("div", "pc-title pc-lv" + level);
       for (const t of d.title) title.append(el("span", "pc-t-" + (RARITY[t.rarity] || "c"), t.word));
       who.append(title);
+      // (10.290) A front and back word that belong together.
+      if (d.set) {
+        const mark = el("span", "pc-setmark", "セット完成");
+        mark.title = root.GachaArt?.SET_NAME?.[d.set] || "";
+        who.append(mark);
+      }
     }
     head.append(icon, who);
     if (Number.isFinite(d.place) && d.place > 0) {

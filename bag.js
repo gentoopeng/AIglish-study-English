@@ -1,0 +1,317 @@
+// カバン (10.290): what the player has from the gacha, and what they wear. Opened from the menu.
+// - Tabs for title words, card backgrounds and effects; tap one to wear it (tap again to take it off). A title
+//   is a front word and a back word; the same rarity and number together are a set (セット完成, with that
+//   rarity's set effect). No hints about which words go together.
+// - Title words grow while worn and the study timer runs: Lv1 10 minutes, Lv2 1 hour, Lv3 3 hours, Lv4 5
+//   hours, Lv5 10 hours (gacha-model.js). Time is counted here every 15 seconds, only while the timer runs
+//   and the app is in front, and sent every 3 minutes (or when the app goes to the back) as an increment, so
+//   two devices add up instead of overwriting each other.
+// - Wearing is written in one transaction that checks the item is owned, together with the public card
+//   (users/{uid}.profileCardV1: the title words with their levels, background, effect, set, how many owned),
+//   which other players' screens read.
+(function (root) {
+  "use strict";
+  const M = root.GachaModel,
+    A = root.GachaArt,
+    G = root.Gacha;
+  if (!M || !A || !G) return;
+  const SLOT = { front: "front", back: "back", bg: "bg", fx: "fx" };
+  const ORDER = ["front", "back", "bg", "fx"];
+  const uid = () => {
+    try {
+      return typeof myId !== "undefined" && myId && myId !== "GUEST-000" ? myId : "";
+    } catch {
+      return "";
+    }
+  };
+  const node = (tag, cls, text) => {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text != null) el.textContent = text;
+    return el;
+  };
+  const R = { C: "c", UC: "uc", R: "r", SR: "sr" };
+  const colRef = (id) => root.fbDoc(root.db, "users", id, "collection", "main");
+
+  // ---- time worn → levels ----
+  // `pending`: time worn on this device not sent yet, for the account in `owner` (another account starts at 0).
+  let pending = 0,
+    owner = "",
+    inflight = null,
+    lastTick = Date.now();
+  const worn = (col) => [col.equipped.front, col.equipped.back].filter(Boolean);
+  const mineNow = (id) => {
+    if (owner !== id) {
+      owner = id;
+      pending = 0;
+    }
+    return pending;
+  };
+  // A title word's time, with what this device has not sent yet (`extra` false: without it).
+  const msOf = (col, id, extra = true) => (col.items[id]?.ms || 0) + (extra && worn(col).includes(id) ? mineNow(uid()) : 0);
+  const levelOf = (col, id, extra = true) => M.level(msOf(col, id, extra));
+  // Sends the time worn so far. While one send is going, a second call waits for it (and then sends what is left).
+  function sendTime() {
+    if (inflight) return inflight.then(() => (pending >= 1000 ? sendTime() : undefined));
+    const id = uid();
+    mineNow(id);
+    if (!id || pending < 1000 || !root.db || !root.fbSetDoc || !root.fbIncrement) return Promise.resolve();
+    const col = G.mine(id),
+      ids = worn(col);
+    if (!ids.length) {
+      pending = 0;
+      return Promise.resolve();
+    }
+    const ms = Math.round(pending),
+      was = Object.fromEntries(ids.map((x) => [x, col.items[x]?.ms || 0])),
+      before = ids.map((x) => M.level(was[x])).join();
+    pending = 0;
+    inflight = (async () => {
+      try {
+        await root.fbSetDoc(colRef(id), { items: Object.fromEntries(ids.map((x) => [x, { ms: root.fbIncrement(ms) }])) }, { merge: true });
+        if (uid() !== id) return;
+        const next = G.mine(id);
+        // Added here only when this device's copy has not been read again from the cloud meanwhile (a pull
+        // or the bag's first read already brings the new time).
+        let changed = false;
+        for (const x of ids)
+          if (next.items[x] && next.items[x].ms === was[x]) {
+            next.items[x].ms += ms;
+            changed = true;
+          }
+        if (changed) G.keep(next, id);
+        // A new level shows on the public card too (what is worn now, without time not sent yet).
+        if (ids.map((x) => M.level(next.items[x]?.ms || 0)).join() !== before) await publish(next, id);
+      } catch {
+        if (uid() === id && owner === id) pending += ms;
+      } finally {
+        inflight = null;
+      }
+    })();
+    return inflight;
+  }
+  function tick() {
+    const now = Date.now(),
+      dt = Math.min(Math.max(0, now - lastTick), 30000);
+    lastTick = now;
+    const id = uid();
+    mineNow(id);
+    try {
+      if (!id || !root.StudyTime?.active?.()) return;
+    } catch {
+      return;
+    }
+    if (!worn(G.mine(id)).length) return;
+    pending += dt;
+  }
+  setInterval(() => {
+    if (document.visibilityState !== "visible") {
+      lastTick = Date.now();
+      return;
+    }
+    tick();
+    if (pending >= 180000) sendTime();
+  }, 15000);
+  // Going to the back: the time since the last check counts, then what there is is sent.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "hidden") return void (lastTick = Date.now());
+    tick();
+    if (pending >= 10000) sendTime();
+  });
+
+  // ---- the public card ----
+  // `extra` false: levels from the cloud's time only (for what is written).
+  function card(col, eq = col.equipped, extra = true) {
+    const wearing = { ...col, equipped: eq };
+    const title = [eq.front, eq.back].filter(Boolean).map((x) => ({ id: x, lv: levelOf(wearing, x, extra) }));
+    return { v: 1, title, bg: eq.bg || null, fx: eq.fx || null, set: M.setOf(eq.front, eq.back), n: Object.keys(col.items).length, at: Date.now() };
+  }
+  async function publish(col, id) {
+    if (!root.db || !root.fbSetDoc) return;
+    await root.fbSetDoc(root.fbDoc(root.db, "users", id), { profileCardV1: card(col, col.equipped, false) }, { merge: true });
+  }
+  // After a pull: the public card's count (and nothing else) may have changed.
+  function refreshCard() {
+    const id = uid();
+    if (id) publish(G.mine(id), id).catch(() => {});
+  }
+  // What a card shows for a public card (another player's, read from the cloud: anything in it is checked) or
+  // this player's collection: { title: [{ word, rarity, level }], bg, fx, set, collection }.
+  const TOTAL = () => Object.values(G.catalog()).reduce((sum, r) => sum + r.all.length, 0);
+  function look(pc) {
+    if (!pc || typeof pc !== "object") return null;
+    const raw = (Array.isArray(pc.title) ? pc.title : []).slice(0, 2);
+    const words = raw
+      .map((t) => {
+        const it = G.describe(t?.id);
+        return it && it.name && (it.kind === "front" || it.kind === "back") ? { id: it.id, kind: it.kind, word: it.name, rarity: it.rarity, level: Math.max(0, Math.min(5, Math.floor(Number(t.lv) || 0))) } : null;
+      })
+      .filter(Boolean);
+    const front = words.find((w) => w.kind === "front"),
+      back = words.find((w) => w.kind === "back");
+    const title = [front, back].filter(Boolean).map(({ word, rarity, level }) => ({ word, rarity, level }));
+    const ok = (x, kind) => (M.parse(x)?.kind === kind && A.item(x) ? x : null);
+    const n = Math.floor(Number(pc.n));
+    return {
+      title: title.length ? title : null,
+      bg: ok(pc.bg, "bg"),
+      fx: ok(pc.fx, "fx"),
+      // The set is worked out from the words themselves, not taken from the card.
+      set: front && back ? M.setOf(front.id, back.id) : null,
+      collection: Number.isFinite(n) && n >= 0 ? Math.min(n, TOTAL()) : null,
+    };
+  }
+  const mineLook = () => (uid() ? look(card(G.mine())) : null);
+
+  // ---- wearing ----
+  async function wear(slot, item) {
+    const id = uid();
+    if (!id) throw Error("ゲストでは使えません。ログインしてください。");
+    if (root.navigator && root.navigator.onLine === false) throw Error("通信できないときは変えられません。");
+    if (!root.db || !root.fbRunTransaction) throw Error("いまは変えられません。アプリを開き直してください。");
+    // Time worn so far belongs to what was worn (a send already going is waited for).
+    if (slot === "front" || slot === "back") {
+      tick();
+      await sendTime();
+      if (uid() === id) pending = 0;
+    } else if (inflight) await inflight;
+    const next = await root.fbRunTransaction(root.db, async (tx) => {
+      const ref = colRef(id),
+        snap = await tx.get(ref),
+        col = M.clean(snap.exists() ? snap.data() : null);
+      if (item && (!col.items[item] || M.parse(item)?.kind !== slot)) throw Error("まだ持っていないものです。");
+      const eq = { ...col.equipped, [slot]: item || null };
+      tx.set(ref, { equipped: eq }, { merge: true });
+      const out = { ...col, equipped: eq };
+      tx.set(root.fbDoc(root.db, "users", id), { profileCardV1: card(out, eq, false) }, { merge: true });
+      return out;
+    });
+    if (uid() === id) G.keep(next, id);
+    return next;
+  }
+
+  // ---- the screen ----
+  let dlg = null,
+    tab = "title";
+  function preview() {
+    const box = dlg.querySelector(".bag-preview");
+    box.replaceChildren();
+    const data = root.StatusBoard?.memberData?.();
+    const c = data && root.ProfileCard?.render(data);
+    if (c) box.append(c);
+  }
+  function tile(item, on, label) {
+    const b = node("button", "bag-item bag-r-" + R[item.rarity]);
+    b.type = "button";
+    b.dataset.id = item.id;
+    b.setAttribute("aria-pressed", String(on));
+    b.setAttribute("aria-label", label);
+    return b;
+  }
+  function list() {
+    const col = G.mine(),
+      host = dlg.querySelector(".bag-list");
+    host.replaceChildren();
+    const owned = Object.keys(col.items)
+      .map(G.describe)
+      .filter(Boolean)
+      .sort((a, b) => M.rank(b.rarity) - M.rank(a.rarity) || ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || M.parse(a.id).index - M.parse(b.id).index);
+    const total = Object.values(G.catalog()).reduce((s, r) => s + r.all.length, 0);
+    dlg.querySelector(".bag-count").textContent = "集めた数 " + owned.length + " / " + total;
+    const kinds = tab === "title" ? ["front", "back"] : [tab];
+    const items = owned.filter((x) => kinds.includes(x.kind));
+    if (!items.length) {
+      host.append(node("p", "bag-empty", "まだありません。カジノのガチャで手に入ります。"));
+      return;
+    }
+    const grid = node("div", "bag-grid is-" + tab);
+    for (const it of items) {
+      const on = col.equipped[SLOT[it.kind]] === it.id;
+      if (tab === "title") {
+        const lv = levelOf(col, it.id),
+          ms = msOf(col, it.id),
+          need = M.LEVELS[lv],
+          was = lv ? M.LEVELS[lv - 1] : 0;
+        const b = tile(it, on, it.name + "（" + (it.kind === "front" ? "前" : "後") + "・" + it.rarity + "・Lv" + lv + "）" + (on ? "を外す" : "をつける"));
+        const word = node("span", "bag-word gt-" + R[it.rarity], it.name);
+        const meta = node("span", "bag-meta", (it.kind === "front" ? "前" : "後") + "　Lv" + lv);
+        const bar = node("span", "bag-bar");
+        const fill = node("i");
+        fill.style.width = (need ? Math.min(100, ((ms - was) / (need - was)) * 100) : 100).toFixed(0) + "%";
+        bar.append(fill);
+        b.append(word, meta, bar);
+        b.onclick = () => choose(it.kind, on ? null : it.id);
+        grid.append(b);
+      } else {
+        const b = tile(it, on, it.name + "（" + it.rarity + "）" + (on ? "を外す" : "をつける"));
+        const pic = node("span", "bag-pic");
+        if (it.kind === "bg") A.paint(pic, { bg: it.id, shade: false });
+        else {
+          pic.classList.add("is-plain");
+          A.paint(pic, { fx: it.id });
+        }
+        b.append(pic, node("span", "bag-name", it.name), node("span", "bag-rar", it.rarity));
+        b.onclick = () => choose(it.kind, on ? null : it.id);
+        grid.append(b);
+      }
+    }
+    host.append(grid);
+  }
+  function setLine() {
+    const col = G.mine(),
+      s = M.setOf(col.equipped.front, col.equipped.back),
+      el = dlg.querySelector(".bag-set");
+    el.textContent = s ? "セット完成　" + A.SET_NAME[s] : "";
+    el.hidden = !s;
+  }
+  function draw() {
+    if (!dlg?.open) return;
+    for (const t of dlg.querySelectorAll("[data-bag-tab]")) t.setAttribute("aria-selected", String(t.dataset.bagTab === tab));
+    preview();
+    setLine();
+    list();
+  }
+  async function choose(slot, item) {
+    const msg = dlg.querySelector(".bag-msg");
+    msg.hidden = true;
+    dlg.classList.add("is-busy");
+    try {
+      await wear(slot, item);
+    } catch (error) {
+      msg.textContent = error?.message && /[぀-ヿ一-鿿]/.test(error.message) ? error.message : "変えられませんでした。もう一度お試しください。";
+      msg.hidden = false;
+    } finally {
+      dlg?.classList.remove("is-busy");
+      draw();
+    }
+  }
+  function open() {
+    if (dlg?.open) return;
+    if (!dlg) {
+      dlg = node("dialog", "bag-screen");
+      dlg.setAttribute("aria-label", "カバン");
+      dlg.innerHTML =
+        '<header class="bag-top"><h2>カバン</h2><span class="bag-count"></span><button type="button" class="bag-close" aria-label="とじる">×</button></header><div class="bag-preview"></div><p class="bag-set" hidden></p><div class="bag-tabs" role="tablist"><button type="button" role="tab" data-bag-tab="title">称号</button><button type="button" role="tab" data-bag-tab="bg">背景</button><button type="button" role="tab" data-bag-tab="fx">エフェクト</button></div><p class="bag-msg" role="status" hidden></p><div class="bag-list"></div>';
+      dlg.querySelector(".bag-close").onclick = () => dlg.close();
+      for (const t of dlg.querySelectorAll("[data-bag-tab]"))
+        t.onclick = () => {
+          tab = t.dataset.bagTab;
+          draw();
+        };
+      document.body.append(dlg);
+    }
+    try {
+      root.toggleSidebar?.(false);
+    } catch {}
+    dlg.showModal();
+    draw();
+    if (!uid()) {
+      const msg = dlg.querySelector(".bag-msg");
+      msg.textContent = "ゲストでは使えません。ログインすると、ガチャで手に入れたものがここに入ります。";
+      msg.hidden = false;
+    }
+    G.load().then(draw);
+  }
+  root.addEventListener("aiglish-collection", () => dlg?.open && !dlg.classList.contains("is-busy") && draw());
+  root.Bag = Object.freeze({ open, wear, look, mine: mineLook, card, sendTime, refreshCard, _pending: () => pending });
+})(window);

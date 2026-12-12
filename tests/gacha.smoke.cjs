@@ -201,6 +201,23 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     assert.equal((await wallet()).balance, 200);
     await page.screenshot({ path: "/tmp/gacha-screen.png" });
     await screen.locator(".gs-close").click();
+    await page.evaluate(() => (window.Poker = { ...window.Poker, _session: () => null }));
+
+    // A short screen (a phone on its side): the ten results scroll above the buttons.
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.evaluate(() => {
+      window.__docs.get("users/gacha-a/learningPoints/main").balance = 1000;
+      localStorage.setItem("core_v4_study_points_gacha-a", JSON.stringify({ balance: 1000, revision: 9, publishedRevision: 9 }));
+    });
+    await tab.locator(".gacha-banner").click();
+    await screen.locator('.gs-ctl [data-n="10"]').click();
+    await screen.locator(".gs-skip").click();
+    await screen.locator(".gs-after").waitFor();
+    const short = await screen.locator(".gs-grid").evaluate((g) => ({ scrolls: g.scrollHeight > g.clientHeight + 1, above: g.getBoundingClientRect().bottom <= document.querySelector(".gs-after").getBoundingClientRect().top + 1 }));
+    assert.deepEqual(short, { scrolls: true, above: true });
+    await screen.locator(".gs-grid .gs-flip").nth(9).scrollIntoViewIfNeeded();
+    assert.equal(await screen.locator(".gs-grid .gs-flip").nth(9).isVisible(), true);
+    await screen.locator(".gs-close").click();
     assert.deepEqual(errors, []);
     console.log("PASS: ガチャ — casino layout, 10-pull in one transaction with history, short balance refused, a lost reply charged once, an old unsent pull never charged in place of the button pressed, a ticket for the one unowned item with its picture, not during poker or as a guest");
   } finally {
