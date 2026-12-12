@@ -29,6 +29,18 @@ const { chromium } = require("playwright"),
       return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest("#maintenanceScreen") !== null;
     });
     assert.equal(covered, true, "the login button cannot be reached");
+    // (10.287) Tab stays on the notice, and a key on a covered button does nothing.
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press("Tab");
+      assert.equal(await page.evaluate(() => !!document.activeElement?.closest("#maintenanceScreen")), true, "focus stays on the notice");
+    }
+    await page.evaluate(() => [...document.querySelectorAll("button")].find((x) => x.textContent.includes("ゲストで試す"))?.focus());
+    assert.equal(await page.evaluate(() => !!document.activeElement?.closest("#maintenanceScreen")), true, "focus comes back to the notice");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(400);
+    assert.equal(await page.evaluate(() => typeof myId === "undefined" || !myId), true, "no login behind the notice");
+    await page.goto(base + "/?maintenance=1");
+    await notice.waitFor();
     // A wrong password is refused.
     await page.getByRole("button", { name: "管理者の方はこちら" }).click();
     await page.locator("#maintenancePass").fill("wrong-password");

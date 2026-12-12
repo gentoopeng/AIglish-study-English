@@ -179,7 +179,8 @@
       today: d.study.today,
       streak: d.study.streak,
       total: d.study.total,
-      points: d.points.balance || 0,
+      // (10.287) an unreadable balance stays unknown (—), as in the points panel
+      points: d.points.balance == null ? null : d.points.balance,
       collection: null,
       badges: [],
       tangon: d.profile?.tangon || "auto",
@@ -589,6 +590,9 @@
       const tile = document.querySelector("#statusBoard .sb-tone-cyan .sb-tile-value"),
         stats = typeof userStats === "object" && userStats ? userStats : {};
       if (tile) tile.replaceChildren(...parts(num(stats.study_today_secs) * 1000).flatMap(([n, u]) => [el("span", "", n), el("small", "", u)]));
+      // (10.287) and the card's 今日 too
+      const today = document.querySelector('#statusBoard [data-pc-stat="today"] b');
+      if (today && root.ProfileCard?.clock) today.textContent = root.ProfileCard.clock(num(stats.study_today_secs) * 1000);
     }, 30000);
   }
   if (root.onTabChange)

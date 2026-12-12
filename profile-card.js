@@ -15,8 +15,9 @@
   };
   const comma = (v) => Math.round(Number(v) || 0).toLocaleString("ja-JP");
   const RARITY = { C: "c", UC: "uc", R: "r", SR: "sr" };
-  function stat(label, value, unit) {
+  function stat(label, value, unit, key) {
     const cell = el("div", "pc-stat");
+    if (key) cell.dataset.pcStat = key;
     const b = el("b", "", value);
     if (unit) b.append(el("small", "", unit));
     cell.append(el("small", "pc-stat-label", label), b);
@@ -61,7 +62,7 @@
     }
     // numbers
     const stats = el("div", "pc-stats");
-    stats.append(stat("今日", clock(d.today)), stat("連続", String(d.streak || 0), "日"), stat("合計", String(Math.floor((Number(d.total) || 0) / 3600000)), "時間"), stat("ポイント", comma(d.points)));
+    stats.append(stat("今日", clock(d.today), "", "today"), stat("連続", String(d.streak || 0), "日"), stat("合計", String(Math.floor((Number(d.total) || 0) / 3600000)), "時間"), stat("ポイント", d.points == null ? "—" : comma(d.points)));
     if (Number.isFinite(d.collection)) stats.append(stat("収集", comma(d.collection)));
     stats.style.setProperty("--pc-cols", String(stats.children.length));
     // Tangon and his word, badges
@@ -102,5 +103,5 @@
     }, 1000);
     return card;
   }
-  root.ProfileCard = Object.freeze({ render });
+  root.ProfileCard = Object.freeze({ clock, render });
 })(window);
