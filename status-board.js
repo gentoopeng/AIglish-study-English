@@ -187,7 +187,8 @@
       // (10.287) an unreadable balance stays unknown (—), as in the points panel
       points: d.points.balance == null ? null : d.points.balance,
       collection: worn && worn.collection > 0 ? worn.collection : null,
-      badges: [],
+      // (10.291) up to three medals (chosen in Settings, else the highest)
+      badges: d.guest ? [] : safe(() => root.Badges.icons(root.Badges.shown()), []),
       tangon: d.profile?.tangon || "auto",
       online: !d.guest,
     };

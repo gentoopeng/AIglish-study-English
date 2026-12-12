@@ -33,7 +33,7 @@ const { chromium } = require("playwright"),
     await page.evaluate(() => window.openSettingsDialog());
     await page.locator("#settingsDialog[open]").waitFor();
     // (10.231–10.249 added 画面の動き・データ, Discord連携 and アカウント: the whole-app settings now scroll, inside the screen.)
-    assert.deepEqual(await page.locator("#settingsDialog .settings-group-title").allInnerTexts(), ["起動・サウンド", "画面の動き・データ", "単語の読み上げ", "AI取り込み", "Discord連携", "アカウント"]);
+    assert.deepEqual(await page.locator("#settingsDialog .settings-group-title").allInnerTexts(), ["起動・サウンド", "画面の動き・データ", "カード", "単語の読み上げ", "AI取り込み", "Discord連携", "アカウント"]);
     for (const id of ["loginWarmupEnabled", "musicEnabled", "musicVolume", "musicTrack", "soundEnabled", "soundVolume", "pronounceEnabled", "pronounceAuto", "pronounceRate", "pronounceAccent", "pronounceTest", "handsFreeAnswerDelay", "sidebarApiKeyInput"])
       assert.equal(await page.locator("#" + id).count(), 1, id);
     { const r = await fits("#settingsDialog"); assert.deepEqual([r.inside, r.wide], [true, true], "settings " + JSON.stringify(r)); }

@@ -52,12 +52,16 @@
   function line(ctx = {}, now = Date.now(), hold = 11000) {
     const c = { t: japanMinutes(now), today: Math.max(0, Number(ctx.today) || 0), streak: Math.max(0, Number(ctx.streak) || 0) };
     const pool = [];
-    // Asleep, he only sleeps.
-    for (const [fits, lines] of c.t < 360 ? LINES.slice(0, 1) : LINES.slice(1)) if (fits(c)) pool.push(...lines);
+    // Asleep, he only sleeps (unless a pose is fixed in Settings: then he is awake, ctx.awake).
+    for (const [fits, lines] of c.t < 360 && !ctx.awake ? LINES.slice(0, 1) : LINES.slice(1)) if (fits(c)) pool.push(...lines);
+    if (!pool.length) return "";
     const pick = pool[Math.floor(now / hold) % pool.length];
     return typeof pick === "function" ? pick(c) : pick;
   }
-  const api = { POSES, src, japanMinutes, timePose, pose, line };
+  // (10.291) The choices in Settings: "auto" or one of the everyday poses (not the sleeping ones).
+  const CHOICES = Object.freeze(["auto", "study", "read", "chair", "coffee", "phone", "wave", "hooray"]);
+  const valid = (choice) => CHOICES.includes(choice);
+  const api = { POSES, CHOICES, valid, src, japanMinutes, timePose, pose, line };
   if (typeof module === "object" && module.exports) module.exports = api;
   root.Tangon = Object.freeze(api);
 })(typeof window !== "undefined" ? window : globalThis);

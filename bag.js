@@ -80,8 +80,9 @@
             changed = true;
           }
         if (changed) G.keep(next, id);
-        // A new level shows on the public card too (what is worn now, without time not sent yet).
-        if (ids.map((x) => M.level(next.items[x]?.ms || 0)).join() !== before) await publish(next, id);
+        // A new level shows on the public card too (what is worn now, without time not sent yet). If only this
+        // fails, the time is not sent again (it is already counted).
+        if (ids.map((x) => M.level(next.items[x]?.ms || 0)).join() !== before) await publish(next, id).catch(() => {});
       } catch {
         if (uid() === id && owner === id) pending += ms;
       } finally {
@@ -124,16 +125,23 @@
   function card(col, eq = col.equipped, extra = true) {
     const wearing = { ...col, equipped: eq };
     const title = [eq.front, eq.back].filter(Boolean).map((x) => ({ id: x, lv: levelOf(wearing, x, extra) }));
-    return { v: 1, title, bg: eq.bg || null, fx: eq.fx || null, set: M.setOf(eq.front, eq.back), n: Object.keys(col.items).length, at: Date.now() };
+    let badges = [];
+    try {
+      badges = root.Badges?.shown?.() || [];
+    } catch {}
+    return { v: 1, title, bg: eq.bg || null, fx: eq.fx || null, set: M.setOf(eq.front, eq.back), n: Object.keys(col.items).length, badges, at: Date.now() };
   }
   async function publish(col, id) {
     if (!root.db || !root.fbSetDoc) return;
-    await root.fbSetDoc(root.fbDoc(root.db, "users", id), { profileCardV1: card(col, col.equipped, false) }, { merge: true });
+    const value = card(col, col.equipped, false);
+    await root.fbSetDoc(root.fbDoc(root.db, "users", id), { profileCardV1: value }, { merge: true });
+    root.Badges?.sent?.(value.badges, id);
   }
   // After a pull: the public card's count (and nothing else) may have changed.
+  // Resolves when written (rejects when it could not be).
   function refreshCard() {
     const id = uid();
-    if (id) publish(G.mine(id), id).catch(() => {});
+    return id ? publish(G.mine(id), id) : Promise.resolve();
   }
   // What a card shows for a public card (another player's, read from the cloud: anything in it is checked) or
   // this player's collection: { title: [{ word, rarity, level }], bg, fx, set, collection }.
@@ -153,6 +161,7 @@
     const ok = (x, kind) => (M.parse(x)?.kind === kind && A.item(x) ? x : null);
     const n = Math.floor(Number(pc.n));
     return {
+      badges: Array.isArray(pc.badges) ? pc.badges.slice(0, 3) : [],
       title: title.length ? title : null,
       bg: ok(pc.bg, "bg"),
       fx: ok(pc.fx, "fx"),
@@ -173,8 +182,11 @@
     if (slot === "front" || slot === "back") {
       tick();
       await sendTime();
+      // Could not be sent: the change waits, so that time is not lost (or given to the new word).
+      if (uid() === id && pending >= 1000) throw Error("通信できませんでした。少し待って、もう一度お試しください。");
       if (uid() === id) pending = 0;
     } else if (inflight) await inflight;
+    let written = null;
     const next = await root.fbRunTransaction(root.db, async (tx) => {
       const ref = colRef(id),
         snap = await tx.get(ref),
@@ -183,9 +195,11 @@
       const eq = { ...col.equipped, [slot]: item || null };
       tx.set(ref, { equipped: eq }, { merge: true });
       const out = { ...col, equipped: eq };
-      tx.set(root.fbDoc(root.db, "users", id), { profileCardV1: card(out, eq, false) }, { merge: true });
+      written = card(out, eq, false);
+      tx.set(root.fbDoc(root.db, "users", id), { profileCardV1: written }, { merge: true });
       return out;
     });
+    if (written) root.Badges?.sent?.(written.badges, id);
     if (uid() === id) G.keep(next, id);
     return next;
   }

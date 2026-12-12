@@ -127,6 +127,57 @@
       '<p>このアカウントは削除されています。</p><button type="button" data-library-close>閉じる</button>',
     );
   }
+  // The days in a row with a minute or more of study, up to today (or yesterday), from the profile's calendar.
+  function streakOf(stats, now = Date.now()) {
+    const M = window.StudyTimeModel,
+      days = stats?.study_calendar_v2?.days;
+    if (!M || !days || typeof days !== "object") return 0;
+    const day = (t) => M.dateKey(t),
+      ms = (t) => M.dayMilliseconds(days[day(t)]);
+    let at = now,
+      n = 0;
+    if (ms(at) < 60000) at -= 86400000;
+    while (ms(at) >= 60000 && n < 3660) {
+      n++;
+      at -= 86400000;
+    }
+    return n;
+  }
+  function card(person, doc) {
+    try {
+      const stats = window.StudyTimeModel.readStats(doc),
+        now = Date.now(),
+        look = window.Bag?.look?.(doc.profileCardV1) || null;
+      let custom = {};
+      try {
+        custom = JSON.parse(doc.profileCustomizationJson || "{}") || {};
+      } catch {}
+      const active = timestamp(doc.lastActiveAt || stats.lastLoginAt || doc.updatedAt || person.timestamp);
+      const el = window.ProfileCard.render({
+        name: doc.playerName || person.name,
+        photo: doc.avatar || person.avatar || "",
+        appearance: doc.profileCustomizationJson || null,
+        title: look?.title || null,
+        bg: look?.bg || null,
+        fx: look?.fx || null,
+        set: look?.set || null,
+        place: null,
+        today: window.StudyTimeModel.rankingSeconds(stats, "daily", now) * 1000,
+        streak: streakOf(stats, now),
+        total: window.StudyTimeModel.rankingSeconds(stats, "total", now) * 1000,
+        points: person.id === uid() ? window.StudyPoints?.balance?.() ?? null : Number.isFinite(Number(doc.studyPoints)) ? Number(doc.studyPoints) : null,
+        collection: look?.collection > 0 ? look.collection : null,
+        badges: window.Badges?.icons?.(doc.profileCardV1?.badges) || [],
+        tangon: window.Tangon?.valid?.(custom.tangon) ? custom.tangon : "auto",
+        online: !!active && now - active < 15 * 60000,
+      });
+      el.classList.add("people-card");
+      return el;
+    } catch (error) {
+      console.warn("カードを作れませんでした", error);
+      return null;
+    }
+  }
   function fill(dialog, person, doc, loading) {
     const account = uid(),
       stats = window.StudyTimeModel.readStats(doc),
@@ -142,14 +193,20 @@
     header.replaceChildren();
     list.replaceChildren();
     dialog.querySelector(".people-loans")?.remove();
-    window.RankingVisuals.name(name, doc.playerName || person.name);
-    header.append(
-      window.RankingVisuals.avatar(
-        doc.avatar || person.avatar,
-        doc.playerName || person.name,
-      ),
-      name,
-    );
+    // (10.291) The player's card (the same card as on your own status tab: what they wear from the gacha, their
+    // Tangon, their numbers) in place of the icon and name. Made from the profile already read (no other read).
+    const shown = window.ProfileCard && card(person, doc);
+    if (shown) header.append(shown);
+    else {
+      window.RankingVisuals.name(name, doc.playerName || person.name);
+      header.append(
+        window.RankingVisuals.avatar(
+          doc.avatar || person.avatar,
+          doc.playerName || person.name,
+        ),
+        name,
+      );
+    }
     const ranking = window.LearningRankingModel.merge(
       window.LearningRankingModel.fromProfile(doc),
       person.id === account ? window.LearningRanking.snapshot() : null,
