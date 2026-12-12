@@ -3655,3 +3655,22 @@ body.fc-wide-active .fc-swipe-hint{display:none !important;}
 #sideInputNameColor::-moz-color-swatch{border:1px solid rgba(255,255,255,.25);border-radius:7px;}
 /* The points dialog's three tabs keep their labels on one line on a narrow phone. */
 @media (max-width:360px){.points-tabs button{font-size:12px;white-space:nowrap;padding-left:4px;padding-right:4px;}}
+
+/* 10.284 勉強時間 › いま勉強中: Tangon at his desk for each person studying now */
+.study-now-card { margin-top:18px; padding:16px 16px 14px; }
+.study-now-head { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:12px; }
+.study-now-head h2 { margin:0; font-size:15px; letter-spacing:.06em; display:flex; align-items:center; gap:8px; }
+.study-now-head .study-caption { margin:0; }
+.study-now-dot { width:6px; height:6px; border-radius:50%; background:#7fc8a0; display:inline-block; }
+.study-now-list { display:flex; gap:12px; overflow-x:auto; scrollbar-width:none; padding-bottom:2px; margin:0 -4px; padding-inline:4px; }
+.study-now-list::-webkit-scrollbar { display:none; }
+.study-now-item { flex:0 0 84px; min-width:0; text-align:center; }
+.study-now-figure { position:relative; height:66px; border-radius:42px 42px 8px 8px; overflow:hidden; background:radial-gradient(ellipse at 50% 100%,#1e2944,#111a2d 70%); box-shadow:inset 0 0 0 1px rgba(218,204,169,.13); }
+.study-now-item.is-self .study-now-figure { box-shadow:inset 0 0 0 1px rgba(203,178,124,.7); }
+.study-now-figure img { position:absolute; left:50%; bottom:4px; width:76px; margin-left:-38px; }
+.study-now-name { display:block; margin-top:6px; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.study-now-item.is-self .study-now-name { color:#e8d6a8; }
+.study-now-time { display:block; font:12px Georgia,serif; color:#7fc8a0; font-variant-numeric:tabular-nums; }
+.study-now-empty { margin:4px 0; color:var(--text-sub); font-size:12px; }
+.study-now-empty.is-side { flex:1 0 140px; align-self:center; }
+#view-study .study-stats { margin-top:14px; }

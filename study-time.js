@@ -267,7 +267,7 @@
         activitySlices=[];persist();sync();renderDisplay();renderCalendar();return deducted;
     }
     function wake(){if(!sleepState)return;manual=sleepState.manual;paused=sleepState.paused;sleepState=null;lastMono=performance.now();lastWall=Date.now();active=eligible();if(active)claim();renderDisplay();}
-    window.StudyTime={sleep,wake,init,sync,tick,snapshot:()=>{ensureUser();return data?JSON.parse(JSON.stringify(data)):null;},mergeCloud:calendar=>{ensureUser();if(data){data=mergeCurrent(data,calendar);persist();sync();renderCalendar();chart();}}};
+    window.StudyTime={sleep,wake,init,sync,tick,active:()=>!!active,snapshot:()=>{ensureUser();return data?JSON.parse(JSON.stringify(data)):null;},mergeCloud:calendar=>{ensureUser();if(data){data=mergeCurrent(data,calendar);persist();sync();renderCalendar();chart();}}};
     window.initStudyTimerAndDataRotation=init;
     window.__updateStudyTimeDisplay=()=>{sync();renderDisplay();};window.renderActivityChart=chart;window.__steSanitizeStudyData=()=>false;
     window.__openStudyTimeEditor=day=>{const d=new Date();d.setDate(d.getDate()-(((d.getDay()+6)%7-day+7)%7));editDate(dateKey(d));};
