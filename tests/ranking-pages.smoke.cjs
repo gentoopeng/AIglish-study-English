@@ -22,13 +22,13 @@ const { chromium } = require("playwright"),
       user("a", "エー", { rankingLearningSummaryV1: summary(36000, 50), studyPoints: 900, casinoStatsV1: { poker: { b: 1000, n: 400, p: 5 }, sugoroku: { b: 2000, n: -100, p: 20, t: 152 } } }),
       user("b", "ビー", { rankingLearningSummaryV1: summary(7200, 300), studyPoints: 5000, casinoStatsV1: { roulette: { b: 500, n: -200, p: 3 }, sugoroku: { b: 100, n: 0, p: 1, t: 999 } } }),
       // A made-up casino total (won far more than could be) is left out.
-      user("c", "シー", { rankingLearningSummaryV1: summary(60, 1), studyPoints: 10, casinoStatsV1: { blackjack: { b: 100, n: 99999999, p: 2 } } }),
+      user("c", "シー", { rankingLearningSummaryV1: summary(60, 1), studyPoints: 10, casinoStatsV1: { blackjack: { b: 100, n: 99999999, p: 2 } }, profileCardV1: { n: 40 } }),
     ];
     await page.route("https://firestore.googleapis.com/v1/projects/ranking-test/**", async (route) => {
       const body = route.request().postDataJSON();
       requests.push(body);
       const q = body.structuredQuery;
-      const data = rows.map((row) => ({ document: { name: "projects/ranking-test/databases/(default)/documents/users/" + row.id, fields: Object.fromEntries(q.select.fields.filter(({ fieldPath }) => row.data[fieldPath] !== undefined).map(({ fieldPath }) => [fieldPath, encoded(row.data[fieldPath])])) } }));
+      const data = rows.map((row) => ({ document: { name: "projects/ranking-test/databases/(default)/documents/users/" + row.id, fields: Object.fromEntries(q.select.fields.map(({ fieldPath }) => fieldPath.split(".")).filter(([top, sub]) => row.data[top] !== undefined && (!sub || row.data[top][sub] !== undefined)).map(([top, sub]) => [top, encoded(sub ? { [sub]: row.data[top][sub] } : row.data[top])])) } }));
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(data) });
     });
     await page.addInitScript(() => localStorage.setItem("b3_tutorial_done", "1"));
@@ -48,7 +48,7 @@ const { chromium } = require("playwright"),
     await page.locator("#nav-titles").click();
     assert.equal(requests.length, 0, "opening reads nothing");
     // The pages, the podium first.
-    assert.deepEqual(await page.locator(".rk-page").evaluateAll((s) => s.map((x) => x.dataset.rkPage)), ["today", "overall", "time", "points", "casino", "tap"]);
+    assert.deepEqual(await page.locator(".rk-page").evaluateAll((s) => s.map((x) => x.dataset.rkPage)), ["today", "overall", "time", "points", "casino", "collection", "tap"]);
     assert.equal(await page.locator('[data-rk-page="today"] #studyFriendRanking').count(), 1, "the podium moved here");
     assert.equal(await page.locator("#view-study #studyFriendRanking").count(), 0);
     // One read fills every page.
@@ -65,8 +65,11 @@ const { chromium } = require("playwright"),
     assert.deepEqual(await names("casino"), ["エー +300pt", "ビー −200pt"]);
     // Taps: ビー's 999 in 10 seconds is no person's.
     assert.deepEqual(await names("tap"), ["エー 152回"]);
-    // 総合: ビー (time 2nd, words 1st, points 1st: 83.3) before エー (time 1st, words 2nd, points 3rd: 81.7).
-    assert.deepEqual(await names("overall"), ["ビー 83.3点", "エー 81.7点", "シー 35.0点", "わたし 20.0点"]);
+    // (10.292) Collection: how many gacha items, from the public card.
+    assert.deepEqual(await names("collection"), ["シー 40個"]);
+    // 総合: ビー (time 2nd, words 1st, points 1st: 80.0) before エー (time 1st, words 2nd, points 3rd: 78.3);
+    // シー's collection (1st) is 10% of it.
+    assert.deepEqual(await names("overall"), ["ビー 80.0点", "エー 78.3点", "シー 35.0点", "わたし 16.7点"]);
     assert.match(await page.locator('[data-rk-page="points"] .rk-own').textContent(), /あなた　2位　1,200pt/);
     // One page at a time, no sideways scroll of the screen, nothing cut off.
     for (const viewport of [{ width: 393, height: 852 }, { width: 320, height: 668 }]) {

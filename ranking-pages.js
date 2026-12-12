@@ -1,8 +1,8 @@
 // ランキング as pages (10.286): one page a ranking, swiped sideways: 今日の表彰台 (the study tab's podium, moved
-// here), 総合, 総勉強時間, ポイント, カジノ (all games' net), 連打の最高. Each page: the top three in large
+// here), 総合, 総勉強時間, ポイント, カジノ (all games' net), コレクション (10.292), 連打の最高. Each page: the top three in large
 // numerals, the next ones, and your own place. One read fills them all (ranking.js, group "all").
 // 総合: each record turned into a 0-100 score by place (top = 100), then 50% study time, 25% words rated,
-// 15% points, 10% collection (until the collection exists, it is the same for everyone).
+// 15% points, 10% collection (how many gacha items, from the public card: 10.292).
 (function (root) {
   "use strict";
   const WEIGHTS = { time: 0.5, words: 0.25, points: 0.15, collection: 0.1 };
@@ -43,6 +43,7 @@
     { key: "time", title: "総勉強時間", label: "合計勉強時間", sub: "これまで", value: (r) => r.time, show: hours, has: (r) => r.time > 0 },
     { key: "points", title: "ポイント", label: "ポイント", sub: "いま持っている", value: (r) => r.points, show: (v) => comma(v) + "pt", has: (r) => r.points > 0 },
     { key: "casino", title: "カジノ", sub: "全ゲームの累計の増減", value: (r) => r.casino, show: (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + comma(Math.abs(v)) + "pt", has: (r) => r.casino !== null },
+    { key: "collection", title: "コレクション", sub: "ガチャで集めた数", value: (r) => r.collection, show: (v) => comma(v) + "個", has: (r) => Number(r.collection) > 0 },
     { key: "tap", title: "連打の最高", sub: "10秒の連打", value: (r) => r["sugoroku:t"], show: (v) => comma(v) + "回", has: (r) => Number(r["sugoroku:t"]) > 0 },
   ];
   const el = (tag, cls, text) => {
