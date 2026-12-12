@@ -84,6 +84,22 @@ const { chromium } = require("playwright"),
     await page.getByRole("button", { name: "合計勉強時間 1位 エーの詳細" }).click();
     await page.locator("dialog[open] .ranking-detail").waitFor();
     await page.getByRole("button", { name: "閉じる", exact: true }).click();
+    // (10.289) カジノ and 連打の最高 show casino records, not study records.
+    await page.evaluate(() => window.RankingPages.show("casino"));
+    await page.locator('[data-rk-page="casino"] .rk-row').first().click();
+    await page.locator("dialog[open] .ranking-detail").waitFor();
+    const casinoDetail = await page.locator("dialog[open]").innerText();
+    assert.match(casinoDetail, /カジノの記録/);
+    assert.match(casinoDetail, /カジノ全体の増減/);
+    assert.doesNotMatch(casinoDetail, /合計勉強時間/);
+    await page.getByRole("button", { name: "閉じる", exact: true }).click();
+    await page.evaluate(() => window.RankingPages.show("tap"));
+    await page.locator('[data-rk-page="tap"] .rk-row').first().click();
+    await page.locator("dialog[open] .ranking-detail").waitFor();
+    const tapDetail = await page.locator("dialog[open]").innerText();
+    assert.match(tapDetail, /カジノの記録/);
+    assert.match(tapDetail, /連打の最高 · 1位/);
+    await page.getByRole("button", { name: "閉じる", exact: true }).click();
     // The member card gets its 総合 place.
     assert.equal(await page.evaluate(() => window.LearningRanking.overallPlace()), 4);
     await page.locator("#nav-status").click();

@@ -70,7 +70,8 @@
     if (document.visibilityState !== "visible") return;
     const cell = document.querySelector("#studyNowList .is-self .study-now-time"),
       self = me();
-    if (!cell) return;
+    // (10.289) Started counting while the list was open: draw it again so your row appears.
+    if (!cell) return self ? render() : undefined;
     if (!self) return render();
     cell.textContent = clock(self.today);
   }, 30000);
