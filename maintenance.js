@@ -114,9 +114,34 @@
   // Keys and taps stay on the notice (nothing under it can be reached).
   ["keydown", "keyup", "keypress"].forEach(function (type) {
     document.addEventListener(type, function (event) {
-      if (document.getElementById("maintenanceScreen") && !screen.contains(event.target)) event.stopImmediatePropagation();
+      if (!document.getElementById("maintenanceScreen") || screen.contains(event.target)) return;
+      // (10.287) A key outside the notice does nothing (Enter or Space cannot press a button under it).
+      event.stopImmediatePropagation();
+      event.preventDefault();
+      if (type === "keydown") keepFocus();
     }, true);
   });
+  // Tab stays on the notice's own buttons and field: focus that leaves it comes back.
+  function keepFocus() {
+    const first = screen.querySelector("input:not([hidden]),button:not([disabled])");
+    if (first && first.offsetParent !== null) first.focus();
+    else {
+      if (!screen.hasAttribute("tabindex")) screen.setAttribute("tabindex", "-1");
+      screen.focus();
+    }
+  }
+  document.addEventListener("focusin", function (event) {
+    if (document.getElementById("maintenanceScreen") && !screen.contains(event.target)) keepFocus();
+  }, true);
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Tab" || !document.getElementById("maintenanceScreen") || !screen.contains(event.target)) return;
+    const list = Array.from(screen.querySelectorAll("input,button")).filter(function (n) { return !n.disabled && n.offsetParent !== null; });
+    if (!list.length) return;
+    const at = list.indexOf(document.activeElement);
+    const next = event.shiftKey ? (at <= 0 ? list.length - 1 : at - 1) : (at === list.length - 1 ? 0 : at + 1);
+    event.preventDefault();
+    list[next].focus();
+  }, true);
   function mount() {
     (document.head || document.documentElement).appendChild(style);
     (document.body || document.documentElement).appendChild(screen);

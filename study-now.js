@@ -65,5 +65,14 @@
     last = root.StudyingNow?.list?.() || last;
     render();
   });
+  // (10.287) Your own row keeps counting while the tab is open (only the text changes, every 30 seconds).
+  setInterval(() => {
+    if (document.visibilityState !== "visible") return;
+    const cell = document.querySelector("#studyNowList .is-self .study-now-time"),
+      self = me();
+    if (!cell) return;
+    if (!self) return render();
+    cell.textContent = clock(self.today);
+  }, 30000);
   root.StudyNow = Object.freeze({ render });
 })(window);
