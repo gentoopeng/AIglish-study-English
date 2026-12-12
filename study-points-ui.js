@@ -90,6 +90,7 @@
       vocab: ["単語帳の理解度", (n) => n + "件"],
       bonus: ["ログインボーナス", () => ""],
       loan: ["ポイントの貸し借り", () => ""],
+      gacha: ["ガチャ", (n) => n + "回"],
     };
     const line = (title, detail, points, extra = "") => {
       const row = node("li", undefined, extra),

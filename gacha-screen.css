@@ -1,0 +1,153 @@
+/* ガチャ (10.288): the pictures (gacha-art.js), the title colours and frames, the banner in the casino and
+   the gacha screen. Night navy, ivory, champagne gold; numbers are not made big. */
+
+/* ---- backgrounds and effects (gacha-art.js) ---- */
+.ga-bg{position:absolute;inset:0;z-index:0;background-position:center;pointer-events:none}
+.ga-shade{position:absolute;inset:0;z-index:1;pointer-events:none}
+.ga-fx{position:absolute;inset:0;z-index:4;pointer-events:none;overflow:hidden;border-radius:inherit;container-type:size}
+.ga-p{position:absolute;top:-8%;animation:ga-fall linear infinite;line-height:1}
+@keyframes ga-fall{to{transform:translate(var(--dx,0),120cqh) rotate(var(--rot,0))}}
+.ga-rise{top:auto;bottom:-8%;animation-name:ga-rise}
+@keyframes ga-rise{to{transform:translate(var(--dx,0),-120cqh)}}
+.ga-tw{animation:ga-tw 3s ease-in-out infinite}
+@keyframes ga-tw{0%,100%{opacity:0;transform:scale(.6)}50%{opacity:1;transform:scale(1)}}
+.ga-wd{animation:ga-wd ease-in-out infinite alternate}
+@keyframes ga-wd{0%{opacity:.15;transform:translate(0,0)}50%{opacity:1}100%{opacity:.25;transform:translate(var(--dx),var(--dy))}}
+.ga-st{animation:ga-st ease-out infinite;transform:rotate(-30deg)}
+@keyframes ga-st{0%{opacity:0;transform:rotate(-30deg) translateX(0)}4%{opacity:1}14%{opacity:0;transform:rotate(-30deg) translateX(-180px)}100%{opacity:0;transform:rotate(-30deg) translateX(-180px)}}
+.ga-rn{animation:ga-rn linear infinite;opacity:.55}
+@keyframes ga-rn{to{transform:translate(-14px,120cqh)}}
+@property --ga-a{syntax:'<angle>';inherits:false;initial-value:0deg}
+.ga-run{position:absolute;inset:0;border-radius:inherit;padding:var(--w,2px);background:conic-gradient(from var(--ga-a),transparent 0deg 240deg,var(--rc) 320deg,transparent 360deg);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:ga-run 4s linear infinite;pointer-events:none}
+.ga-run.ga-rb{background:conic-gradient(from var(--ga-a),#ffb3c1,#ffe3a3,#bff2d0,#b9dcff,#dcc6ff,#ffb3c1);animation-duration:6s}
+@keyframes ga-run{to{--ga-a:360deg}}
+.ga-holo{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(115deg,transparent 12%,rgba(255,170,190,.30) 28%,rgba(255,230,160,.28) 38%,rgba(170,255,210,.28) 48%,rgba(160,200,255,.30) 58%,rgba(210,170,255,.28) 68%,transparent 84%);background-size:250% 100%;mix-blend-mode:screen;animation:ga-holo 7s ease-in-out infinite alternate;pointer-events:none}
+@keyframes ga-holo{from{background-position:0 0}to{background-position:100% 0}}
+.ga-glow{position:absolute;inset:0;border-radius:inherit;pointer-events:none}
+@keyframes ga-breathe{0%,100%{opacity:.35}50%{opacity:.85}}
+@keyframes ga-aur{to{background-position:200% 0,0 0}}
+@keyframes ga-slow{to{transform:rotate(1turn)}}
+
+/* ---- title words: colour = rarity, frame = level ---- */
+.gt-c{color:#a3a9b5}.gt-uc{color:#8fb3c7}.gt-r{color:#c9a961}
+.gt-sr{background:linear-gradient(90deg,#c9ced6,#ffffff 50%,#c9ced6);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:ga-sheen 6s linear infinite}
+@keyframes ga-sheen{to{background-position:-200% 0}}
+.gt-frame{position:relative;overflow:hidden}
+.gt-frame::after{content:"";position:absolute;top:0;bottom:0;width:30%;left:-40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.3),transparent);opacity:0;pointer-events:none}
+.gt-lv1{border-color:#9a6a44!important}
+.gt-lv2{border-color:#aab3bf!important}
+.gt-lv3{border-color:#c9a961!important}
+.gt-lv3::after{opacity:1;animation:ga-sweep 7s ease-in-out infinite}
+.gt-lv4{border-color:#8e2b3a!important;box-shadow:inset 0 0 0 1px #8e2b3a,0 0 0 1px rgba(201,169,97,.55)}
+.gt-lv4::after{opacity:1;animation:ga-sweep 6s ease-in-out infinite}
+.gt-lv5{border-color:transparent!important;background:linear-gradient(#111827,#0b1020) padding-box,linear-gradient(90deg,#ffb3c1,#ffe3a3,#bff2d0,#b9dcff,#dcc6ff,#ffb3c1) border-box!important;background-size:auto,300% 100%!important;animation:ga-lv5 6s linear infinite}
+@keyframes ga-lv5{to{background-position:0 0,300% 0}}
+.gt-lv5::after{opacity:1;animation:ga-sweep 4s ease-in-out infinite;background:linear-gradient(100deg,transparent,rgba(255,240,250,.4),transparent)}
+@keyframes ga-sweep{0%{left:-40%}35%,100%{left:120%}}
+
+/* ---- the banner at the top of the casino ---- */
+.gacha-banner{position:relative;display:block;width:100%;height:150px;margin:0 0 16px;padding:0;border:0;border-radius:6px;isolation:isolate;overflow:hidden;cursor:pointer;text-align:left;color:#ece7dc;background:linear-gradient(160deg,#141c30,#1a1a24 60%,#211c14);font:inherit}
+.gacha-banner::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 85% 120%,rgba(203,178,124,.16),transparent 60%)}
+.gacha-banner::after{content:"";position:absolute;inset:0;border:1px solid rgba(203,178,124,.3);border-radius:6px;pointer-events:none}
+.gacha-banner:focus-visible{outline:3px solid #e1c994;outline-offset:2px}
+.gb-in{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;padding:16px}
+.gb-title{display:block;margin:0;font:600 21px/1 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;letter-spacing:.14em;color:#ece7dc}
+.gb-sub{margin-top:7px;font:12px "Hiragino Mincho ProN","Yu Mincho",serif;color:#8b94a7;letter-spacing:.04em}
+.gb-go{margin-top:auto;align-self:flex-start;padding:6px 22px;border:1px solid #cbb27c;border-radius:2px;background:rgba(203,178,124,.14);color:#e8d6a8;font:600 14px "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.12em}
+.gb-deck{position:absolute;right:26px;top:30px;width:52px;height:72px;z-index:1}
+.gb-deck span{position:absolute;inset:0;border-radius:4px;background:#121a2e;box-shadow:inset 0 0 0 1px rgba(203,178,124,.6),inset 0 0 0 3px #121a2e,inset 0 0 0 4px rgba(203,178,124,.25)}
+.gb-deck span:nth-child(1){transform:rotate(-6deg)}
+.gb-deck span:nth-child(2){transform:translate(6px,-4px)}
+.gb-deck span:nth-child(3){transform:translate(12px,-8px) rotate(6deg)}
+.gb-deck span:nth-child(3)::after{content:"";position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:radial-gradient(circle at 38% 35%,#b0313f,#6e1520 70%)}
+
+/* ---- the gacha screen ---- */
+html body dialog.gacha-screen{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;background:radial-gradient(ellipse at 50% 38%,#1a2440,#0b1120 62%);color:#ece7dc;overflow:hidden}
+.gacha-screen::backdrop{background:#05080f}
+.gs-top{position:absolute;left:0;right:0;top:0;z-index:6;display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 14px 8px 18px}
+.gs-top h2{margin:0;font:600 17px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;letter-spacing:.12em}
+.gs-bal{margin-left:auto;font:13px "Hiragino Mincho ProN","Yu Mincho",serif;color:#8b94a7;white-space:nowrap}
+.gs-close{width:36px;height:36px;flex:none;border:1px solid rgba(213,201,172,.3);border-radius:50%;background:rgba(15,22,36,.7);color:#ece7dc;font-size:18px;line-height:1;cursor:pointer}
+.gs-stage{position:absolute;inset:0;perspective:900px}
+.gs-spot{position:absolute;left:50%;top:-30%;width:140%;height:130%;margin-left:-70%;background:radial-gradient(ellipse at 50% 100%,rgba(232,214,168,.10),transparent 60%);pointer-events:none}
+.gs-card{position:absolute;width:150px;height:214px;border-radius:8px}
+.gs-card.is-back,.gs-flip .gs-fb{background:linear-gradient(160deg,#16203a,#0e1528);box-shadow:inset 0 0 0 1px rgba(203,178,124,.7),inset 0 0 0 5px #0e1528,inset 0 0 0 6px rgba(203,178,124,.3),0 14px 30px rgba(0,0,0,.45)}
+.gs-card.is-back::before,.gs-flip .gs-fb::before{content:"";position:absolute;inset:14px;border-radius:4px;background:repeating-linear-gradient(45deg,rgba(203,178,124,.06) 0 2px,transparent 2px 9px)}
+.gs-seal{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:radial-gradient(circle at 38% 35%,#b0313f,#6e1520 70%);box-shadow:0 0 0 3px rgba(110,21,32,.45),0 2px 4px rgba(0,0,0,.5)}
+.gs-seal::after{content:"T";position:absolute;inset:0;display:grid;place-items:center;font:600 20px Georgia,serif;color:#e8b7a0}
+.gs-deck{position:absolute;left:50%;top:calc(50% - 170px);width:150px;height:214px;margin-left:-75px;transition:opacity .4s}
+.gs-deck .gs-card{left:0;top:0}
+.gs-reveal{position:absolute;inset:0;pointer-events:none}
+.gs-flip{position:absolute;width:150px;height:214px;left:50%;top:calc(50% - 170px);margin-left:-75px;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.2,.7,.2,1);pointer-events:auto}
+.gs-flip .gs-fb,.gs-flip .gs-ff{position:absolute;inset:0;border-radius:8px;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.gs-flip .gs-ff{transform:rotateY(180deg);background:linear-gradient(170deg,#141d34,#0c1222);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px;text-align:center;overflow:hidden;box-shadow:inset 0 0 0 1px var(--rc),0 14px 30px rgba(0,0,0,.45)}
+.gs-flip.is-open{transform:rotateY(180deg) scale(1.08)}
+.gs-flip .gs-glow{position:absolute;inset:-14px;border-radius:16px;background:radial-gradient(ellipse,var(--rc),transparent 70%);opacity:0;transition:opacity .5s;filter:blur(6px)}
+.gs-flip.is-hint .gs-glow{opacity:.5}
+.gs-flip.is-lift{transform:translateY(-18px) scale(1.03)}
+.gs-ff .gs-rk{font:500 12px Georgia,serif;letter-spacing:.3em;color:var(--rc)}
+.gs-ff .gs-kd{font:11px "Hiragino Mincho ProN","Yu Mincho",serif;color:#8b94a7}
+.gs-ff .gs-nm{font:600 18px/1.4 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;color:var(--rc);overflow-wrap:anywhere}
+.gs-ff .gs-ln{width:40px;height:1px;background:var(--rc);opacity:.6;flex:none}
+.gs-ff .gs-tx{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0}
+.gs-ff .gs-new{font:600 10px Georgia,serif;letter-spacing:.2em;color:#e8d6a8}
+.gs-ff .gs-dup{font:10px "Hiragino Mincho ProN","Yu Mincho",serif;color:#8b94a7}
+.gs-ff.is-sr::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 20%,rgba(255,180,200,.22) 35%,rgba(255,235,170,.2) 45%,rgba(170,255,215,.2) 55%,rgba(170,200,255,.22) 65%,transparent 80%);background-size:250% 100%;animation:ga-holo2 3s ease-in-out infinite alternate;mix-blend-mode:screen;pointer-events:none}
+@keyframes ga-holo2{to{background-position:100% 0}}
+.gs-crack{animation:ga-crack .45s ease-in forwards}
+@keyframes ga-crack{30%{transform:scale(1.15) rotate(-8deg)}100%{transform:scale(1.6);opacity:0}}
+.gs-grid{position:absolute;left:16px;right:16px;top:calc(64px + env(safe-area-inset-top));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 10px;max-width:460px;margin:0 auto;pointer-events:auto}
+.gs-grid .gs-flip{position:relative;left:auto;top:auto;margin:0;width:100%;height:auto;aspect-ratio:2.35/1;cursor:pointer}
+.gs-grid .gs-flip.is-open{transform:rotateY(180deg)}
+.gs-grid .gs-ff{flex-direction:row;justify-content:flex-start;gap:10px;padding:0 12px;text-align:left}
+.gs-grid .gs-ff .gs-rk{font-size:11px;letter-spacing:.12em;width:22px;flex:none}
+.gs-grid .gs-ff .gs-ln{width:1px;height:30px}
+.gs-grid .gs-ff .gs-nm{font-size:14px;line-height:1.3}
+.gs-grid .gs-ff .gs-kd{font-size:10px;display:block}
+.gs-grid .gs-ff .gs-tx{align-items:flex-start;gap:0}
+.gs-grid .gs-seal{width:26px;height:26px;margin:-13px 0 0 -13px}
+.gs-grid .gs-seal::after{font-size:13px}
+.gs-grid .gs-flip .gs-fb::before{inset:6px}
+.gs-grid .gs-glow{inset:-6px}
+.gs-deal{animation:ga-deal .5s cubic-bezier(.2,.7,.2,1) both}
+@keyframes ga-deal{from{transform:translate(var(--fx),var(--fy)) scale(.6);opacity:0}}
+.gs-sp{position:absolute;font-size:12px;color:var(--rc);animation:ga-tw 1.6s ease-in-out infinite;pointer-events:none}
+.gs-ctl,.gs-after{position:absolute;left:24px;right:24px;bottom:calc(60px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1.2fr;gap:10px;max-width:420px;margin:0 auto;transition:opacity .3s}
+.gs-after{grid-template-columns:1fr 1fr}
+.gs-ctl.is-hidden{opacity:0;pointer-events:none}
+.gs-btn{padding:8px 6px 7px;border:1px solid rgba(203,178,124,.7);border-radius:2px;background:transparent;color:#e8d6a8;text-align:center;line-height:1.15;font:600 15px "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.1em;cursor:pointer}
+.gs-btn small{display:block;margin-top:4px;font:500 12px Georgia,serif;color:#cdbd93;letter-spacing:.02em}
+.gs-btn.is-main{background:rgba(203,178,124,.14);border-color:#cbb27c}
+.gs-btn:disabled{opacity:.45;cursor:default}
+.gs-btn:focus-visible,.gs-link:focus-visible,.gs-close:focus-visible{outline:2px solid #e1c994;outline-offset:2px}
+.gs-foot{position:absolute;left:0;right:0;bottom:calc(18px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:18px;flex-wrap:wrap;padding:0 16px}
+.gs-link{border:0;background:none;padding:2px;font:12px "Hiragino Mincho ProN","Yu Mincho",serif;color:#8b94a7;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.gs-box{position:absolute;left:24px;right:24px;bottom:calc(120px + env(safe-area-inset-bottom));z-index:3;max-width:380px;margin:0 auto;padding:12px;border:1px solid rgba(236,231,220,.16);border-radius:6px;background:#0d1528;text-align:center;font:12px/1.8 "Hiragino Mincho ProN","Yu Mincho",serif;color:#8b94a7}
+.gs-box b{color:#ece7dc;font-weight:600}
+.gs-box .gs-btn{margin-top:8px;padding:6px 16px;font-size:13px}
+.gs-msg{position:absolute;left:24px;right:24px;bottom:calc(118px + env(safe-area-inset-bottom));max-width:380px;margin:0 auto;text-align:center;font:13px/1.6 "Hiragino Mincho ProN","Yu Mincho",serif;color:#e8b7a0}
+.gs-skip{position:absolute;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:5;border:0;background:none;font:12px "Hiragino Mincho ProN","Yu Mincho",serif;color:#8b94a7;cursor:pointer}
+/* the look of a background or effect that came out */
+.gs-pv{position:absolute;inset:0;z-index:8;display:grid;place-items:center;padding:24px;background:rgba(5,8,15,.82)}
+.gs-pv-in{width:min(100%,340px);text-align:center}
+.gs-pv-card{position:relative;height:200px;border-radius:14px;overflow:hidden;isolation:isolate;background:#1e293b;box-shadow:inset 0 0 0 1px rgba(203,178,124,.32)}
+.gs-pv-in p{margin:10px 0 12px;font:13px "Hiragino Mincho ProN","Yu Mincho",serif;color:#ece7dc}
+@media (max-height:640px){.gs-deck,.gs-flip{top:calc(50% - 150px)}.gs-grid{gap:6px 8px}}
+@media (prefers-reduced-motion:reduce){.ga-run,.ga-holo,.ga-p,.ga-tw,.ga-wd,.ga-st,.ga-rn,.ga-anim,.gt-sr,.gt-frame::after,.gt-lv5,.gs-ff.is-sr::after{animation:none!important}}
+
+/* ---- the casino tab: gacha above, すごろくビンゴ in the middle, the other games side by side ---- */
+.casino-feature{margin:0 0 16px}
+.casino-feature .casino-game{width:100%;min-height:0;flex-direction:row;align-items:center;gap:14px}
+.casino-feature .casino-game .casino-pic{width:auto;margin:0}
+.casino-games.is-row{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -16px;padding:0 16px 4px}
+.casino-games.is-row::-webkit-scrollbar{display:none}
+.casino-games.is-row .casino-game{flex:0 0 128px;min-height:150px;scroll-snap-align:start}
+.casino-sec-title{display:flex;align-items:baseline;gap:8px;margin:0 0 10px;font:600 14px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;letter-spacing:.06em;color:#ece7dc}
+.casino-sec-title small{margin-left:auto;font:11px "Hiragino Mincho ProN","Yu Mincho",serif;color:#8b94a7;letter-spacing:0}
+.gacha-screen [hidden]{display:none!important}
+.casino-feature .casino-game{display:grid;grid-template-columns:72px minmax(0,1fr);grid-template-rows:auto auto;column-gap:14px;row-gap:2px;align-items:center;padding-right:86px}
+.casino-feature .casino-game .casino-pic{grid-row:1/3;align-self:center}
+.casino-feature .casino-game b,.casino-feature .casino-game small{grid-column:2}
+.casino-games.is-row .casino-game{flex-basis:146px}
+.casino-games.is-row .casino-game b{font-size:14px;white-space:nowrap}
+.casino-games.is-row{scroll-padding-inline:16px}

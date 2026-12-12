@@ -81,7 +81,7 @@
   // The points history kept per day: { "YYYY-MM-DD": { source: { n, p } } }, n how many
   // (words, problems, minutes for time) and p the points (negative for lending out). Written in
   // the same transactions that move the points; the newest DAILY_DAYS days are kept.
-  const DAILY_SOURCES = ["card", "quiz", "review", "work", "vocab", "time", "bonus", "loan"],
+  const DAILY_SOURCES = ["card", "quiz", "review", "work", "vocab", "time", "bonus", "loan", "gacha"],
     DAILY_DAYS = 400;
   function cleanDaily(daily) {
     const out = {};

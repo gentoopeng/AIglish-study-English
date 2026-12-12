@@ -451,8 +451,12 @@
       host.innerHTML =
         '<section class="casino" aria-label="カジノ"><header class="casino-head"><span class="casino-chip">' +
         CHIP_SVG +
-        '</span><div><small data-casino-unit></small><strong data-casino-balance></strong></div><p class="casino-today" data-casino-today></p><p class="casino-allow" data-casino-allow></p></header><div class="casino-jackpots" data-casino-jackpots><p class="is-jp"><small>JACKPOT</small><b></b></p><p class="is-sjp"><small>SUPER JACKPOT</small><b></b></p></div><div class="casino-games"></div><p class="casino-note"></p></section>';
-      const list = host.querySelector(".casino-games");
+        '</span><div><small data-casino-unit></small><strong data-casino-balance></strong></div><p class="casino-today" data-casino-today></p><p class="casino-allow" data-casino-allow></p></header><div class="casino-jackpots" data-casino-jackpots><p class="is-jp"><small>JACKPOT</small><b></b></p><p class="is-sjp"><small>SUPER JACKPOT</small><b></b></p></div><div class="casino-feature"></div><h3 class="casino-sec-title">ミニゲーム<small>横にスワイプ</small></h3><div class="casino-games is-row"></div><p class="casino-note"></p></section>';
+      // (10.288) The gacha on top, すごろくビンゴ in the middle, the other games in a row that scrolls sideways.
+      const section = host.querySelector(".casino");
+      if (window.Gacha?.banner) section.prepend(window.Gacha.banner());
+      const list = host.querySelector(".casino-games"),
+        feature = host.querySelector(".casino-feature");
       for (const game of GAMES) {
         const button = node("button", "casino-game mode-" + game.id);
         button.type = "button";
@@ -460,7 +464,7 @@
         button.innerHTML = '<span class="casino-pic">' + PICTURES[game.id] + "</span>";
         button.append(node("em", "casino-level is-" + (game.level === "かんたん" ? "easy" : game.level === "ふつう" ? "mid" : "deep"), game.level), node("b", "", game.name), node("small", "", game.line));
         button.onclick = () => (game.id === "poker" ? window.Poker?.open() : game.id === "daifugo" ? window.Daifugo?.open() : open(game.id));
-        list.append(button);
+        (game.id === "sugoroku" ? feature : list).append(button);
       }
     }
     refresh();
