@@ -6709,3 +6709,16 @@ Tests:
 - 新規 `tests/badges.smoke.cjs`：一覧の明るい段・暗い段、設定のタンゴン（保存）とバッジ（持っているものだけ、外すと公開カードも変わる）、ステータスのカードのバッジ、ほかの人のカード（称号・セット・背景・バッジ1つだけ・ポイント・タンゴン・オンライン）。
 - `tests/tangon.test.cjs`：固定したタンゴンは夜も起きている、選択肢の確認。
 - `tests/bag.smoke.cjs`：時間が送れないときの称号の付け替えは断り、時間は残る。`tests/badges.smoke.cjs`：書いた中身を端末に残し、変わらなければ書かない、`__proto__` のバッジは出ない。`tests/compact-sidebar.smoke.cjs`・`tests/settings-fit.smoke.cjs`・`tests/idle-sleep.smoke.cjs`：メニューのバッジ、設定の「カード」、使い方の項目24。
+
+## 10.292.00.00 — ランキング › コレクション
+
+What the owner asked:
+- ランキングにコレクションのページ（あとで）。総合の10%はコレクション。
+
+Change:
+- ranking-query.js：`all` の読み込みに、公開カードの持っている数だけ（`profileCardV1.n`）を足した（読む回数は同じ）。
+- ranking.js：各行に `collection`（0〜100000に収める）。自分の行はカバンの数。
+- ranking-pages.js：「コレクション」のページ（ガチャで集めた数、持っている人だけ）。総合の10%が、全員同じではなくこの数の順位になった。
+
+Tests:
+- `tests/ranking-pages.smoke.cjs`：コレクションのページ、総合の点（コレクション込み）、読み込みの模擬は入れ子のフィールド（`profileCardV1.n`）も返す。
