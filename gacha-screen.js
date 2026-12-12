@@ -197,7 +197,7 @@
         keep(result.col, id);
         loaded = id;
         // (10.290) The public card's count of owned items.
-        if (!result.again) root.Bag?.refreshCard?.();
+        if (!result.again) root.Bag?.refreshCard?.()?.catch?.(() => {});
         if (result.wallet) {
           try {
             root.StudyPoints?.restore?.({ balance: result.wallet.balance, revision: result.wallet.revision, publishedRevision: result.wallet.revision });

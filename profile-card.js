@@ -102,7 +102,7 @@
       const want = T.src(shown);
       if (tangon.getAttribute("src") !== want) tangon.setAttribute("src", want);
       tangon.dataset.pose = shown;
-      say.textContent = T.line({ today: d.today / 1000, streak: d.streak }, now);
+      say.textContent = T.line({ today: d.today / 1000, streak: d.streak, awake: p !== "asleep" }, now);
     };
     update();
     const tick = setInterval(() => {

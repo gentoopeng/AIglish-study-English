@@ -124,6 +124,24 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     assert.equal(after.tfc0.ms, 0, "not the word that is not worn");
     await page.waitForFunction(() => window.__docs.get("users/bag-a").profileCardV1.title[0].lv === 1);
 
+    // (Codex #651) A change of title while the time cannot be sent waits (the time is kept, not given to the new word).
+    await page.evaluate(() => (window.StudyTime = { ...window.StudyTime, active: () => true }));
+    await page.clock.runFor(60000);
+    const keptBefore = await page.evaluate(() => window.Bag._pending());
+    assert.ok(keptBefore >= 30000);
+    const realSet = await page.evaluate(() => {
+      window.__realSet = window.fbSetDoc;
+      window.fbSetDoc = async () => {
+        throw Object.assign(new Error("offline"), { code: "unavailable" });
+      };
+    });
+    const msg = await page.evaluate(() => window.Bag.wear("front", "tfc0").then(() => "worn", (e) => e.message));
+    assert.match(msg, /通信できませんでした/);
+    assert.ok((await page.evaluate(() => window.Bag._pending())) >= keptBefore, "the time is kept");
+    assert.equal((await doc("users/bag-a/collection/main")).equipped.front, "tfu4", "the title did not change");
+    await page.evaluate(() => (window.fbSetDoc = window.__realSet));
+    await page.evaluate(() => window.Bag.sendTime());
+
     // Time not sent yet stays with its account: after switching, the other account's words get none of it.
     await page.clock.runFor(150000);
     assert.ok((await page.evaluate(() => window.Bag._pending())) >= 100000);

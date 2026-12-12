@@ -686,6 +686,7 @@ var EXCLUDE_PREFIXES = [
 'aiglish_cloud_usage_v1',
 'aiglish_collection_', // (10.288) the gacha collection: its own cloud document is the real one.
 'aiglish_gacha_inflight_', // (10.288) a pull waiting for its result, on this device only.
+'aiglish_badges_sent_', // (10.291) what this device last wrote to the public card.
 'core_v4_group_chat_draft_',
 'aiglish_shared_background_catalog', // Shared photographs are fetched independently of personal backups.
 'aiglish_profile_shop_catalog', // Global artwork is fetched separately, never duplicated in personal backups.

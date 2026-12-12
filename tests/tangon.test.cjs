@@ -26,3 +26,13 @@ test("his words fit the moment: asleep he only sleeps; a streak is mentioned", (
   assert.ok([...words].some((w) => /5日/.test(w)), "the streak comes up");
   assert.ok(![...words].some((w) => /まだ勉強していない/.test(w)), "not 'not yet' after an hour");
 });
+
+test("a pose fixed in Settings stays awake at night (10.291)", () => {
+  const T = require("../tangon.js");
+  const night = Date.UTC(2026, 11, 12, 18, 30); // 3:30 in Japan
+  assert.ok(["…すやすや。", "（寝ている）"].includes(T.line({}, night)));
+  for (let i = 0; i < 20; i++) assert.ok(!["…すやすや。", "（寝ている）"].includes(T.line({ awake: true }, night + i * 11000)));
+  assert.equal(T.valid("coffee"), true);
+  assert.equal(T.valid("asleep"), false);
+  assert.equal(T.valid("auto"), true);
+});
