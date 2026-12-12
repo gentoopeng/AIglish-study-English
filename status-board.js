@@ -166,7 +166,35 @@
     requestAnimationFrame(step);
   }
 
+  // (10.285) The member card in place of the old header card, when profile-card.js is there.
+  function memberCard(d) {
+    const card = root.ProfileCard.render({
+      name: d.name,
+      photo: d.photo,
+      appearance: JSON.stringify({ nameColor: d.profile?.nameColor || "", frame: d.frame || "" }),
+      // (the title chosen in the old title list, until the gacha's titles come)
+      title: d.title ? [{ word: d.title, rarity: "C", level: 0 }] : null,
+      place: null,
+      today: d.study.today,
+      streak: d.study.streak,
+      total: d.study.total,
+      points: d.points.balance || 0,
+      collection: null,
+      badges: [],
+      tangon: d.profile?.tangon || "auto",
+      online: !d.guest,
+    });
+    card.classList.add("sb-member");
+    card.querySelector(".pc-name")?.classList.add("sb-name");
+    card.querySelector(".pc-title")?.classList.add("sb-chip-title");
+    // The frame rank (by total study time) under the card, as before.
+    const wrap = el("section", "sb-hero sb-hero-member sb-rank-" + d.rank.id);
+    wrap.setAttribute("aria-label", "プレイヤー情報");
+    wrap.append(card, rankStrip(d));
+    return wrap;
+  }
   function hero(d) {
+    if (root.ProfileCard) return memberCard(d);
     const card = el("section", "sb-hero sb-rank-" + d.rank.id);
     card.setAttribute("aria-label", "プレイヤー情報");
     card.append(el("span", "sb-hero-aura"), el("span", "sb-hero-grid"));
@@ -194,6 +222,10 @@
     who.append(el("p", "sb-kicker", d.guest ? "GUEST PLAYER" : "PLAYER STATUS"), name, chips);
     if (!d.guest) who.append(el("p", "sb-id", "ID " + d.id));
     top.append(ring, who);
+    card.append(top, rankStrip(d));
+    return card;
+  }
+  function rankStrip(d) {
     // Rank by study time (the frames): the current one and the way to the next.
     const rank = el("div", "sb-rank");
     const label = el("div", "sb-rank-label");
@@ -208,8 +240,7 @@
     bar.append(fill);
     const note = el("p", "sb-rank-note", d.rank.next ? "次の「" + d.rank.next.name + "」まで あと" + spoken(d.rank.left) : "MAX");
     rank.append(label, bar, note);
-    card.append(top, rank);
-    return card;
+    return rank;
   }
 
   function pointsCard(d) {
