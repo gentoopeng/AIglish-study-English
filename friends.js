@@ -534,6 +534,10 @@
   }
   function renderStudyingBar(studying) {
     studyingBar.last = studying;
+    // (10.284) The 勉強時間 tab's いま勉強中 uses the same list (no reading of its own).
+    try {
+      root.dispatchEvent(new CustomEvent("aiglish-studying-now", { detail: studying }));
+    } catch {}
     let bar = document.getElementById("studyingBar");
     if (!studying.length) {
       bar?.remove();
@@ -570,6 +574,8 @@
     document.body.classList.add("has-studying-bar");
     document.body.classList.toggle("studying-bar-collapsed", collapsed);
   }
+  // (10.284) For the 勉強時間 tab: the last list, and a look now (the 3-minute limit still holds).
+  root.StudyingNow = Object.freeze({ list: () => studyingBar.last.slice(), at: () => studyingBar.at, refresh: () => refreshStudyingBar() });
   setInterval(() => {
     if (document.visibilityState === "visible") refreshStudyingBar();
   }, 180000);
