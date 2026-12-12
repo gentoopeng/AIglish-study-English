@@ -101,7 +101,7 @@
     }
     function avatar(value,label,appearance){const frame=document.createElement('span');frame.className='podium-avatar';const safe=typeof value==='string'&&(/^(https?:\/\/|data:image\/(?:png|jpeg|webp|gif);base64,)/i.test(value));if(safe){const img=document.createElement('img');preview(img,value);img.alt=String(label||'ユーザー')+'のアイコン';img.referrerPolicy='no-referrer';img.onerror=()=>{img.remove();frame.prepend(document.createTextNode(String(label||'人').trim().slice(0,1)));};frame.append(img);}else{frame.textContent=String(label||'人').trim().slice(0,1);}return frame;}
     window.RankingVisuals={name,avatar,appearanceOf:doc=>appearanceOf(doc)};
-    let rankMode='learning',casinoGame='poker';
+    let rankMode=window.RankingPages?'all':'learning',casinoGame='poker';
     const labels={points:'ポイント',earned:'総獲得ポイント',time:'合計勉強時間',words:'理解度を付けた単語数',flash:'フラッシュのスワイプ数'};
     // The カジノ ranking: keys like "poker:b" (a game and a total of casino-stats.js).
     const isCasino=key=>typeof key==='string'&&key.includes(':');
@@ -139,6 +139,8 @@
     function sameShape(left,right){return !!left&&left.length===right.length&&left.every((row,i)=>row.length===right[i].length&&row.every((value,j)=>value===right[i][j]));}
     function render(){
         const host=document.getElementById('rankingPodium');if(!host)return;ensure();const local=self(),rows=cache.filter(entry=>entry.id!==user);if(user!=='GUEST-000')rows.push(local);
+        // (10.286) The rankings as pages, from one read.
+        if(rankMode==='all'&&window.RankingPages){window.RankingPages.render(host,{rows,user,ready:cacheReady,detail,avatar:window.RankingVisuals.avatar,name,podium:document.querySelector('.study-podium-card')});return;}
         const metrics=rankMode==='learning'?['time','words','flash']:rankMode==='casino'?casinoShown():['points','earned'];
         host.querySelectorAll('[data-podium-metric]').forEach(section=>{if(!metrics.includes(section.dataset.podiumMetric))section.remove();});
         host.classList.toggle('is-battle-mode',rankMode==='points'||(rankMode==='casino'&&casinoGame==='sugoroku-bingo'));host.classList.remove('is-casino-wide');const hint=document.querySelector('.ranking-hint'),chips=document.querySelector('.casino-game-switch');if(hint)hint.hidden=rankMode==='casino';if(chips){chips.hidden=rankMode!=='casino';chips.querySelectorAll('[data-casino-game]').forEach(chip=>chip.setAttribute('aria-pressed',String(chip.dataset.casinoGame===casinoGame)));}
@@ -193,7 +195,7 @@
         const task=Promise.resolve().then(async()=>{try{
             const docs=await window.RankingQuery.fetch(group,{signal:controller.signal});
             const list=docs.filter(doc=>doc.id!==id).map(doc=>row(doc.id,doc.data,group));
-            const metrics=group==='learning'?['time','words','flash']:group==='casino'?casinoKeys():['points'],retained=new Set(metrics.flatMap(key=>list.filter(entry=>hasRecord(entry,key)).sort((a,b)=>b[key]-a[key]||a.id.localeCompare(b.id)).slice(0,3)));for(const entry of list)if(!retained.has(entry))entry.avatar='';
+            const metrics=group==='learning'?['time','words','flash']:group==='casino'?casinoKeys():group==='all'?['time','words','points','overall','casinoNet','sugoroku:t']:['points'];if(group==='all'&&window.RankingPages){const all=window.RankingPages.overall(list);list.forEach((entry,i)=>{entry.overall=all[i];entry.casinoNet=window.RankingPages.casinoNet(entry)??-Infinity;});}const retained=new Set(metrics.flatMap(key=>list.filter(entry=>hasRecord(entry,key)).sort((a,b)=>b[key]-a[key]||a.id.localeCompare(b.id)).slice(0,group==='all'?7:3)));for(const entry of list)if(!retained.has(entry))entry.avatar='';
             if(active()){groupCaches.set(group,{rows:list,at:Date.now()});selectCache();message.textContent='';render();}
         }catch(error){if(owner()===id&&generation===token&&rankMode===group&&currentActiveTabId==='titles'){message.textContent=controller.signal.reason==='timeout'?'通信に時間がかかっています。更新で再試行できます。':controller.signal.aborted?'':'記録を取得できませんでした。更新で再試行できます。';render();}}
         finally{clearTimeout(timeout);endLoading();const index=window.__tabChangeHandlers?.indexOf(leave);if(index>=0)window.__tabChangeHandlers.splice(index,1);if(generation===token)button.disabled=false;if(inflight?.token===token)inflight=null;}});
@@ -204,9 +206,12 @@
     window.injectCommunityRankingUI=function(){};window.renderCommunityRankPills=function(){};    window.renderLeaderboard=function(force){render();if(typeof currentActiveTabId!=='undefined'&&currentActiveTabId==='titles')return refresh(!!force);};
     document.querySelectorAll('[data-rank-mode]').forEach(button=>button.onclick=()=>{inflight?.controller.abort();rankMode=button.dataset.rankMode;selectCache();document.querySelectorAll('[data-rank-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.rankMode===rankMode)));render();refresh(false);});
     document.querySelectorAll('[data-casino-game]').forEach(chip=>chip.onclick=()=>{casinoGame=chip.dataset.casinoGame;render();});
-    document.getElementById('rankingRefresh').onclick=()=>refresh(true,true);
+    // (10.286) ↻ refreshes the page in view: 今日の表彰台 has its own read (study-time.js), the others share one.
+    document.getElementById('rankingRefresh').onclick=()=>{if(rankMode==='all'&&window.RankingPages?.current?.()==='today')document.getElementById('studyRefreshRanking')?.click();else refresh(true,true);};
     window.onTabChange(tab=>{if(tab==='titles'){render();refresh(false);}else if(tab==='vocab'){ensure();scanCurrent();persist();}});
     window.onAppLoaded(()=>{ensure();window.syncRankingMetrics();render();});
     window.addEventListener('storage',event=>{if(event.key===storageKey(owner())){ensure();record=merge(record,read(user));persist();render();}});
-    window.LearningRanking={invalidate(){inflight?.controller.abort();groupCaches.clear();cache=[];cacheAt=0;cacheReady=false;generation++;const button=document.getElementById('rankingRefresh');if(button)button.disabled=false;},render,refresh,sync:()=>syncCloud(true),snapshot:()=>{window.syncRankingMetrics();return JSON.parse(JSON.stringify(record));}};
+    window.LearningRanking={invalidate(){inflight?.controller.abort();groupCaches.clear();cache=[];cacheAt=0;cacheReady=false;generation++;const button=document.getElementById('rankingRefresh');if(button)button.disabled=false;},render,refresh,sync:()=>syncCloud(true),
+        // (10.286) Your overall place among the last fetched rows (null before a fetch).
+        overallPlace:()=>{const saved=groupCaches.get('all');if(!saved||!window.RankingPages||user==='GUEST-000')return null;const rows=saved.rows.filter(entry=>entry.id!==user);rows.push(self());return window.RankingPages.place(rows,user);},snapshot:()=>{window.syncRankingMetrics();return JSON.parse(JSON.stringify(record));}};
 })();

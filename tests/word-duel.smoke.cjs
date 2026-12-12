@@ -848,14 +848,11 @@ const { chromium, webkit } = require("playwright"),
     docs.set("users/duel-b", retainedProfile);
     versions.set("users/duel-b", (versions.get("users/duel-b") || 0) + 1);
     await a.locator("#nav-titles").click();
-    await a.locator("[data-rank-mode=points]").click();
+    await a.evaluate(() => window.RankingPages.show("points"));
     await a.locator("#rankingRefresh").click();
-    await a.locator("[data-podium-metric=points] .place-1 strong").waitFor();
-    assert.equal(await a.locator("[data-podium-metric=solo]").count(), 0);
-    // The balance and 総獲得ポイント podiums.
-    assert.equal(await a.locator(".ranking-mini-panel").count(), 2);
-    await a.locator(".points-roster summary").click();
-    assert.equal(await a.locator(".points-roster li").count(), 1);
+    await a.locator('[data-rk-page="points"] .rk-p1 .rk-row').waitFor();
+    // (10.286) No page for word-duel solo bests; the points page lists the players.
+    assert.equal(await a.locator('[data-rk-page="solo"]').count(), 0);
     await a.screenshot({ path: "/tmp/rate-expanded-" + type.name() + ".png" });
     assert.deepEqual(errors, []);
     console.log(

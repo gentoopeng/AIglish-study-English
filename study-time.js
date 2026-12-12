@@ -181,7 +181,7 @@
         const todayButton=document.querySelector('#studyCalendar [data-date="'+dateKey(Date.now())+'"]');
         if(todayButton){text(todayButton.querySelector('small'),cell(ms));todayButton.dataset.level=String(levelOf(ms));}
         renderStats(Date.now());
-        if(currentActiveTabId==='study'){renderRanking();if(performance.now()-lastChart>=5000){lastChart=performance.now();chart();}}
+        if(currentActiveTabId==='titles')renderRanking();if(currentActiveTabId==='study'&&performance.now()-lastChart>=5000){lastChart=performance.now();chart();}
     }
     function renderCalendar() {
         const container=document.getElementById('studyCalendar');if(!container||!data)return;
@@ -238,7 +238,7 @@
         });container.append(podium);
     }
     async function refreshRanking(force=false) {
-        ensureUser();if(!force){renderRanking();return;}if(rankingLoading||!user||currentActiveTabId!=='study'||document.visibilityState!=='visible')return;
+        ensureUser();if(!force){renderRanking();return;}if(rankingLoading||!user||currentActiveTabId!=='titles'||document.visibilityState!=='visible')return;
         const owner=user,controller=new AbortController(),request={owner,controller};rankingRequest=request;rankingLoading=true;const button=document.getElementById('studyRefreshRanking'),message=document.getElementById('studyRankingMessage');button.disabled=true;button.textContent='更新中…';message.textContent='';const timeout=setTimeout(()=>controller.abort('timeout'),15000);
         try {
             if(!window.db)throw new Error('接続後に更新してください。');
@@ -254,9 +254,9 @@
             };
             const projected=!!window.db?.app?.options?.projectId;
             if(projected){const rows=await window.RankingQuery.fetch('daily',{signal:controller.signal});for(const row of rows){if(controller.signal.aborted)break;visit(row.id,row.data);await new Promise(resolve=>setTimeout(resolve,0));}}
-            else await window.UserDirectory.scan(visit,()=>!controller.signal.aborted&&user===owner&&uid()===owner&&currentActiveTabId==='study'&&document.visibilityState==='visible');
-            if(rankingRequest===request&&!controller.signal.aborted&&user===owner&&uid()===owner&&today===dateKey(Date.now())&&currentActiveTabId==='study'){ranking=records;rankingLoadedAt=Date.now();rankingDay=today;renderRanking();}
-        }catch(e){if(rankingRequest===request&&uid()===owner&&currentActiveTabId==='study'){if(controller.signal.reason==='timeout')message.textContent='通信に時間がかかっています。更新で再試行できます。';else if(!controller.signal.aborted)message.textContent='表彰台を取得できませんでした。'+(e.code==='resource-exhausted'?'クラウドの利用上限に達しています。前回の表示を保持して、後で再試行してください。':e.message);}}
+            else await window.UserDirectory.scan(visit,()=>!controller.signal.aborted&&user===owner&&uid()===owner&&currentActiveTabId==='titles'&&document.visibilityState==='visible');
+            if(rankingRequest===request&&!controller.signal.aborted&&user===owner&&uid()===owner&&today===dateKey(Date.now())&&currentActiveTabId==='titles'){ranking=records;rankingLoadedAt=Date.now();rankingDay=today;renderRanking();}
+        }catch(e){if(rankingRequest===request&&uid()===owner&&currentActiveTabId==='titles'){if(controller.signal.reason==='timeout')message.textContent='通信に時間がかかっています。更新で再試行できます。';else if(!controller.signal.aborted)message.textContent='表彰台を取得できませんでした。'+(e.code==='resource-exhausted'?'クラウドの利用上限に達しています。前回の表示を保持して、後で再試行してください。':e.message);}}
         finally{clearTimeout(timeout);if(rankingRequest===request){rankingRequest=null;rankingLoading=false;button.disabled=false;button.textContent='更新';}}
     }
     function init(){ensureUser();if(data&&userStats.study_calendar_v2)data=mergeCurrent(data,userStats.study_calendar_v2);tick();chart();renderCalendar();}
@@ -274,7 +274,7 @@
     const oldLoad=window.loadUserStats;
     window.loadUserStats=async function(){const owner=uid(),result=await oldLoad.apply(this,arguments);if(uid()===owner){ensureUser();if(userStats.study_calendar_v2)data=mergeCurrent(data,userStats.study_calendar_v2);persist();sync();renderCalendar();chart();}return result;};
     const oldSave=window.saveUserStats;window.saveUserStats=function(){if(data&&uid()===user&&userStats.study_calendar_v2)data=mergeCurrent(data,userStats.study_calendar_v2);sync();return oldSave.apply(this,arguments);};
-    const oldSwitch=window.switchTab;window.switchTab=function(tab){if(tab!=='study')cancelRanking();tick();const result=oldSwitch.apply(this,arguments);active=eligible();lastMono=performance.now();lastWall=Date.now();if(!active)unlock();else claim();if(tab==='study'){renderCalendar();refreshRanking();celebrateStreak();}return result;};
+    const oldSwitch=window.switchTab;window.switchTab=function(tab){if(tab!=='titles')cancelRanking();tick();const result=oldSwitch.apply(this,arguments);active=eligible();lastMono=performance.now();lastWall=Date.now();if(!active)unlock();else claim();if(tab==='study'){renderCalendar();celebrateStreak();}if(tab==='titles'){renderRanking();refreshRanking();}return result;};
     const oldLogout=window.logoutToGate;window.logoutToGate=async function(){tick();active=false;unlock();return oldLogout.apply(this,arguments);};
     // (No 開始 button since 10.160: time counts only on real study screens, see eligible(). `manual` stays false.)
     document.getElementById('studyPreviousMonth').onclick=()=>{month.setMonth(month.getMonth()-1);renderCalendar();};document.getElementById('studyNextMonth').onclick=()=>{month.setMonth(month.getMonth()+1);renderCalendar();};
@@ -282,7 +282,7 @@
     document.getElementById('studyNextWeek').onclick=()=>{const day=new Date(dateAt(selectedWeek));day.setDate(day.getDate()+7);selectedWeek=dateKey(day);chart();};
     document.getElementById('studyEditDay').onclick=()=>editDate(selected);document.getElementById('studyRefreshRanking').onclick=()=>refreshRanking(true);
     document.querySelectorAll('#studyRankRanges [data-range]').forEach(button=>button.onclick=()=>{rankRange=button.dataset.range;document.querySelectorAll('#studyRankRanges button').forEach(b=>b.classList.toggle('active',b===button));renderRanking();});
-    document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')cancelRanking();tick();if(document.visibilityState!=='visible'){active=false;unlock();}else{lastMono=performance.now();lastWall=Date.now();active=eligible();claim();if(currentActiveTabId==='study')refreshRanking();}if(user&&user!=='GUEST-000'&&window.saveUserStats)window.saveUserStats();});
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')cancelRanking();tick();if(document.visibilityState!=='visible'){active=false;unlock();}else{lastMono=performance.now();lastWall=Date.now();active=eligible();claim();if(currentActiveTabId==='titles')refreshRanking();}if(user&&user!=='GUEST-000'&&window.saveUserStats)window.saveUserStats();});
     window.addEventListener('pagehide',()=>{cancelRanking();tick();active=false;unlock();persist();});window.addEventListener('storage',event=>{if(user&&event.key===storageKey(user)){data=mergeCurrent(data,read(user));sync();renderCalendar();}});
     setInterval(tick,500);(window.ViewWork?.interval || setInterval)(chart,10000,['study']);window.onAppLoaded(init);init();
 })();

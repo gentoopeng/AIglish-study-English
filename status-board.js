@@ -174,7 +174,8 @@
       appearance: JSON.stringify({ nameColor: d.profile?.nameColor || "", frame: d.frame || "" }),
       // (the title chosen in the old title list, until the gacha's titles come)
       title: d.title ? [{ word: d.title, rarity: "C", level: 0 }] : null,
-      place: null,
+      // (10.286) 総合 from the last ranking read (none before one)
+      place: d.guest ? null : safe(() => root.LearningRanking?.overallPlace?.(), null),
       today: d.study.today,
       streak: d.study.streak,
       total: d.study.total,
