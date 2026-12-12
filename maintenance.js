@@ -8,7 +8,7 @@
 (function () {
   "use strict";
   var ON = true;
-  var MESSAGE = "ただいまメンテナンス中です。\n新しい機能を準備しています。終わるまでしばらくお待ちください。";
+  var MESSAGE = "ただいまアプリを改築中です。\n新しい機能の準備が終わるまで、ログインできません。しばらくお待ちください。";
   var KEY = "aiglish_maintenance_pass";
   var HASHES = [
     "3e43d648d8d03a05389ee2375d99d8026aba3d63178992cf2312ce8aa7525feb",
