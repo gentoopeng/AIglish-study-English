@@ -143,7 +143,7 @@
   }
   // When what the card would show changes, the public card is written again. Not on drawing the card (the
   // records may not be loaded yet): two minutes after start, then every two minutes, and at once after a choice
-  // in Settings. What was last written is kept on this device (set by Bag after a successful write), so nothing
+  // in Settings. What was last written is kept on this device (after a successful write, here or by Bag), so nothing
   // is written when nothing changed, and nothing at all for a player without medals. A failed write is tried
   // again on the next round.
   const sentKey = (id) => "aiglish_badges_sent_" + id;
@@ -155,8 +155,9 @@
   let busy = false;
   async function sync() {
     const id = uid();
-    if (!id || busy || !root.Bag?.refreshCard) return;
-    const now = JSON.stringify(shown());
+    if (!id || busy || !root.db || !root.fbSetDoc || !root.fbDoc) return;
+    const list = shown(),
+      now = JSON.stringify(list);
     let last = "[]";
     try {
       last = localStorage.getItem(sentKey(id)) ?? "[]";
@@ -164,7 +165,10 @@
     if (now === last) return;
     busy = true;
     try {
-      await root.Bag.refreshCard();
+      // (10.293) Only the medals are written (a merge into the public card): the rest of the card is left as it
+      // is, even on a device that has not read its gacha collection yet.
+      await root.fbSetDoc(root.fbDoc(root.db, "users", id), { profileCardV1: { badges: list } }, { merge: true });
+      sent(list, id);
     } catch {
     } finally {
       busy = false;

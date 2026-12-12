@@ -71,6 +71,8 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     assert.deepEqual(await page.evaluate(() => window.Badges.shown()), [{ k: "time", t: 2 }]);
     await page.waitForFunction(() => window.__writes.some(([ref, v]) => ref === "users/bd-a" && JSON.stringify(v.profileCardV1?.badges) === JSON.stringify([{ k: "time", t: 2 }])));
     assert.equal(await page.evaluate(() => localStorage.getItem("aiglish_badges_sent_bd-a")), JSON.stringify([{ k: "time", t: 2 }]));
+    // (10.293) Only the medals are written: what is worn stays as it is (this device has not read its collection).
+    assert.deepEqual(await page.evaluate(() => Object.keys(window.__writes.filter(([ref]) => ref === "users/bd-a").pop()[1].profileCardV1)), ["badges"]);
     // Nothing more is written while nothing changes; drawing the card writes nothing.
     const writes = await page.evaluate(() => window.__writes.length);
     await page.evaluate(() => window.Badges.sync());
