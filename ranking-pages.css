@@ -1,0 +1,31 @@
+/* 10.286 ランキング as pages: one ranking a page, swiped sideways; large numerals for the top three, hairlines. */
+#view-titles .ranking-header{display:flex;align-items:center;justify-content:space-between}
+#view-titles .rk-title{margin:0;font:600 17px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;letter-spacing:.08em;color:#ece7dc}
+#rankingPodium.ranking-podium-grid{display:flex;flex-direction:column;align-items:stretch;flex:1;min-height:0}
+.rk-pages{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.rk-pages::-webkit-scrollbar{display:none}
+.rk-page{flex:0 0 100%;min-width:0;min-height:0;overflow-y:auto;scrollbar-width:none;scroll-snap-align:start;padding:2px 2px 4px;box-sizing:border-box}
+.rk-page::-webkit-scrollbar{display:none}
+.rk-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:4px 0 10px}
+.rk-head h2{margin:0;font:600 18px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;letter-spacing:.04em;color:#ece7dc;white-space:nowrap}
+.rk-sub{font:11px "Hiragino Mincho ProN","Yu Mincho",serif;color:#8b94a7;text-align:right;min-width:0}
+.rk-top,.rk-rest{list-style:none;margin:0;padding:0}
+.rk-top{border-top:1px solid rgba(236,231,220,.16);border-bottom:1px solid rgba(236,231,220,.16)}
+.rk-top li+li,.rk-rest li+li{border-top:1px solid rgba(236,231,220,.08)}
+.rk-row{display:flex;align-items:center;gap:12px;width:100%;padding:9px 2px;border:0;background:none;color:#ece7dc;text-align:left;cursor:pointer;font:inherit}
+.rk-row .podium-avatar{width:32px;height:32px;flex:none;margin:0;font-size:13px}
+.rk-p1 .rk-row .podium-avatar{width:38px;height:38px}
+.rk-n{width:24px;flex:none;text-align:center;font:400 15px/1 Georgia,"Times New Roman",serif;color:#8b94a7;font-variant-numeric:lining-nums}
+.rk-t .rk-n{font-size:22px}
+.rk-p1 .rk-n{color:#e8d6a8}.rk-p2 .rk-n{color:#c9ced6}.rk-p3 .rk-n{color:#c79a72}
+.rk-name{flex:1;min-width:0;font:600 14px "Hiragino Mincho ProN","Yu Mincho",serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-v{flex:none;font:400 15px Georgia,"Times New Roman",serif;white-space:nowrap;font-variant-numeric:lining-nums tabular-nums}
+.rk-t .rk-v{font-size:16px}
+.is-self .rk-row,.rk-own{color:#e8d6a8}
+.rk-own{margin:10px 2px 0;font:13px "Hiragino Mincho ProN","Yu Mincho",serif}
+.rk-empty{margin:24px 0;text-align:center;color:#8b94a7;font-size:13px}
+.rk-dots{flex:none;display:flex;justify-content:center;gap:8px;margin:12px 0 4px}
+.rk-dots i{width:5px;height:5px;border-radius:50%;background:#2c3550}
+.rk-dots i.on{background:#cbb27c}
+.rk-page .study-podium-card{margin:0;border:0;background:none;box-shadow:none;padding:0}
+.rk-page .study-podium-card .study-podium-heading{display:none}
