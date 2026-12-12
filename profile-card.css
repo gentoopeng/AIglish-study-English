@@ -1,0 +1,41 @@
+/* 10.285 The member card: an engraved card in the app's navy, hairlines, a serif for names and numbers. */
+.pc-card{position:relative;height:236px;border-radius:16px;overflow:hidden;isolation:isolate;background:#121a30;box-shadow:inset 0 0 0 1px rgba(203,178,124,.32);color:#ece7dc;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif}
+.pc-card::after{content:"";position:absolute;inset:5px;border-radius:12px;box-shadow:inset 0 0 0 1px rgba(203,178,124,.14);pointer-events:none;z-index:3}
+.pc-bg{position:absolute;inset:0;background:radial-gradient(1px 1px at 18% 26%,#fff9,transparent),radial-gradient(1px 1px at 66% 16%,#fff8,transparent),radial-gradient(1.4px 1.4px at 42% 58%,#fff7,transparent),radial-gradient(1px 1px at 86% 48%,#fff8,transparent),radial-gradient(1px 1px at 10% 64%,#fff6,transparent),radial-gradient(1px 1px at 55% 30%,#fff6,transparent),linear-gradient(160deg,#0a1124,#1c2546 70%,#29294a);background-size:cover;background-position:center}
+.pc-shade{position:absolute;inset:0;background:linear-gradient(rgba(8,12,24,.35),rgba(8,12,24,.05) 50%,rgba(8,12,24,.55))}
+.pc-inner{position:absolute;inset:0;z-index:2;padding:15px 16px 0;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:11px}
+.pc-head{display:flex;gap:12px;align-items:center;min-width:0}
+.pc-icon{position:relative;flex:none;width:48px;height:48px}
+.pc-icon .pc-avatar{width:48px;height:48px;margin:0;font-size:17px}
+.pc-online{position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;background:#7fc8a0;box-shadow:0 0 0 2px #0b1120;z-index:4}
+.pc-who{flex:1;min-width:0}
+.pc-name{font:600 17px/1.25 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-title{position:relative;display:inline-flex;margin-top:4px;padding:0 8px;border-radius:3px;border:1px solid rgba(203,178,124,.4);font:600 12px/1.7 "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.04em;background:rgba(8,12,24,.5);overflow:hidden}
+.pc-t-c{color:#b3b8c2}.pc-t-uc{color:#a9c2d3}.pc-t-r{color:#e8d6a8}
+.pc-t-sr{background:linear-gradient(90deg,#c9ced6,#fff 50%,#c9ced6);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:pcSheen 6s linear infinite}
+@keyframes pcSheen{to{background-position:-200% 0}}
+.pc-lv1{border-color:#9a6a44}.pc-lv2{border-color:#aab3bf}.pc-lv3{border-color:#cbb27c}
+.pc-lv4{border-color:#8e2b3a;box-shadow:0 0 0 1px rgba(201,169,97,.55)}
+.pc-lv5{border-color:transparent;background:linear-gradient(#111827,#0b1020) padding-box,linear-gradient(90deg,#ffb3c1,#ffe3a3,#bff2d0,#b9dcff,#dcc6ff,#ffb3c1) border-box;background-size:auto,300% 100%;animation:pcLv5 6s linear infinite}
+@keyframes pcLv5{to{background-position:0 0,300% 0}}
+.pc-lv3::after,.pc-lv4::after,.pc-lv5::after{content:"";position:absolute;top:0;bottom:0;width:30%;left:-40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.3),transparent);animation:pcSweep 6s ease-in-out infinite}
+@keyframes pcSweep{0%{left:-40%}35%,100%{left:120%}}
+.pc-place{margin-left:auto;align-self:flex-start;text-align:right;line-height:1;white-space:nowrap;font:11px "Hiragino Mincho ProN","Yu Mincho",serif;color:#8b94a7}
+.pc-place b{display:block;font:400 18px/1.1 Georgia,"Times New Roman",serif;color:#ece7dc;margin-top:3px}
+.pc-place b small{font:12px "Hiragino Mincho ProN",serif;color:#8b94a7;margin-left:1px}
+.pc-stats{display:grid;grid-template-columns:repeat(var(--pc-cols,5),minmax(0,1fr));border-top:1px solid rgba(236,231,220,.14);border-bottom:1px solid rgba(236,231,220,.14);padding:6px 0}
+.pc-stat{text-align:center;min-width:0}
+.pc-stat+.pc-stat{border-left:1px solid rgba(236,231,220,.1)}
+.pc-stat-label{display:block;font:10px "Hiragino Mincho ProN","Yu Mincho",serif;color:#8b94a7;letter-spacing:.06em}
+.pc-stat b{font:400 15px/1.3 Georgia,"Times New Roman",serif;white-space:nowrap;font-variant-numeric:lining-nums tabular-nums}
+.pc-stat b small{font:10px "Hiragino Mincho ProN",serif;color:#8b94a7;margin-left:1px}
+.pc-foot{position:relative;display:flex;align-items:center;gap:8px;padding-left:94px;padding-bottom:14px;min-width:0}
+.pc-tangon{position:absolute;left:0;bottom:10px;width:88px;height:auto}
+.pc-tangon[data-pose="asleep"]{width:104px;left:-6px;bottom:6px}
+.pc-tangon[data-pose="talk"]{width:80px;left:4px}
+.pc-bubble{flex:1;min-width:0;font:12px/1.5 "Hiragino Mincho ProN","Yu Mincho",serif;color:#ddd6c8;padding:2px 0 2px 10px;border-left:1px solid rgba(203,178,124,.5)}
+.pc-bubble small{display:block;font-size:10px;color:#cbb27c;letter-spacing:.06em}
+.pc-badges{display:flex;gap:2px;flex:none}
+.pc-badges>*{width:32px;height:35px}
+@media (prefers-reduced-motion:reduce){.pc-card *{animation:none!important}}
+html[data-motion="off"] .pc-card *{animation:none!important}

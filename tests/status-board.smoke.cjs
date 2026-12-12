@@ -29,7 +29,11 @@ const { chromium } = require("playwright"),
     assert.equal(await page.locator("#appMainBottomNavBar .nav-item").first().getAttribute("id"), "nav-status");
     assert.ok(await page.locator("#view-status").evaluate((v) => v.classList.contains("active")));
     await page.locator("#statusBoard .sb-hero").waitFor();
-    assert.match(await page.locator("#statusBoard .sb-hero").innerText(), /GUEST PLAYER[\s\S]*RANK[\s\S]*次の「木」まで あと10分/);
+    assert.match(await page.locator("#statusBoard .sb-hero").innerText(), /ゲストプレイヤー[\s\S]*今日[\s\S]*連続[\s\S]*合計[\s\S]*ポイント[\s\S]*タンゴン[\s\S]*RANK[\s\S]*次の「木」まで あと10分/);
+    // (10.285) The member card: the stats row, Tangon (a picture of the moment) and his word.
+    assert.equal(await page.locator("#statusBoard .pc-card .pc-stat").count(), 4, "today, streak, total, points (no collection yet)");
+    assert.match(await page.locator("#statusBoard .pc-tangon").getAttribute("src"), /^assets\/tangon\/[a-z]+\.webp$/);
+    assert.ok((await page.locator("#statusBoard .pc-say").textContent()).length > 0);
     // With data: two hours today, a streak of three days, points with a trend, three books.
     await page.evaluate(() => {
       const key = (t) => {
@@ -133,7 +137,7 @@ const { chromium } = require("playwright"),
     await page.waitForTimeout(1500);
     const rest = await page.evaluate(() => {
       const css = (s) => getComputedStyle(document.querySelector(s));
-      return { hero: css("#statusBoard .sb-hero").opacity, card: css("#statusBoard .sb-mastery").opacity, orbit: css("#statusBoard .sb-avatar-orbit").animationName, bar: css("#statusBoard .sb-bar i").transform };
+      return { hero: css("#statusBoard .sb-hero").opacity, card: css("#statusBoard .sb-mastery").opacity, orbit: document.querySelector("#statusBoard .sb-avatar-orbit") ? css("#statusBoard .sb-avatar-orbit").animationName : "none", bar: css("#statusBoard .sb-bar i").transform };
     });
     assert.deepEqual([rest.hero, rest.card, rest.orbit], ["1", "1", "none"]);
     assert.notEqual(rest.bar, "matrix(1, 0, 0, 0, 0, 0)", "bars are grown");
