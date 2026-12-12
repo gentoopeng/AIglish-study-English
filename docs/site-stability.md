@@ -6722,3 +6722,14 @@ Change:
 
 Tests:
 - `tests/ranking-pages.smoke.cjs`：コレクションのページ、総合の点（コレクション込み）、読み込みの模擬は入れ子のフィールド（`profileCardV1.n`）も返す。
+
+## 10.293.00.00 — Codex の指摘（10.291）：バッジだけを書く
+
+What could happen:
+- まだガチャのコレクションを読んでいない端末（新しい端末など）でバッジが変わると、公開カードを空の写しから書き直して、ほかの人に見える称号・背景・エフェクト・集めた数が消えることがあった。
+
+Fix:
+- badges.js `sync`：公開カードのうちバッジ（`profileCardV1.badges`）だけを merge で書く。ほかの欄はそのまま。書けたら「書いた中身」を端末に残す。
+
+Tests:
+- `tests/badges.smoke.cjs`：バッジの書き込みは `badges` だけ。
