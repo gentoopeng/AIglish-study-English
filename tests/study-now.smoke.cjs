@@ -25,7 +25,7 @@ const { chromium } = require("playwright"),
     assert.equal(await page.locator("#studyLiveTime").count(), 0);
     assert.equal(await page.locator("#view-study .study-now-card").count(), 1);
     assert.equal(await page.locator("#view-study .card:has(#studyCalendar) #studyStatWeek").count(), 1, "the week stats are under the calendar");
-    assert.equal(await page.evaluate(() => window.__refreshes), 1, "opening the tab asks for a fresh look");
+    assert.equal(await page.evaluate(() => window.__refreshes), 0, "opening the tab reads nothing (the bar looks every 3 minutes)");
     // A guest is not in the list; nobody studying: it says so.
     assert.match(await page.locator("#studyNowList").innerText(), /いま勉強中の人はいません/);
     // The studying bar's list arrives: each person with the pencil Tangon and today's time.
@@ -49,7 +49,7 @@ const { chromium } = require("playwright"),
     // No sideways scroll of the page on a phone.
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.deepEqual(errors, []);
-    console.log("PASS: いま勉強中 replaces today's clock: the studying bar's list with Tangon and today's time, you first while counting, an empty state, a fresh look on opening; week stats under the calendar");
+    console.log("PASS: いま勉強中 replaces today's clock: the studying bar's list with Tangon and today's time, you first while counting, an empty state, no read on opening; week stats under the calendar");
   } finally {
     await browser.close();
   }

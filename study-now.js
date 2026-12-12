@@ -59,12 +59,11 @@
     last = Array.isArray(event.detail) ? event.detail : [];
     render();
   });
-  // Opening the tab draws what is known, then asks for a fresh look (the 3-minute limit still holds).
+  // Opening the tab draws what is known (no reading: the bar looks again every 3 minutes by itself).
   root.onTabChange?.((tab) => {
     if (tab !== "study") return;
     last = root.StudyingNow?.list?.() || last;
     render();
-    root.StudyingNow?.refresh?.();
   });
   root.StudyNow = Object.freeze({ render });
 })(window);
