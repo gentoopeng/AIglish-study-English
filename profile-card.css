@@ -48,3 +48,5 @@ html[data-motion="off"] .pc-card *{animation:none!important}
 .pc-card.has-bg .pc-bg,.pc-card.has-bg .pc-shade{display:none}
 .pc-setmark{display:inline-block;margin-left:6px;vertical-align:middle;padding:0 6px;border:1px solid rgba(201,169,97,.55);border-radius:99px;background:rgba(15,23,42,.6);color:#cbb27c;font:10px/1.6 "Hiragino Mincho ProN","Yu Mincho",serif;white-space:nowrap;pointer-events:none}
 .people-detail-person .people-card{align-self:stretch;width:100%;flex:none;text-align:left}
+/* (10.300) While another player's profile loads (or cannot be read): their own name and a note. */
+.people-detail-note{margin:0;font:11px/1.6 "Hiragino Mincho ProN","Yu Mincho",serif;color:var(--text-sub,#9aa3b2)}
