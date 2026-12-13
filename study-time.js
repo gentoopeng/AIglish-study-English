@@ -231,7 +231,7 @@
         if(!top.length){const hint=document.createElement('p');hint.className='study-podium-empty';hint.textContent='今日5分以上勉強したユーザーが、ここに登場します。';container.append(hint);return;}
         const podium=document.createElement('div');podium.className='study-podium';
         [1,0,2].forEach(index=>{const record=top[index],place=index+1;const column=document.createElement(record?'button':'div');column.className='study-podium-place place-'+place+(record&&record.self?' is-self':'')+(mounted?' podium-mounted':'');if(!record){column.classList.add('is-empty');column.setAttribute('aria-hidden','true');podium.append(column);return;}
-            column.type='button';column.setAttribute('aria-label',place+'位 '+record.name+'の今日の学習記録');column.onclick=()=>{if(window.RankingVisuals)window.RankingVisuals.detailStudy(record,place);};
+            column.type='button';column.setAttribute('aria-label',place+'位 '+record.name+'のプロフィール');column.onclick=()=>{if(window.RankingVisuals)window.RankingVisuals.detailStudy(record,place);};
             const name=document.createElement('span');name.className='study-podium-name';if(window.RankingVisuals)window.RankingVisuals.name(name,record.name,record.appearance);else name.textContent=record.name;
             const time=document.createElement('strong');time.textContent=format(record.seconds*1000);
             const step=document.createElement('div');step.className='study-podium-step';step.textContent=String(place);if(window.RankingVisuals)column.append(window.RankingVisuals.avatar(record.avatar,record.name,record.appearance));column.append(name,time,step);podium.append(column);
@@ -240,6 +240,8 @@
     // (10.295) No refresh button: opening the ranking fetches today's podium by itself,
     // unless it was fetched seconds ago (same day).
     function autoRanking(){if(rankingDay===dateKey(Date.now())&&Date.now()-rankingLoadedAt<20000){renderRanking();return;}refreshRanking(true);}
+    // (10.303) While the ranking stays open, today's podium re-reads once a minute too.
+    setInterval(()=>{if(currentActiveTabId==='titles'&&document.visibilityState==='visible'&&rankingLoadedAt&&Date.now()-rankingLoadedAt>=60000)refreshRanking(true);},15000);
     async function refreshRanking(force=false) {
         ensureUser();if(!force){renderRanking();return;}if(rankingLoading||!user||currentActiveTabId!=='titles'||document.visibilityState!=='visible')return;
         const owner=user,controller=new AbortController(),request={owner,controller};rankingRequest=request;rankingLoading=true;const message=document.getElementById('studyRankingMessage');message.textContent='';const timeout=setTimeout(()=>controller.abort('timeout'),15000);

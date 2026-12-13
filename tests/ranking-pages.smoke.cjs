@@ -37,7 +37,7 @@ const { chromium } = require("playwright"),
     await page.goto(process.env.APP_URL || "http://127.0.0.1:8000");
     await page.getByRole("button", { name: "ゲストで試す" }).click();
     await page.waitForFunction(() => window.__learningBootReady === true && window.RankingPages);
-    await page.evaluate(() => {
+    await page.evaluate((docs) => {
       myId = "me";
       myName = "わたし";
       localStorage.setItem("core_v4_study_points_me", JSON.stringify({ balance: 1200, revision: 1, publishedRevision: 1 }));
@@ -45,8 +45,12 @@ const { chromium } = require("playwright"),
       window.db = { app: { options: { projectId: "ranking-test" } } };
       window.fbDoc = (_, ...p) => p.join("/");
       window.fbRunTransaction = () => new Promise(() => {});
-      window.fbGetDoc = () => new Promise(() => {});
-    });
+      // (10.303) A tap opens the profile card, which reads the latest document.
+      window.fbGetDoc = async (ref) => {
+        const doc = docs[String(ref).split("/").pop()];
+        return { exists: () => !!doc, data: () => doc };
+      };
+    }, Object.fromEntries(rows.map((r) => [r.id, { ...r.data, earnedPoints: 12345 }])));
     await page.locator("#nav-titles").click();
     // The pages, the podium first.
     assert.deepEqual(await page.locator(".rk-page").evaluateAll((s) => s.map((x) => x.dataset.rkPage)), ["today", "overall", "time", "points", "casino", "collection", "tap"]);
@@ -87,24 +91,29 @@ const { chromium } = require("playwright"),
       });
       assert.deepEqual(fit, { one: true, page: true, stage: true }, JSON.stringify(viewport));
     }
-    // A tap shows the details.
+    // (10.303) A tap shows the profile card (the old 学習記録 dialog is gone), with the
+    // place line and the lifetime points the card does not show.
     await page.getByRole("button", { name: "合計勉強時間 1位 エーの詳細" }).click();
-    await page.locator("dialog[open] .ranking-detail").waitFor();
+    await page.locator("dialog[open] .pc-card").waitFor();
+    const studyDetail = await page.locator("dialog[open]").innerText();
+    assert.match(studyDetail, /合計勉強時間 · 1位/);
+    assert.match(studyDetail, /総獲得ポイント/);
+    assert.match(studyDetail, /12,345pt/);
+    assert.doesNotMatch(studyDetail, /学習記録/);
     await page.getByRole("button", { name: "閉じる", exact: true }).click();
-    // (10.289) カジノ and 連打の最高 show casino records, not study records.
+    // カジノ and 連打の最高 show the card too, with the casino records under it.
     await page.evaluate(() => window.RankingPages.show("casino"));
     await page.locator('[data-rk-page="casino"] .rk-row').first().click();
-    await page.locator("dialog[open] .ranking-detail").waitFor();
+    await page.locator("dialog[open] .pc-card").waitFor();
     const casinoDetail = await page.locator("dialog[open]").innerText();
-    assert.match(casinoDetail, /カジノの記録/);
+    assert.match(casinoDetail, /カジノ · 1位/);
     assert.match(casinoDetail, /カジノ全体の増減/);
     assert.doesNotMatch(casinoDetail, /合計勉強時間/);
     await page.getByRole("button", { name: "閉じる", exact: true }).click();
     await page.evaluate(() => window.RankingPages.show("tap"));
     await page.locator('[data-rk-page="tap"] .rk-row').first().click();
-    await page.locator("dialog[open] .ranking-detail").waitFor();
+    await page.locator("dialog[open] .pc-card").waitFor();
     const tapDetail = await page.locator("dialog[open]").innerText();
-    assert.match(tapDetail, /カジノの記録/);
     assert.match(tapDetail, /連打の最高 · 1位/);
     await page.getByRole("button", { name: "閉じる", exact: true }).click();
     // The member card gets its 総合 place.

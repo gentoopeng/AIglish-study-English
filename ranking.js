@@ -124,23 +124,24 @@
     const cloudCounts=new Map();
     function cloudCollection(){return cloudCounts.get(user)||0;}
     function self(){window.syncRankingMetrics();return row(user,{playerName:myName,avatar:localStorage.getItem('core_v4_user_avatar_'+user)||'',userStats,profileCustomizationJson:localStorage.getItem('core_v4_profile_customization_'+user),learningRankingV2Json:JSON.stringify(record),studyPoints:window.StudyPoints?.balance()||0,earnedPoints:window.StudyPoints?.earned?.()??undefined,casinoStatsV1:window.Poker?.casinoStats?.(user),profileCardV1:{n:Math.max(window.Bag?.mine?.()?.collection||0,cloudCollection())}});}
-    function deadline(promise,ms=15000){let timer;return Promise.race([promise,new Promise((_,reject)=>timer=setTimeout(()=>reject(Error('通信が完了しませんでした')),ms))]).finally(()=>clearTimeout(timer));}
-    async function detail(entry,rank,context){
-        const account=owner(),dialog=showDetail(entry,rank,context);
-        try{if(window.db&&window.fbGetDoc){const snap=await deadline(window.fbGetDoc(window.fbDoc(window.db,'users',entry.id)),5000);if(owner()!==account||!dialog.isConnected)return;if(snap.exists()){const latest=row(entry.id,snap.data());showDetail(entry.id===account?self():latest,rank,context,dialog);}}}catch(error){console.warn('詳細は取得済みの記録を表示しています',error);}
-        return dialog;
-    }
-    function showDetail(entry,rank,context,existing){
-        // (10.289) The ranking pages' カジノ (every game's total) and 連打の最高 (すごろくビンゴ's record) show casino records too.
+    // (10.303) Tapping a person in any ranking opens the same profile card as the user
+    // list (people.js), not the old 学習記録 dialog. The place line and the casino
+    // records (which the card does not show) ride along; 総獲得ポイント・理解度・
+    // フラッシュ are in the profile's own list, and what the card shows is not repeated.
+    // The profile always reads the latest document, so the numbers are not the
+    // ranking row's copy.
+    function detail(entry,rank,context){
         const allCasino=context==='カジノ'&&!!window.CasinoStats,tapKey=context==='連打の最高'&&casinoKeys().includes('sugoroku:t')?'sugoroku:t':null;
         const casinoKey=tapKey||casinoKeys().find(key=>window.CasinoStats.label(key)===context),detailKey=casinoKey||Object.keys(labels).find(key=>labels[key]===context)||'time';
-        const dialog=existing||window.openLibraryDialog(casinoKey||allCasino?'カジノの記録':'学習記録','<div class="ranking-detail"><div class="ranking-detail-person"></div><p class="ranking-detail-place"></p><dl></dl></div><div class="library-editor-actions"><button type="button" data-library-close>閉じる</button></div>');
-        dialog.querySelector('.library-editor-eyebrow').textContent='';
-        const person=dialog.querySelector('.ranking-detail-person'),heading=document.createElement('h3');person.replaceChildren();dialog.querySelector('dl').replaceChildren();name(heading,entry.name,entry.appearance);person.append(window.RankingVisuals.avatar(entry.avatar,entry.name,entry.appearance),heading);dialog.querySelector('.ranking-detail-place').textContent=(context||labels[detailKey])+' · '+(rank?rank+'位':allCasino?'記録なし':hasRecord(entry,detailKey)?'順位未取得':'未計測');
-        if(allCasino){const net=window.RankingPages?.casinoNet?.(entry),rows=[['カジノ全体の増減',net==null?'—':(net>0?'+':net<0?'−':'')+Math.abs(net).toLocaleString('ja-JP')+'pt']].concat(casinoKeys().filter(key=>key.endsWith(':n')).map(key=>[labelOf(key),value(entry,key)]));rows.forEach(([t,v])=>{const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=t;dd.textContent=v;dialog.querySelector('dl').append(dt,dd);});return dialog;}
-        (casinoKey?casinoKeys().filter(key=>key.split(':')[0]===casinoKey.split(':')[0]):Object.keys(labels)).forEach(key=>{const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=casinoKey?metricTitle(key):labels[key];dd.textContent=value(entry,key);dialog.querySelector('dl').append(dt,dd);});return dialog;
+        const placeText=(context||labels[detailKey])+' · '+(rank?rank+'位':allCasino?'記録なし':hasRecord(entry,detailKey)?'順位未取得':'未計測');
+        let rows=[];
+        if(allCasino){const net=window.RankingPages?.casinoNet?.(entry);rows=[['カジノ全体の増減',net==null?'—':(net>0?'+':net<0?'−':'')+Math.abs(net).toLocaleString('ja-JP')+'pt']].concat(casinoKeys().filter(key=>key.endsWith(':n')).map(key=>[labelOf(key),value(entry,key)]));}
+        else if(casinoKey){rows=casinoKeys().filter(key=>key.split(':')[0]===casinoKey.split(':')[0]).map(key=>[metricTitle(key),value(entry,key)]);}
+        return window.People?.open(entry.id,{profile:true,name:entry.name,avatar:entry.avatar,placeText,rows});
     }
-    window.RankingVisuals.detailStudy=function(entry,rank){const known=row(entry.id,{playerName:entry.name,avatar:entry.avatar,userStats:entry.getStats?entry.getStats():{},profileCustomizationJson:entry.appearance});showDetail(known,rank,'今日の勉強時間');const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent='今日の勉強時間';dd.textContent=duration(entry.seconds);const dl=document.querySelector('.ranking-detail dl');dl.prepend(dt,dd);};
+    window.RankingVisuals.detailStudy=function(entry,rank){
+        return window.People?.open(entry.id,{profile:true,name:entry.name,avatar:entry.avatar,placeText:'今日の勉強時間 · '+(rank?rank+'位':'未計測')});
+    };
     const podiumShapes=new WeakMap();
     function sameShape(left,right){return !!left&&left.length===right.length&&left.every((row,i)=>row.length===right[i].length&&row.every((value,j)=>value===right[i][j]));}
     function render(){
@@ -215,6 +216,9 @@
     // (10.295) No refresh button: opening the tab (or switching the ranking) fetches by itself,
     // unless what is shown was fetched seconds ago.
     function auto(){selectCache();if(cacheReady&&Date.now()-cacheAt<20000){render();return;}refresh(true);}
+    // (10.303) While the ranking stays open, other players' records keep arriving:
+    // re-read once a minute instead of showing the copy from when the tab was opened.
+    setInterval(()=>{selectCache();if(typeof currentActiveTabId!=='undefined'&&currentActiveTabId==='titles'&&document.visibilityState==='visible'&&cacheReady&&Date.now()-cacheAt>=60000)refresh(true);},15000);
     document.querySelectorAll('[data-rank-mode]').forEach(button=>button.onclick=()=>{inflight?.controller.abort();rankMode=button.dataset.rankMode;selectCache();document.querySelectorAll('[data-rank-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.rankMode===rankMode)));render();auto();});
     document.querySelectorAll('[data-casino-game]').forEach(chip=>chip.onclick=()=>{casinoGame=chip.dataset.casinoGame;render();});
     window.onTabChange(tab=>{if(tab==='titles'){render();auto();}else if(tab==='vocab'){ensure();scanCurrent();persist();}});

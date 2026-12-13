@@ -52,6 +52,8 @@ html[data-motion="off"] .pc-card *{animation:none!important}
 .people-detail-person .people-card{align-self:stretch;width:100%;flex:none;text-align:left}
 /* (10.300) While another player's profile loads (or cannot be read): their own name and a note. */
 .people-detail-note{margin:0;font:11px/1.6 "Hiragino Mincho ProN","Yu Mincho",serif;color:var(--text-sub,#9aa3b2)}
+/* (10.303) The ranking place line under the card (合計勉強時間 · 3位). */
+.people-detail-place{margin:0;font:12px/1.6 "Hiragino Mincho ProN","Yu Mincho",serif;color:#d9c591}
 /* Narrow phones: the same card, a step smaller so nothing is squeezed out. */
 @media (max-width:360px){
 .pc-card{height:264px;border-radius:18px}
