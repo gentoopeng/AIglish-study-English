@@ -186,6 +186,35 @@
   }
   const stakedOn = (day, days = stakedDays()) => days[day] || 0;
   const stakedToday = () => stakedOn(studyDay());
+  // (10.302) Forgiven excess: for a while (10.298) gacha pulls were also recorded as bets, and a
+  // pull was allowed past what was left, so the day's record can exceed the day's allowance.
+  // That excess is a debt the player can never study off (studying only cancels it), so the
+  // first time it is seen it is recorded here and taken off the record: the amount left goes
+  // back to 0 and grows again with study. The record itself (and its cloud copy) is not
+  // rewritten; the offset travels with it, so another device takes off the same amount.
+  const offsetName = () => "aiglish_casino_staked_offset_" + uid();
+  function stakedOffsets() {
+    const offsets = {};
+    try {
+      const saved = JSON.parse(localStorage.getItem(offsetName()) || "null");
+      const days = saved && typeof saved === "object" ? saved.days : null;
+      if (days && typeof days === "object") for (const [day, amount] of Object.entries(days)) offsets[day] = Math.max(0, Number(amount) || 0);
+    } catch {}
+    return offsets;
+  }
+  function saveOffsets(offsets) {
+    try {
+      const kept = Object.keys(offsets).sort().slice(-(REPLAY_DAYS + 1));
+      localStorage.setItem(offsetName(), JSON.stringify({ days: Object.fromEntries(kept.map((d) => [d, offsets[d]])) }));
+    } catch {}
+  }
+  // What was bet, with any forgiven excess taken off.
+  function effectiveBets(bets = stakedDays()) {
+    const offsets = stakedOffsets(),
+      out = {};
+    for (const [day, amount] of Object.entries(bets)) out[day] = Math.max(0, amount - (offsets[day] || 0));
+    return out;
+  }
   function saveStaked(days) {
     try {
       const kept = Object.keys(days).sort().slice(-(REPLAY_DAYS + 1));
@@ -222,8 +251,13 @@
       } catch {}
       const fresh = [data.all, data.players?.[uid()]].filter((e) => e && Number.isFinite(e.at) && e.at > seen && typeof e.day === "string");
       if (!fresh.length) return;
-      const days = stakedDays();
-      for (const e of fresh) delete days[e.day];
+      const days = stakedDays(),
+        offsets = stakedOffsets();
+      for (const e of fresh) {
+        delete days[e.day];
+        delete offsets[e.day];
+      }
+      saveOffsets(offsets);
       saveStaked(days);
       publishStaked(true);
       try {
@@ -258,8 +292,9 @@
     const write = window.fbSetDocWithRetry || window.fbSetDoc;
     if (!write) return;
     const days = stakedDays(),
+      offsets = stakedOffsets(),
       seen = resetSeen(),
-      json = JSON.stringify({ days, resetMark: seen });
+      json = JSON.stringify({ days, offsets, resetMark: seen });
     if (!force && json === stakedPublishedJson) return;
     if (!force && Date.now() - stakedLastPublish < 15000) {
       queueStakedPublish();
@@ -267,7 +302,7 @@
     }
     stakedLastPublish = Date.now();
     try {
-      await write(window.fbDoc(window.db, "users", uid()), { casinoStakedJson: JSON.stringify({ days, at: Date.now(), resetMark: seen }) }, { merge: true });
+      await write(window.fbDoc(window.db, "users", uid()), { casinoStakedJson: JSON.stringify({ days, offsets, at: Date.now(), resetMark: seen }) }, { merge: true });
       stakedPublishedJson = json;
     } catch {}
   }
@@ -288,7 +323,7 @@
       if (!raw) {
         stakedSynced = true;
         // (10.255) Nothing in the cloud and nothing staked here: nothing to write.
-        if (!Object.keys(stakedDays()).length) stakedPublishedJson = JSON.stringify({ days: stakedDays(), resetMark: resetSeen() });
+        if (!Object.keys(stakedDays()).length) stakedPublishedJson = JSON.stringify({ days: stakedDays(), offsets: stakedOffsets(), resetMark: resetSeen() });
         else publishStaked(true);
         return;
       }
@@ -306,7 +341,16 @@
               changed = true;
             }
           }
+          const offsets = stakedOffsets();
+          for (const [day, amount] of Object.entries(cloud.offsets || {})) {
+            const value = Math.max(0, Number(amount) || 0);
+            if (value > (offsets[day] || 0)) {
+              offsets[day] = value;
+              changed = true;
+            }
+          }
           if (changed) {
+            saveOffsets(offsets);
             saveStaked(days);
             refresh();
           }
@@ -349,7 +393,11 @@
     return Math.floor(Object.entries(left).reduce((sum, [origin, own]) => sum + own * carryWeight(-Number(origin)), 0) + 1e-9);
   }
   // The part of that which today has not used yet (it is used first).
-  const carriedLeft = () => (real() ? Math.max(0, carriedInto() - stakedToday()) : 0);
+  const carriedLeft = () => {
+    if (!real()) return 0;
+    const bets = effectiveBets();
+    return Math.max(0, carriedInto(studyDays(), bets) - (bets[studyDay()] || 0));
+  };
   // What can still be bet today (Infinity on practice chips).
   const allowance = () => {
     // (10.255) The bets made on other devices are read once the casino is opened: the header's 「賭け あと○pt」, shown
@@ -357,8 +405,18 @@
     if (typeof currentActiveTabId === "undefined" || currentActiveTabId === "casino") syncStaked();
     if (!real()) return Infinity;
     const days = studyDays(),
-      bets = stakedDays();
-    return Math.max(0, carriedInto(days, bets) + studyAllowance(studyDay(), days) - stakedOn(studyDay(), bets));
+      bets = effectiveBets(),
+      left = carriedInto(days, bets) + studyAllowance(studyDay(), days) - (bets[studyDay()] || 0);
+    if (left < 0) {
+      // More was recorded as bet today than today ever allowed (see stakedOffsets): forgive
+      // the excess once, so studying makes the amount left grow again from 0.
+      const offsets = stakedOffsets();
+      offsets[studyDay()] = (offsets[studyDay()] || 0) - left;
+      saveOffsets(offsets);
+      queueStakedPublish();
+      return 0;
+    }
+    return left;
   };
   // What a bet may be now: the balance, and on points no more than today's allowance.
   const stakeRoom = () => Math.min(balance(), allowance());
