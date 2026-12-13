@@ -6844,3 +6844,21 @@ Tests:
 - 専用ハーネス（Playwright、モックのみ・本番Firestoreは読んでいない）：今日30分勉強（賭け残り1,800pt）・所持1,500ptで10連を引き、1枚目は演出中のタップで開いて止まり、2秒待っても進まず、タップで次へ。2〜10枚目も開いたあと待っても進まず、タップで進んで最後に10枚一覧。ヘッダーは所持1,500→500pt、「賭け あと1,800pt」→「賭け あと800pt」に同期して減った。ステータスのタンゴン表示もスクリーンショットで確認。
 - スモーク：全177本を6本並行で実行し164 pass、落ちた13本（app-motion・daifugo・daifugo-rules・daily-ranking-loading・duel-network・flashcard-animation・gacha・group-chat-retention・learning-sync-budget・textbook-files・vocab-master-recovery・warmup-flick・word-duel）は1本ずつ再実行して全部通過（並行時の負荷・daifugo系は240秒制限超過）。gacha は10連タップ送り・自動で進まない・ヘッダー同期の確認に書き換え済み。casino・casino-carryover・status-board・badges も通過。
 - 未確認（実機のみ）：iPhoneでのタンゴンの往復の繋ぎ目の見え方、10連のタップ操作感、ヘッダーの減り方。
+
+## 10.299.00.00 (2026-12-13) 公開：メンテナンス画面を外した
+
+User report:
+- 改築が終わったので公開してほしい（メンテナンス画面を外して出荷、と明示指示）。
+
+Cause:
+- 10.283で入れたメンテナンス画面（maintenance.js）が ON のままで、管理パスワードを通した端末以外はアプリを使えなかった。
+
+Change:
+- maintenance.js を削除し、index.html の読み込みタグも外した。管理パスワード入場の仕組みも一緒に消えた（window.Maintenance を読むコードは他に無かった）。tests/maintenance.smoke.cjs も削除。
+- 単語帳・ワーク等のデータ、友達機能のデータ／保存経路は無変更。
+
+Tests:
+- ユニット：`node --test tests/*.test.cjs` 549 pass / 0 fail（ベースラインと同じ）。
+- 専用ハーネス（Playwright、モックのみ・本番Firestoreは読んでいない）：パスワード入力なしでゲスト入場から通常UI（ステータス）まで起動。#maintenanceScreen なし、window.Maintenance なし、maintenance.js のリクエストなし。旧仕様で強制表示になる ?maintenance=1 を付けても画面は出ない。スクリーンショットで目視確認。
+- スモーク：全176本（maintenance削除で177→176）を6本並行で実行し164 pass、落ちた12本は1本ずつ再実行して11本通過。app-motion だけ単独でも落ちる（CPUを40倍遅くしたときの自動calm判定が発動しない）が、変更前の10.298のコードでも同じ箇所で3回連続落ちることを確認済みで、今回の変更とは無関係。
+- 未確認（実機のみ）：iPhoneでメンテナンス画面が出ずにそのまま入れること。
