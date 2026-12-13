@@ -84,12 +84,22 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     await screen.waitFor();
     assert.match(await screen.locator(".gs-bal").innerText(), /1,500 pt/);
     await screen.locator('.gs-ctl [data-n="10"]').click();
-    // (10.297) The cards turn over one by one first; a tap moves to the next, スキップ to the grid.
+    // (10.297) The cards turn over one by one first. (10.298) They no longer move on by
+    // themselves: the card opens, then waits for a tap; a tap during the build-up opens it
+    // at once. スキップ jumps to the grid.
     await screen.locator(".gs-progress").waitFor();
     assert.equal(await screen.locator(".gs-progress").innerText(), "1 / 10");
     await screen.locator(".gs-seq").waitFor();
+    await page.waitForTimeout(1800); // longer than the old auto-advance ever took
+    assert.equal(await screen.locator(".gs-progress").innerText(), "1 / 10", "no auto-advance");
+    assert.equal(await screen.locator(".gs-seq.is-open").count(), 1, "the card opened and waits");
     await screen.locator(".gs-tap").click();
+    assert.equal(await screen.locator(".gs-progress").innerText(), "2 / 10", "a tap moves to the next card");
+    await screen.locator(".gs-tap").click(); // during the build-up: opens this card, stays on it
     assert.equal(await screen.locator(".gs-progress").innerText(), "2 / 10");
+    assert.equal(await screen.locator(".gs-seq.is-open").count(), 1, "the tap opened the card");
+    await screen.locator(".gs-tap").click();
+    assert.equal(await screen.locator(".gs-progress").innerText(), "3 / 10");
     await screen.locator(".gs-skip").click();
     await screen.locator(".gs-grid .gs-flip").nth(9).waitFor();
     await screen.locator(".gs-after").waitFor();
@@ -113,6 +123,12 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     assert.equal(owned + dups, 10, "new ones are owned, the rest are カケラ");
     assert.equal(Object.values(c.shards).reduce((a, b) => a + b, 0), dups);
     assert.equal(await page.evaluate(() => window.StudyPoints.balance()), 500, "this device has the new balance");
+    // (10.298) The header follows at once, and the pull uses up today's betting allowance
+    // like a bet does, so 「賭け あと○pt」 falls in step with the balance.
+    assert.equal(await page.locator("#headerStudyPoints").innerText(), "500pt", "the header balance fell with the pull");
+    const staked = await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_casino_staked_gacha-a") || "{}").days || {});
+    assert.equal(Object.values(staked).reduce((a, b) => a + b, 0), 1000, "the pull counts against today's allowance");
+    assert.match(await page.locator("#headerBettable").innerText(), /^賭け あと[\d,]+pt$/);
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_collection_gacha-a")).revision), 1);
 
     // Too few points in the cloud (this device thinks there are more): refused, nothing taken.

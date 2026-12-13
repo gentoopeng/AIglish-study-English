@@ -164,6 +164,8 @@ html[data-motion="off"] .gacha-screen *{animation:none!important;transition:none
 @keyframes gs-flash{from{opacity:0}18%{opacity:1}to{opacity:0}}
 /* a 10-pull, one card at a time: how far along, a tap to move on, the card leaving */
 .gs-progress{position:absolute;left:0;right:0;top:calc(58px + env(safe-area-inset-top));text-align:center;font:600 13px Georgia,serif;letter-spacing:.24em;color:#cbb27c;pointer-events:none}
+/* (10.298) a 10-pull waits for a tap: say so, under the card */
+.gs-taphint{position:absolute;left:0;right:0;top:calc(50% + 76px);text-align:center;font:12px "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.14em;color:#8b94a7;pointer-events:none}
 .gs-tap{position:absolute;inset:0;z-index:4;pointer-events:auto;cursor:pointer}
 .gs-seq{pointer-events:none}
 .gs-flip.gs-leave{animation:gs-leave .26s ease-in forwards}

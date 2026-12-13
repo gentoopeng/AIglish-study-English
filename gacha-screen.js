@@ -202,6 +202,11 @@
           try {
             root.StudyPoints?.restore?.({ balance: result.wallet.balance, revision: result.wallet.revision, publishedRevision: result.wallet.revision });
           } catch {}
+          // (10.298) A pull uses up today's betting allowance, just as a bet does, so the
+          // header's 「賭け あと○pt」 falls in step with the balance (addStaked repaints it).
+          try {
+            root.Casino?.addStaked?.(M.COST[job.n]);
+          } catch {}
         } else if (result.again) {
           // A pull that had gone through before: this device learns the balance from the cloud.
           try {
@@ -480,15 +485,18 @@
       return;
     }
     // (10.297) A 10-pull turns the cards over one by one, big, each with its own staging, and
-    // ends with the ten in a grid. Tapping moves to the next card; スキップ jumps to the grid.
+    // ends with the ten in a grid. (10.298) It no longer moves on by itself: a tap during the
+    // build-up opens the card at once, the next tap moves to the next card (the tenth to the
+    // grid). スキップ still jumps straight to the grid.
     if (mode === "off") return showGrid(result, items, mode);
     skip(() => showGrid(result, items, mode));
     dlg.classList.add("is-revealing");
     const t = mode === "calm" ? 0.55 : 1;
     const prog = node("div", "gs-progress");
+    const hint = node("div", "gs-taphint", "タップで次へ");
     const tap = node("div", "gs-tap");
     tap.setAttribute("aria-hidden", "true");
-    rv.append(prog, tap);
+    rv.append(prog, hint, tap);
     let i = 0,
       advance = null;
     tap.onclick = () => advance?.();
@@ -501,14 +509,19 @@
       const f = flip(it, result.dup[i], result.tickets[i], "gs-seq");
       rv.insertBefore(f, tap);
       buildUp(rv, f, it, plan, mode, t);
-      later(() => openCard(rv, f, it, mode), plan.open * t);
-      later(() => f.classList.add("gs-leave"), (plan.open + plan.hold) * t);
-      advance = () => {
+      let opened = false;
+      const open = () => {
+        if (opened) return;
+        opened = true;
         stop();
+        openCard(rv, f, it, mode);
+      };
+      later(open, plan.open * t);
+      advance = () => {
+        if (!opened) return open();
         i++;
         step();
       };
-      later(advance, (plan.open + plan.hold + 260) * t);
     };
     step();
   }
