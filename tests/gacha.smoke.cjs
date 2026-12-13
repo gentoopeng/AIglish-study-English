@@ -80,6 +80,7 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     const col = () => page.evaluate(() => window.__docs.get("users/gacha-a/collection/main"));
 
     // A 10-pull: 1000pt, ten results in a 2-wide grid, at least one UC or higher.
+    const allowanceBefore = await page.evaluate(() => window.Casino.allowance());
     await tab.locator(".gacha-banner").click();
     await screen.waitFor();
     assert.match(await screen.locator(".gs-bal").innerText(), /1,500 pt/);
@@ -123,12 +124,13 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     assert.equal(owned + dups, 10, "new ones are owned, the rest are カケラ");
     assert.equal(Object.values(c.shards).reduce((a, b) => a + b, 0), dups);
     assert.equal(await page.evaluate(() => window.StudyPoints.balance()), 500, "this device has the new balance");
-    // (10.298) The header follows at once, and the pull uses up today's betting allowance
-    // like a bet does, so 「賭け あと○pt」 falls in step with the balance.
+    // (10.301) The header balance follows at once, but a pull does not use up today's
+    // betting allowance: 「賭け あと○pt」 stays as it was (only bets count against it).
     assert.equal(await page.locator("#headerStudyPoints").innerText(), "500pt", "the header balance fell with the pull");
     const staked = await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_casino_staked_gacha-a") || "{}").days || {});
-    assert.equal(Object.values(staked).reduce((a, b) => a + b, 0), 1000, "the pull counts against today's allowance");
-    assert.match(await page.locator("#headerBettable").innerText(), /^賭け あと[\d,]+pt$/);
+    assert.equal(Object.values(staked).reduce((a, b) => a + b, 0), 0, "the pull does not count against today's allowance");
+    assert.equal(await page.evaluate(() => window.Casino.allowance()), allowanceBefore, "the betting allowance is unchanged by the pull");
+    assert.equal(await page.locator("#headerBettable").innerText(), "賭け あと" + allowanceBefore.toLocaleString("ja-JP") + "pt", "the header's 賭け あと○pt is unchanged by the pull");
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_collection_gacha-a")).revision), 1);
 
     // Too few points in the cloud (this device thinks there are more): refused, nothing taken.

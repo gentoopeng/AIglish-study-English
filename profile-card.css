@@ -1,16 +1,18 @@
 /* 10.285 The member card: an engraved card in the app's navy, hairlines, a serif for names and numbers. */
-.pc-card{position:relative;height:236px;border-radius:16px;overflow:hidden;isolation:isolate;background:#121a30;box-shadow:inset 0 0 0 1px rgba(203,178,124,.32);color:#ece7dc;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif}
-.pc-card::after{content:"";position:absolute;inset:5px;border-radius:12px;box-shadow:inset 0 0 0 1px rgba(203,178,124,.14);pointer-events:none;z-index:3}
+/* (10.301) Bigger: taller card, larger icon/name/numbers/Tangon/badges; the foot stacks
+   the bubble over the badges so the words keep room at phone width. */
+.pc-card{position:relative;height:296px;border-radius:20px;overflow:hidden;isolation:isolate;background:#121a30;box-shadow:inset 0 0 0 1px rgba(203,178,124,.32);color:#ece7dc;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif}
+.pc-card::after{content:"";position:absolute;inset:6px;border-radius:15px;box-shadow:inset 0 0 0 1px rgba(203,178,124,.14);pointer-events:none;z-index:3}
 .pc-bg{position:absolute;inset:0;background:radial-gradient(1px 1px at 18% 26%,#fff9,transparent),radial-gradient(1px 1px at 66% 16%,#fff8,transparent),radial-gradient(1.4px 1.4px at 42% 58%,#fff7,transparent),radial-gradient(1px 1px at 86% 48%,#fff8,transparent),radial-gradient(1px 1px at 10% 64%,#fff6,transparent),radial-gradient(1px 1px at 55% 30%,#fff6,transparent),linear-gradient(160deg,#0a1124,#1c2546 70%,#29294a);background-size:cover;background-position:center}
 .pc-shade{position:absolute;inset:0;background:linear-gradient(rgba(8,12,24,.35),rgba(8,12,24,.05) 50%,rgba(8,12,24,.55))}
-.pc-inner{position:absolute;inset:0;z-index:2;padding:15px 16px 0;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:11px}
-.pc-head{display:flex;gap:12px;align-items:center;min-width:0}
-.pc-icon{position:relative;flex:none;width:48px;height:48px}
-.pc-icon .pc-avatar{width:48px;height:48px;margin:0;font-size:17px}
-.pc-online{position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;background:#7fc8a0;box-shadow:0 0 0 2px #0b1120;z-index:4}
+.pc-inner{position:absolute;inset:0;z-index:2;padding:19px 20px 0;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:14px}
+.pc-head{display:flex;gap:15px;align-items:center;min-width:0}
+.pc-icon{position:relative;flex:none;width:62px;height:62px}
+.pc-icon .pc-avatar{width:62px;height:62px;margin:0;font-size:22px}
+.pc-online{position:absolute;right:-1px;bottom:-1px;width:13px;height:13px;border-radius:50%;background:#7fc8a0;box-shadow:0 0 0 2px #0b1120;z-index:4}
 .pc-who{flex:1;min-width:0}
-.pc-name{font:600 17px/1.25 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pc-title{position:relative;display:inline-flex;margin-top:4px;padding:0 8px;border-radius:3px;border:1px solid rgba(203,178,124,.4);font:600 12px/1.7 "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.04em;background:rgba(8,12,24,.5);overflow:hidden}
+.pc-name{font:600 21px/1.25 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-title{position:relative;display:inline-flex;margin-top:5px;padding:0 10px;border-radius:3px;border:1px solid rgba(203,178,124,.4);font:600 14px/1.7 "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.04em;background:rgba(8,12,24,.5);overflow:hidden}
 .pc-t-c{color:#b3b8c2}.pc-t-uc{color:#a9c2d3}.pc-t-r{color:#e8d6a8}
 .pc-t-sr{background:linear-gradient(90deg,#c9ced6,#fff 50%,#c9ced6);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:pcSheen 6s linear infinite}
 @keyframes pcSheen{to{background-position:-200% 0}}
@@ -20,33 +22,49 @@
 @keyframes pcLv5{to{background-position:0 0,300% 0}}
 .pc-lv3::after,.pc-lv4::after,.pc-lv5::after{content:"";position:absolute;top:0;bottom:0;width:30%;left:-40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.3),transparent);animation:pcSweep 6s ease-in-out infinite}
 @keyframes pcSweep{0%{left:-40%}35%,100%{left:120%}}
-.pc-place{margin-left:auto;align-self:flex-start;text-align:right;line-height:1;white-space:nowrap;font:11px "Hiragino Mincho ProN","Yu Mincho",serif;color:#8b94a7}
-.pc-place b{display:block;font:400 18px/1.1 Georgia,"Times New Roman",serif;color:#ece7dc;margin-top:3px}
-.pc-place b small{font:12px "Hiragino Mincho ProN",serif;color:#8b94a7;margin-left:1px}
-.pc-stats{display:grid;grid-template-columns:repeat(var(--pc-cols,5),minmax(0,1fr));border-top:1px solid rgba(236,231,220,.14);border-bottom:1px solid rgba(236,231,220,.14);padding:6px 0}
+.pc-place{margin-left:auto;align-self:flex-start;text-align:right;line-height:1;white-space:nowrap;font:12px "Hiragino Mincho ProN","Yu Mincho",serif;color:#8b94a7}
+.pc-place b{display:block;font:400 23px/1.1 Georgia,"Times New Roman",serif;color:#ece7dc;margin-top:3px}
+.pc-place b small{font:13px "Hiragino Mincho ProN",serif;color:#8b94a7;margin-left:1px}
+.pc-stats{display:grid;grid-template-columns:repeat(var(--pc-cols,5),minmax(0,1fr));border-top:1px solid rgba(236,231,220,.14);border-bottom:1px solid rgba(236,231,220,.14);padding:8px 0}
 .pc-stat{text-align:center;min-width:0}
 .pc-stat+.pc-stat{border-left:1px solid rgba(236,231,220,.1)}
-.pc-stat-label{display:block;font:10px "Hiragino Mincho ProN","Yu Mincho",serif;color:#8b94a7;letter-spacing:.06em}
-.pc-stat b{font:400 15px/1.3 Georgia,"Times New Roman",serif;white-space:nowrap;font-variant-numeric:lining-nums tabular-nums}
-.pc-stat b small{font:10px "Hiragino Mincho ProN",serif;color:#8b94a7;margin-left:1px}
-.pc-foot{position:relative;display:flex;align-items:center;gap:8px;padding-left:94px;padding-bottom:14px;min-width:0}
-.pc-tangon-box{position:absolute;left:0;bottom:0;width:104px;height:100%;pointer-events:none}
-.pc-tangon{position:absolute;left:0;bottom:10px;width:88px;height:auto;opacity:0;transition:opacity .7s ease}
+.pc-stat-label{display:block;font:11px "Hiragino Mincho ProN","Yu Mincho",serif;color:#8b94a7;letter-spacing:.06em;white-space:nowrap}
+.pc-stat b{font:400 clamp(15px,4.8vw,19px)/1.3 Georgia,"Times New Roman",serif;white-space:nowrap;font-variant-numeric:lining-nums tabular-nums}
+.pc-stat b small{font:11px "Hiragino Mincho ProN",serif;color:#8b94a7;margin-left:1px}
+.pc-foot{position:relative;display:flex;flex-direction:column;justify-content:center;gap:10px;padding-left:124px;padding-bottom:18px;min-width:0}
+.pc-tangon-box{position:absolute;left:0;bottom:0;width:136px;height:100%;pointer-events:none}
+.pc-tangon{position:absolute;left:0;bottom:12px;width:114px;height:auto;opacity:0;transition:opacity .7s ease}
 .pc-tangon.is-front{opacity:1}
 .pc-tangon.is-instant{transition:none}
-.pc-tangon[data-pose="asleep"]{width:104px;left:-6px;bottom:6px}
-.pc-tangon[data-pose="talk"]{width:80px;left:4px}
+.pc-tangon[data-pose="asleep"]{width:134px;left:-8px;bottom:8px}
+.pc-tangon[data-pose="talk"]{width:104px;left:5px}
 html[data-motion="off"] .pc-tangon{transition:none}
 @media (prefers-reduced-motion:reduce){.pc-tangon{transition:none}}
-.pc-bubble{flex:1;min-width:0;font:12px/1.5 "Hiragino Mincho ProN","Yu Mincho",serif;color:#ddd6c8;padding:2px 0 2px 10px;border-left:1px solid rgba(203,178,124,.5)}
-.pc-bubble small{display:block;font-size:10px;color:#cbb27c;letter-spacing:.06em}
-.pc-badges{display:flex;gap:2px;flex:none}
-.pc-badges>*{width:32px;height:35px}
+.pc-bubble{min-width:0;font:14px/1.55 "Hiragino Mincho ProN","Yu Mincho",serif;color:#ddd6c8;padding:2px 0 2px 12px;border-left:1px solid rgba(203,178,124,.5)}
+.pc-bubble small{display:block;font-size:11px;color:#cbb27c;letter-spacing:.06em}
+.pc-badges{display:flex;gap:3px;flex:none;align-self:flex-end}
+.pc-badges>*{width:40px;height:44px}
 @media (prefers-reduced-motion:reduce){.pc-card *{animation:none!important}}
 html[data-motion="off"] .pc-card *{animation:none!important}
 /* (10.290) gacha background / effect / set on the card */
 .pc-card.has-bg .pc-bg,.pc-card.has-bg .pc-shade{display:none}
-.pc-setmark{display:inline-block;margin-left:6px;vertical-align:middle;padding:0 6px;border:1px solid rgba(201,169,97,.55);border-radius:99px;background:rgba(15,23,42,.6);color:#cbb27c;font:10px/1.6 "Hiragino Mincho ProN","Yu Mincho",serif;white-space:nowrap;pointer-events:none}
+.pc-setmark{display:inline-block;margin-left:6px;vertical-align:middle;padding:0 7px;border:1px solid rgba(201,169,97,.55);border-radius:99px;background:rgba(15,23,42,.6);color:#cbb27c;font:11px/1.6 "Hiragino Mincho ProN","Yu Mincho",serif;white-space:nowrap;pointer-events:none}
 .people-detail-person .people-card{align-self:stretch;width:100%;flex:none;text-align:left}
 /* (10.300) While another player's profile loads (or cannot be read): their own name and a note. */
 .people-detail-note{margin:0;font:11px/1.6 "Hiragino Mincho ProN","Yu Mincho",serif;color:var(--text-sub,#9aa3b2)}
+/* Narrow phones: the same card, a step smaller so nothing is squeezed out. */
+@media (max-width:360px){
+.pc-card{height:264px;border-radius:18px}
+.pc-inner{padding:16px 16px 0;gap:11px}
+.pc-icon{width:52px;height:52px}
+.pc-icon .pc-avatar{width:52px;height:52px;font-size:19px}
+.pc-name{font-size:18px}
+.pc-title{font-size:12.5px}
+.pc-foot{padding-left:100px;padding-bottom:14px;gap:8px}
+.pc-tangon-box{width:110px}
+.pc-tangon{width:92px;bottom:10px}
+.pc-tangon[data-pose="asleep"]{width:108px;left:-6px}
+.pc-tangon[data-pose="talk"]{width:84px}
+.pc-bubble{font-size:12.5px}
+.pc-badges>*{width:34px;height:38px}
+}

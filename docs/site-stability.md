@@ -6885,3 +6885,21 @@ Tests:
 - 新規スモーク `tests/people-profile-switch.smoke.cjs`：読み込みが遅いときはその人の名前＋「読み込み中…」で0のカードが出ない／届いたらその人のカードと数字／人を切り替えるとカードも切り替わる／読み込み失敗ではその人の名前＋注記で前の人は出ない／ドキュメントなしでは注記、現れたら開き直しでカードが出る／前の人の遅い読み込みが今の人を上書きしない。旧コードでは読み込み中の0のカードで落ちることを確認済み。
 - スモーク：全177本（新規1本含む）を6本並行で163 pass、落ちた14本（admin-players・app-motion・daifugo・daifugo-rules・daily-ranking-loading・duel-network・flashcard-gesture・gacha・group-chat-retention・learning-sync-budget・planner・vocab-master-recovery・warmup-flick・word-duel）は1本ずつ再実行して全部通過（並行時の負荷、daifugo系は時間がかかる）。people・people-recent・badges・status-board も通過。
 - 未確認（実機のみ）：iPhoneでほかの人を押したときの切り替わりの見え方。
+
+## 10.301.00.00 (2026-12-13) ガチャは賭け残りを減らさない・プロフィールカードを大きく
+
+User report (実機フィードバック):
+- 「かけ額減らなくてよくしよう」（10.298で入れた「ガチャ消費で賭け残りも減る」を戻してほしい）。
+- 「プロフィールカードもっと大きく」。
+
+Change:
+- gacha-screen.js：ガチャでポイントが引かれたときに Casino.addStaked(消費額) を通すのをやめた。ガチャを引いても「賭け あと○pt」は減らない（カジノで賭けた分だけが減る、従来通り）。所持ポイントの即時同期（StudyPoints.restore でヘッダーの残高がその場で減る）はそのまま。
+- profile-card.css：カードを大きくした。高さ236→296px、アイコン48→62px、名前17→21px、数字15→19px（幅で調整）、タンゴン88→114px、バッジ32×35→40×44px、称号・総合順位・吹き出しも一回り大きく。カード下段は吹き出しの下にバッジを置く形にして、スマホ幅でも言葉の場所を確保した。360px以下の画面では一回り小さい寸法（高さ264px）に切り替わり、はみ出さない。ステータスの自分のカード、ほかの人のプロフィール、カバンのプレビュー（216→276px）に共通。
+- usage-guide-content.js：ガチャ分は「賭け あと○pt」から引かれない、に合わせた。
+- tests/gacha.smoke.cjs：10連で残高は減るが賭け残り（Casino.allowance とヘッダー表示）は変わらない、という期待に書き換えた。
+
+Tests:
+- ユニット：`node --test tests/*.test.cjs` 549 pass / 0 fail（ベースラインと同じ）。
+- ハーネス（Playwright、モックのみ）：ステータスとほかの人のプロフィールを393px幅と320px幅でスクリーンショット目視。カードは393pxで325×296（ステータス）／305×296（プロフィール）、320pxで232×264、どちらも横はみ出しなし、文字・バッジの崩れなし（320pxで「ポイント」のラベルが折り返していたので折り返し禁止にした）。
+- スモーク：全177本を6本並行で165 pass、落ちた12本（app-motion・daifugo・daifugo-rules・duel-network・flashcard-animation・gacha・group-chat-retention・learning-sync-budget・shared-book-follow・vocab-master-recovery・warmup-flick・word-duel）は1本ずつ再実行して全部通過。gacha・casino・casino-carryover は単独でも通過（賭けたときに賭け残りが減る従来動作も確認）。
+- 未確認（実機のみ）：iPhoneでのカードの大きさの感じ、ガチャ後のヘッダー表示。
