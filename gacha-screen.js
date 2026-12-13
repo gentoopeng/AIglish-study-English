@@ -202,11 +202,8 @@
           try {
             root.StudyPoints?.restore?.({ balance: result.wallet.balance, revision: result.wallet.revision, publishedRevision: result.wallet.revision });
           } catch {}
-          // (10.298) A pull uses up today's betting allowance, just as a bet does, so the
-          // header's 「賭け あと○pt」 falls in step with the balance (addStaked repaints it).
-          try {
-            root.Casino?.addStaked?.(M.COST[job.n]);
-          } catch {}
+          // (10.301) A pull does not use up today's betting allowance: only the balance
+          // falls (the header's 「賭け あと○pt」 is for bets, and stays as it was).
         } else if (result.again) {
           // A pull that had gone through before: this device learns the balance from the cloud.
           try {
