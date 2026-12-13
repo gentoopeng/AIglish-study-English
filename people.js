@@ -74,7 +74,9 @@
       const snap = await window.fbGetDoc(window.fbDoc(window.db, "users", id));
       if (account === uid() && version === cacheVersion && snap.exists())
         window.ProfileIdentityCache?.remember(id, snap.data());
-      if (account === uid() && version === cacheVersion && id !== account) {
+      // A missing document is not kept: reopening the profile reads again instead of
+      // showing 見つかりません for five minutes (10.300).
+      if (account === uid() && version === cacheVersion && id !== account && snap.exists()) {
         detailCache.delete(key);
         detailCache.set(key, { at: Date.now(), snap });
         while (detailCache.size > 3)
@@ -89,37 +91,77 @@
       if (detailJobs.get(key) === task) detailJobs.delete(key);
     }
   }
-  // A profile comes up at once from what the user list already has, then is filled again with
-  // the latest copy (and, for this player, the latest ranking) when it arrives.
+  // Only the newest profile opened may fill its dialog: a slow read for the person before
+  // must never land on (or stay on) the person now shown (10.300).
+  let detailGeneration = 0;
+  // The user list keeps only the last-active time of each person, so a profile cannot be
+  // drawn from it: drawn anyway, every person first showed the same card of zeroes until
+  // their document arrived (and for good when the read failed). A document counts as a
+  // profile only when it carries profile fields.
+  const isProfileDoc = (doc) =>
+    !!doc &&
+    ["playerName", "userStats", "statistics", "user_stats", "stats", "userStatsJson", "studyPoints", "profileCardV1", "learningRankingV2Json"].some(
+      (key) => doc[key] !== undefined,
+    );
+  // A profile comes up at once: from a copy read moments ago when there is one, otherwise
+  // as that person's name with 読み込み中… (never a card of zeroes, never the person
+  // before). The latest copy (and, for this player, the latest ranking) fills it when it
+  // arrives; a failed or missing read leaves that person's own name and a note.
   async function detail(person) {
     const account = uid(),
-      version = cacheVersion;
+      version = cacheVersion,
+      generation = ++detailGeneration;
     if (person.doc?.deleted) return deleted();
     const dialog = window.openLibraryDialog(
       "プロフィール",
       '<div class="people-detail-person"></div><dl class="people-detail-data"></dl><div class="library-editor-actions"><button type="button" data-library-close>閉じる</button></div>',
     );
     dialog.querySelector(".library-editor-eyebrow").textContent = "";
-    fill(dialog, person, person.doc || {}, !person.doc);
-    let latest = person.doc || {};
+    const current = () =>
+      generation === detailGeneration &&
+      uid() === account &&
+      version === cacheVersion &&
+      dialog.isConnected;
+    const cached =
+      person.id !== account
+        ? detailCache.get(account + "\n" + person.id)
+        : null;
+    let shownDoc =
+      cached && Date.now() - cached.at < 300000 && cached.snap.exists()
+        ? cached.snap.data()
+        : isProfileDoc(person.doc)
+          ? person.doc
+          : null;
+    if (shownDoc?.deleted) return deleted();
+    fill(dialog, person, shownDoc || {}, shownDoc ? "ready" : "loading");
+    if (!window.db || !window.fbGetDoc) {
+      if (!shownDoc && current()) fill(dialog, person, {}, "failed");
+      return;
+    }
+    let snap = null,
+      failed = false;
     try {
-      if (window.db && window.fbGetDoc) {
-        const [snap] = await Promise.all([
-          detailSnapshot(person.id),
-          person.id === account ? window.LearningRanking.sync() : null,
-        ]);
-        if (uid() !== account || version !== cacheVersion || !dialog.isConnected) return;
-        if (snap.exists()) latest = snap.data();
-      }
+      [snap] = await Promise.all([
+        detailSnapshot(person.id),
+        person.id === account ? window.LearningRanking.sync() : null,
+      ]);
     } catch (error) {
+      failed = true;
       console.warn("最新のプロフィールを取得できませんでした", error);
     }
-    if (!dialog.isConnected) return;
-    if (latest.deleted) {
-      window.closeLibraryDialog?.();
-      return deleted();
+    if (!current()) return;
+    if (snap?.exists()) {
+      const latest = snap.data();
+      if (latest.deleted) {
+        window.closeLibraryDialog?.();
+        return deleted();
+      }
+      fill(dialog, person, latest, "ready");
+    } else if (!shownDoc) {
+      // Nothing of this person's was ever shown: say so under their own name instead of
+      // leaving a card of zeroes (or the person before) in place.
+      fill(dialog, person, {}, failed ? "failed" : "missing");
     }
-    fill(dialog, person, latest, false);
   }
   function deleted() {
     window.openLibraryDialog(
@@ -178,8 +220,11 @@
       return null;
     }
   }
-  function fill(dialog, person, doc, loading) {
+  // state: "ready" (this person's document is in hand), "loading", "failed" or "missing".
+  // Anything but ready shows this person's own name and a note, never a card of zeroes.
+  function fill(dialog, person, doc, state) {
     const account = uid(),
+      ready = state === "ready",
       stats = window.StudyTimeModel.readStats(doc),
       time = timestamp(
         doc.lastActiveAt ||
@@ -195,7 +240,7 @@
     dialog.querySelector(".people-loans")?.remove();
     // (10.291) The player's card (the same card as on your own status tab: what they wear from the gacha, their
     // Tangon, their numbers) in place of the icon and name. Made from the profile already read (no other read).
-    const shown = window.ProfileCard && card(person, doc);
+    const shown = ready && window.ProfileCard && card(person, doc);
     if (shown) header.append(shown);
     else {
       window.RankingVisuals.name(name, doc.playerName || person.name);
@@ -206,24 +251,41 @@
         ),
         name,
       );
+      if (!ready) {
+        const note = document.createElement("p");
+        note.className = "people-detail-note";
+        note.textContent =
+          state === "loading"
+            ? "読み込み中…"
+            : state === "missing"
+              ? "このユーザーの記録が見つかりませんでした。"
+              : "読み込めませんでした。開き直すと再取得します。";
+        header.append(note);
+      }
     }
     const ranking = window.LearningRankingModel.merge(
       window.LearningRankingModel.fromProfile(doc),
       person.id === account ? window.LearningRanking.snapshot() : null,
     );
-    const later = (value) => (loading ? "…" : value);
+    const later = (value) =>
+      state === "loading" ? "…" : ready ? value : "—";
     // (10.296) What the card already shows (ポイント・合計) is not repeated in the list below it;
-    // without a card the list keeps them, so nothing is lost.
+    // without a card the list keeps them, so nothing is lost. Before the document arrives
+    // they are unknown, so they are left out rather than shown as zeroes.
     [
-      ...(shown
+      ...(shown || !ready
         ? []
         : [["ポイント", (person.id === account ? window.StudyPoints?.balance() || 0 : Number(doc.studyPoints) || 0).toLocaleString("ja-JP") + "pt"]]),
       ["ID", person.id],
       [
         "最終アクティブ",
-        later(time ? new Date(time).toLocaleString("ja-JP") : "記録なし"),
+        state === "loading"
+          ? "…"
+          : time
+            ? new Date(time).toLocaleString("ja-JP")
+            : "記録なし",
       ],
-      ...(shown
+      ...(shown || !ready
         ? []
         : [
             [
