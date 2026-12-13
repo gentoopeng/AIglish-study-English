@@ -84,8 +84,14 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     await screen.waitFor();
     assert.match(await screen.locator(".gs-bal").innerText(), /1,500 pt/);
     await screen.locator('.gs-ctl [data-n="10"]').click();
-    await screen.locator(".gs-grid .gs-flip").nth(9).waitFor();
+    // (10.297) The cards turn over one by one first; a tap moves to the next, スキップ to the grid.
+    await screen.locator(".gs-progress").waitFor();
+    assert.equal(await screen.locator(".gs-progress").innerText(), "1 / 10");
+    await screen.locator(".gs-seq").waitFor();
+    await screen.locator(".gs-tap").click();
+    assert.equal(await screen.locator(".gs-progress").innerText(), "2 / 10");
     await screen.locator(".gs-skip").click();
+    await screen.locator(".gs-grid .gs-flip").nth(9).waitFor();
     await screen.locator(".gs-after").waitFor();
     assert.equal(await screen.locator(".gs-grid .gs-flip.is-open").count(), 10);
     const rar = await screen.locator(".gs-grid .gs-flip").evaluateAll((n) => n.map((x) => x.dataset.rarity));
