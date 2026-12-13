@@ -29,10 +29,12 @@ const { chromium } = require("playwright"),
     assert.equal(await page.locator("#appMainBottomNavBar .nav-item").first().getAttribute("id"), "nav-status");
     assert.ok(await page.locator("#view-status").evaluate((v) => v.classList.contains("active")));
     await page.locator("#statusBoard .sb-hero").waitFor();
-    assert.match(await page.locator("#statusBoard .sb-hero").innerText(), /ゲストプレイヤー[\s\S]*今日[\s\S]*連続[\s\S]*合計[\s\S]*ポイント[\s\S]*タンゴン[\s\S]*RANK[\s\S]*次の「木」まで あと10分/);
+    assert.match(await page.locator("#statusBoard .sb-hero").innerText(), /ゲストプレイヤー[\s\S]*今日[\s\S]*連続[\s\S]*合計[\s\S]*ポイント[\s\S]*タンゴン/);
+    assert.doesNotMatch(await page.locator("#statusBoard .sb-hero").innerText(), /RANK|あと/, "the rank is the frame colour only (10.295)");
     // (10.285) The member card: the stats row, Tangon (a picture of the moment) and his word.
     assert.equal(await page.locator("#statusBoard .pc-card .pc-stat").count(), 4, "today, streak, total, points (no collection yet)");
-    assert.match(await page.locator("#statusBoard .pc-tangon").getAttribute("src"), /^assets\/tangon\/[a-z]+\.webp$/);
+    await page.waitForFunction(() => document.querySelector("#statusBoard .pc-tangon.is-front")?.getAttribute("src"));
+    assert.match(await page.locator("#statusBoard .pc-tangon.is-front").getAttribute("src"), /^assets\/tangon\/[a-z]+\.webp$/);
     assert.ok((await page.locator("#statusBoard .pc-say").textContent()).length > 0);
     // With data: two hours today, a streak of three days, points with a trend, three books.
     await page.evaluate(() => {
@@ -75,7 +77,7 @@ const { chromium } = require("playwright"),
     const board = page.locator("#statusBoard");
     await page.waitForFunction(() => document.querySelector("#statusBoard .sb-points-value span")?.textContent === "1,500");
     assert.ok(await board.locator(".sb-hero.sb-rank-copper").count());
-    assert.match(await board.locator(".sb-rank-note").innerText(), /次の「銀」まで あと14時間/);
+    assert.equal(await board.locator(".sb-rank-note, .sb-rank-badge").count(), 0, "no rank text, the frame says it");
     assert.equal(await board.locator(".sb-spark").count(), 1, "the points line");
     assert.match(await board.locator(".sb-points-foot").innerText(), /累計 4,200 pt/);
     assert.match(await board.locator(".sb-tone-cyan").innerText(), /2\s*時間/);

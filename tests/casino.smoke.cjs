@@ -222,8 +222,9 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
       window.switchTab("vocab");
       window.switchTab("casino");
     });
-    assert.equal(await tab.locator("[data-casino-unit]").innerText(), "所持ポイント");
-    assert.equal(await tab.locator("[data-casino-balance]").innerText(), "300pt");
+    // (10.295) The points balance lives in the app header; the casino tab does not repeat it.
+    assert.equal(await tab.locator("[data-casino-balance-box]").isHidden(), true);
+    assert.equal(await tab.locator("[data-casino-chip]").isHidden(), true);
     // Points are bet only after studying: 1pt for each second (60pt a minute) measured today. With no study
     // yet nothing can be bet, and the table says how long to study.
     const studied = (minutes) =>
@@ -361,7 +362,7 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     assert.ok(sgKeys.some((k) => /^casino:sugoroku:batch:/.test(k)));
     assert.equal(await page.evaluate(() => localStorage.getItem("aiglish_casino_batch_casino-a")), null);
     await page.waitForFunction(() => Number(localStorage.getItem("aiglish_casino_jackpot_pending")) + (window.__wallet["shared/casino_jackpot"]?.bet || 0) === 160);
-    assert.equal(await tab.locator("[data-casino-balance]").innerText(), "190pt");
+    assert.equal(await tab.locator("[data-casino-balance-box]").isHidden(), true, "still no balance on the tab");
     // The casino's wins and losses are kept with the wallet, one line per game in a row (the
     // two poker hands, −10 and +10, make one line of ±0), and show in the points history.
     const log = await page.evaluate(() => window.__wallet["users/casino-a/learningPoints/main"].casinoLog.map((e) => [e.g, e.d, e.n]));

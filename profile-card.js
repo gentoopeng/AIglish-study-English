@@ -78,37 +78,73 @@
     stats.append(stat("今日", clock(d.today), "", "today"), stat("連続", String(d.streak || 0), "日"), stat("合計", String(Math.floor((Number(d.total) || 0) / 3600000)), "時間"), stat("ポイント", d.points == null ? "—" : comma(d.points)));
     if (Number.isFinite(d.collection)) stats.append(stat("収集", comma(d.collection)));
     stats.style.setProperty("--pc-cols", String(stats.children.length));
-    // Tangon and his word, badges
+    // Tangon and his word, badges. Two pictures stacked: the next pose is loaded first and only
+    // then faded in over the old one, so a slow picture never shows as a broken image (10.295).
     const foot = el("div", "pc-foot");
-    const tangon = el("img", "pc-tangon");
-    tangon.alt = "タンゴン";
-    tangon.decoding = "async";
+    const tangonBox = el("div", "pc-tangon-box");
+    const tangonImgs = [0, 1].map(() => {
+      const img = el("img", "pc-tangon");
+      img.alt = "";
+      img.decoding = "async";
+      img.setAttribute("aria-hidden", "true");
+      tangonBox.append(img);
+      return img;
+    });
+    tangonBox.setAttribute("role", "img");
+    tangonBox.setAttribute("aria-label", "タンゴン");
     const bubble = el("div", "pc-bubble");
     const say = el("span", "pc-say");
     bubble.append(el("small", "", "タンゴン"), say);
     const badges = el("div", "pc-badges");
     for (const b of (d.badges || []).slice(0, 3)) badges.append(b);
-    foot.append(tangon, bubble, badges);
+    foot.append(tangonBox, bubble, badges);
     inner.append(head, stats, foot);
     card.append(inner);
-    // He speaks every 11 seconds for 4 (the talking picture), except while asleep.
+    // He speaks for the first 5 seconds of each 30-second stretch (the talking picture), except
+    // while asleep; the pose and his line change on the same slow beat (10.295).
     const T = root.Tangon;
-    let speaking = false;
+    let speaking = Math.floor(Date.now() / 1000) % 30 < 5,
+      front = 0,
+      shownSrc = "",
+      loadingSrc = "";
+    const showPose = (pose) => {
+      const want = T.src(pose);
+      if (want === shownSrc || want === loadingSrc) return;
+      loadingSrc = want;
+      const pre = new Image();
+      pre.onload = () => {
+        if (loadingSrc !== want) return;
+        loadingSrc = "";
+        shownSrc = want;
+        const next = tangonImgs[1 - front],
+          old = tangonImgs[front];
+        next.dataset.pose = pose;
+        next.src = want;
+        // Fade the new picture in over the old; the old one is hidden once the fade is done.
+        requestAnimationFrame(() => {
+          next.classList.add("is-front");
+          old.classList.remove("is-front");
+        });
+        front = 1 - front;
+      };
+      pre.onerror = () => {
+        // Keep the picture that is there; the next beat tries again.
+        if (loadingSrc === want) loadingSrc = "";
+      };
+      pre.src = want;
+    };
     const update = () => {
       if (!T) return;
       const now = Date.now();
       const p = T.pose(d.tangon || "auto", now, String(d.name || "").length);
-      const shown = speaking && p !== "asleep" ? "talk" : p;
-      const want = T.src(shown);
-      if (tangon.getAttribute("src") !== want) tangon.setAttribute("src", want);
-      tangon.dataset.pose = shown;
+      showPose(speaking && p !== "asleep" ? "talk" : p);
       say.textContent = T.line({ today: d.today / 1000, streak: d.streak, awake: p !== "asleep" }, now);
     };
     update();
     const tick = setInterval(() => {
       if (!card.isConnected) return clearInterval(tick);
-      const s = Math.floor(Date.now() / 1000) % 11;
-      const next = s < 4;
+      const s = Math.floor(Date.now() / 1000) % 30;
+      const next = s < 5;
       if (next !== speaking || s === 0) {
         speaking = next;
         update();

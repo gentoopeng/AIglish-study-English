@@ -128,16 +128,65 @@
     const keys = pick ? pick.filter((k) => t[k] > 0) : DEFS.map((d) => d[0]).filter((k) => t[k] > 0).sort((a, b) => t[b] - t[a]).slice(0, 3);
     return keys.map((k) => ({ k, t: t[k] }));
   }
+  // The current record in words, for the detail a tap opens.
+  function recordText(kind, v) {
+    const n = Number(v) || 0,
+      comma = (x) => Math.round(x).toLocaleString("ja-JP");
+    if (kind === "time") return (Math.floor(n * 10) / 10).toLocaleString("ja-JP") + "時間";
+    if (kind === "streak") return comma(n) + "日";
+    if (kind === "words") return comma(n) + "語";
+    if (kind === "duel") return comma(n) + "勝";
+    if (kind === "casino") return (n > 0 ? "+" : n < 0 ? "−" : "") + comma(Math.abs(n)) + "pt";
+    return comma(n) + "回";
+  }
+  // What a badge is, and (for your own) the record behind it. Opened by tapping a medal (10.295).
+  let detailDlg = null;
+  function detail(kind, tier, own) {
+    const def = BY[kind],
+      step = def?.[2][tier - 1];
+    if (!def || !step) return;
+    if (!detailDlg) {
+      detailDlg = node("dialog", "bdg-detail");
+      detailDlg.setAttribute("aria-label", "バッジの詳細");
+      document.body.append(detailDlg);
+      detailDlg.addEventListener("click", (e) => {
+        if (e.target === detailDlg) detailDlg.close();
+      });
+    }
+    detailDlg.replaceChildren();
+    const box = node("div", "bdg-detail-box");
+    box.append(medal(kind, step[2], def[1] + " " + step[1]));
+    box.append(node("h3", "", def[1] + " " + step[1] + "（" + METAL_NAME[step[2]] + "）"));
+    if (own) {
+      const v = values()[kind];
+      box.append(node("p", "bdg-detail-record", "今の記録　" + recordText(kind, v)));
+      const next = def[2][tier];
+      if (next) box.append(node("p", "bdg-detail-next", "次は「" + next[1] + "」（" + METAL_NAME[next[2]] + "）"));
+    }
+    const close = node("button", "bdg-detail-close", "とじる");
+    close.type = "button";
+    close.onclick = () => detailDlg.close();
+    box.append(close);
+    detailDlg.append(box);
+    detailDlg.showModal();
+  }
   // Medal elements for a card, from [{ k, t }] (another player's public card is checked here).
-  function icons(list) {
+  // Tapping one says what it is; opts.own adds the record (your own card only).
+  function icons(list, opts) {
     return (Array.isArray(list) ? list : [])
       .slice(0, 3)
       .map((b) => {
         const def = isKind(b?.k) ? BY[b.k] : null,
           t = Math.floor(Number(b?.t));
         if (!def || !(t >= 1 && t <= def[2].length)) return null;
-        const step = def[2][t - 1];
-        return medal(def[0], step[2], def[1] + " " + step[1] + "（" + METAL_NAME[step[2]] + "）");
+        const step = def[2][t - 1],
+          label = def[1] + " " + step[1] + "（" + METAL_NAME[step[2]] + "）",
+          btn = node("button", "bdg-tap");
+        btn.type = "button";
+        btn.setAttribute("aria-label", label + "の詳細");
+        btn.append(medal(def[0], step[2], label));
+        btn.onclick = () => detail(def[0], t, !!opts?.own);
+        return btn;
       })
       .filter(Boolean);
   }
@@ -191,22 +240,30 @@
       root.toggleSidebar?.(false);
     } catch {}
     const t = tiers();
-    dlg.innerHTML = '<header class="bag-top"><h2>バッジ</h2><button type="button" class="bag-close" aria-label="とじる">×</button></header><p class="bdg-rule">記録に応じて、銅・銀・金・白金・黒金の順に手に入ります。カードに出す3つは「設定」で選べます。</p><div class="bdg-list"></div>';
+    dlg.innerHTML = '<header class="bag-top"><h2>バッジ</h2><button type="button" class="bag-close" aria-label="とじる">×</button></header><p class="bdg-rule">手に入れたバッジだけが出ます（銅・銀・金・白金・黒金の順）。押すと今の記録が見られます。カードに出す3つは「設定」で選べます。</p><div class="bdg-list"></div>';
     dlg.querySelector(".bag-close").onclick = () => dlg.close();
     const list = dlg.querySelector(".bdg-list");
+    // (10.295) Only the badges already earned are shown; kinds with none are left out entirely.
+    let any = false;
     for (const [k, name, steps] of DEFS) {
+      if (!t[k]) continue;
+      any = true;
       const sec = node("section", "bdg-sec");
       const h = node("h3", "", name);
       h.append(node("small", "", t[k] + " / " + steps.length));
       const grid = node("div", "bdg-grid");
-      steps.forEach(([, label, metal], i) => {
-        const item = node("div", "bdg-item" + (i < t[k] ? "" : " is-locked"));
+      steps.slice(0, t[k]).forEach(([, label, metal], i) => {
+        const item = node("button", "bdg-item");
+        item.type = "button";
+        item.setAttribute("aria-label", name + " " + label + "の詳細");
         item.append(medal(k, metal, name + " " + label), node("span", "", label));
+        item.onclick = () => detail(k, i + 1, true);
         grid.append(item);
       });
       sec.append(h, grid);
       list.append(sec);
     }
+    if (!any) list.append(node("p", "bdg-rule", "まだバッジがありません。勉強やゲームの記録で手に入ります。"));
     dlg.showModal();
   }
 

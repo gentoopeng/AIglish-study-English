@@ -849,7 +849,6 @@ const { chromium, webkit } = require("playwright"),
     versions.set("users/duel-b", (versions.get("users/duel-b") || 0) + 1);
     await a.locator("#nav-titles").click();
     await a.evaluate(() => window.RankingPages.show("points"));
-    await a.locator("#rankingRefresh").click();
     await a.locator('[data-rk-page="points"] .rk-p1 .rk-row').waitFor();
     // (10.286) No page for word-duel solo bests; the points page lists the players.
     assert.equal(await a.locator('[data-rk-page="solo"]').count(), 0);

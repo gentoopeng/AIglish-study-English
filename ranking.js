@@ -174,7 +174,7 @@
         const dialog=window.openLibraryDialog(metricTitle(key),'<ol class="ranking-all"></ol><p class="ranking-all-empty" hidden></p><div class="library-editor-actions"><button type="button" data-library-close>閉じる</button></div>');
         dialog.querySelector('.library-editor-eyebrow').textContent='';
         const ol=dialog.querySelector('ol'),empty=dialog.querySelector('.ranking-all-empty');
-        if(!ranked.length){empty.hidden=false;empty.textContent=cacheReady?'まだ記録がありません。':'更新ボタンでランキングを取得してください。';return;}
+        if(!ranked.length){empty.hidden=false;empty.textContent=cacheReady?'まだ記録がありません。':'記録を取得しています…';return;}
         ranked.slice(0,200).forEach((entry,index)=>{const li=document.createElement('li'),button=document.createElement('button'),place=document.createElement('span'),nickname=document.createElement('span'),amount=document.createElement('strong');button.type='button';if(entry.id===user)button.className='is-self';place.textContent=(index+1)+'位';name(nickname,entry.name,entry.appearance);amount.textContent=value(entry,key);button.append(place,nickname,amount);button.onclick=()=>detail(entry,index+1,labelOf(key));li.append(button);ol.append(li);});
     }
     function renderPointsList(host,rows){
@@ -187,11 +187,11 @@
     function selectCache(){const saved=groupCaches.get(rankMode);cache=saved?.rows||[];cacheAt=saved?.at||0;cacheReady=!!saved;}
     async function refresh(force,foreground=false){
         ensure();selectCache();const message=document.getElementById('rankingMessage');
-        if(!force){render();message.textContent=cacheReady?'':'更新ボタンでランキングを取得します。';return;}
+        if(!force){render();message.textContent=cacheReady?'':'記録を取得しています…';return;}
         if(user==='GUEST-000'){render();message.textContent='ログインすると表彰台に参加できます。';return;}
         if(inflight&&inflight.id===user&&inflight.group===rankMode&&!inflight.controller.signal.aborted)return inflight.promise;
         inflight?.controller.abort();
-        const id=user,group=rankMode,token=++generation,controller=new AbortController(),button=document.getElementById('rankingRefresh');button.disabled=true;message.textContent='記録を取得中…';
+        const id=user,group=rankMode,token=++generation,controller=new AbortController();message.textContent=cacheReady?'':'記録を取得中…';
         let loading=false;const endLoading=()=>{if(loading){loading=false;window.hidePenguinLoading?.();}};
         const active=()=>!controller.signal.aborted&&owner()===id&&generation===token&&rankMode===group;
         const leave=()=>{if(currentActiveTabId!=='titles'){controller.abort();endLoading();}};
@@ -205,21 +205,22 @@
             const list=docs.filter(doc=>doc.id!==id).map(doc=>row(doc.id,doc.data,group));
             const metrics=group==='learning'?['time','words','flash']:group==='casino'?casinoKeys():group==='all'?['time','words','points','overall','casinoNet','collection','sugoroku:t']:['points'];if(group==='all'&&window.RankingPages){const all=window.RankingPages.overall(list);list.forEach((entry,i)=>{entry.overall=all[i];entry.casinoNet=window.RankingPages.casinoNet(entry)??-Infinity;});}const retained=new Set(metrics.flatMap(key=>list.filter(entry=>hasRecord(entry,key)).sort((a,b)=>b[key]-a[key]||a.id.localeCompare(b.id)).slice(0,group==='all'?7:3)));for(const entry of list)if(!retained.has(entry))entry.avatar='';
             if(active()){groupCaches.set(group,{rows:list,at:Date.now()});selectCache();message.textContent='';render();}
-        }catch(error){if(owner()===id&&generation===token&&rankMode===group&&currentActiveTabId==='titles'){message.textContent=controller.signal.reason==='timeout'?'通信に時間がかかっています。更新で再試行できます。':controller.signal.aborted?'':'記録を取得できませんでした。更新で再試行できます。';render();}}
-        finally{clearTimeout(timeout);endLoading();const index=window.__tabChangeHandlers?.indexOf(leave);if(index>=0)window.__tabChangeHandlers.splice(index,1);if(generation===token)button.disabled=false;if(inflight?.token===token)inflight=null;}});
+        }catch(error){if(owner()===id&&generation===token&&rankMode===group&&currentActiveTabId==='titles'){message.textContent=controller.signal.reason==='timeout'?'通信に時間がかかっています。開き直すと再取得します。':controller.signal.aborted?'':'記録を取得できませんでした。開き直すと再取得します。';render();}}
+        finally{clearTimeout(timeout);endLoading();const index=window.__tabChangeHandlers?.indexOf(leave);if(index>=0)window.__tabChangeHandlers.splice(index,1);if(inflight?.token===token)inflight=null;}});
         inflight={id,group,token,controller,promise:task};return task;
     }
     // Compatibility names keep old save files readable; title behavior is retired.
     ['renderTitles','renderSeasonTitles','equipTitle','unequipTitle','checkAndRewardTitleBonusXP','updateTitleProgressUI'].forEach(key=>{window[key]=function(){};});
     window.injectCommunityRankingUI=function(){};window.renderCommunityRankPills=function(){};    window.renderLeaderboard=function(force){render();if(typeof currentActiveTabId!=='undefined'&&currentActiveTabId==='titles')return refresh(!!force);};
-    document.querySelectorAll('[data-rank-mode]').forEach(button=>button.onclick=()=>{inflight?.controller.abort();rankMode=button.dataset.rankMode;selectCache();document.querySelectorAll('[data-rank-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.rankMode===rankMode)));render();refresh(false);});
+    // (10.295) No refresh button: opening the tab (or switching the ranking) fetches by itself,
+    // unless what is shown was fetched seconds ago.
+    function auto(){selectCache();if(cacheReady&&Date.now()-cacheAt<20000){render();return;}refresh(true);}
+    document.querySelectorAll('[data-rank-mode]').forEach(button=>button.onclick=()=>{inflight?.controller.abort();rankMode=button.dataset.rankMode;selectCache();document.querySelectorAll('[data-rank-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.rankMode===rankMode)));render();auto();});
     document.querySelectorAll('[data-casino-game]').forEach(chip=>chip.onclick=()=>{casinoGame=chip.dataset.casinoGame;render();});
-    // (10.286) ↻ refreshes the page in view: 今日の表彰台 has its own read (study-time.js), the others share one.
-    document.getElementById('rankingRefresh').onclick=()=>{if(rankMode==='all'&&window.RankingPages?.current?.()==='today')document.getElementById('studyRefreshRanking')?.click();else refresh(true,true);};
-    window.onTabChange(tab=>{if(tab==='titles'){render();refresh(false);}else if(tab==='vocab'){ensure();scanCurrent();persist();}});
+    window.onTabChange(tab=>{if(tab==='titles'){render();auto();}else if(tab==='vocab'){ensure();scanCurrent();persist();}});
     window.onAppLoaded(()=>{ensure();window.syncRankingMetrics();render();});
     window.addEventListener('storage',event=>{if(event.key===storageKey(owner())){ensure();record=merge(record,read(user));persist();render();}});
-    window.LearningRanking={invalidate(){inflight?.controller.abort();groupCaches.clear();cache=[];cacheAt=0;cacheReady=false;generation++;const button=document.getElementById('rankingRefresh');if(button)button.disabled=false;},render,refresh,sync:()=>syncCloud(true),
+    window.LearningRanking={invalidate(){inflight?.controller.abort();groupCaches.clear();cache=[];cacheAt=0;cacheReady=false;generation++;},render,refresh,sync:()=>syncCloud(true),
         // (10.286) Your overall place among the last fetched rows (null before a fetch).
         overallPlace:()=>{const saved=groupCaches.get('all');if(!saved||!window.RankingPages||user==='GUEST-000')return null;const rows=saved.rows.filter(entry=>entry.id!==user);rows.push(self());return window.RankingPages.place(rows,user);},snapshot:()=>{window.syncRankingMetrics();return JSON.parse(JSON.stringify(record));}};
 })();
