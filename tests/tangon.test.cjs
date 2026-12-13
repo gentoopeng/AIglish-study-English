@@ -19,15 +19,22 @@ test("auto: the clock's pose, else a random everyday one that holds a while; a f
   assert.equal(T.src("asleep"), "assets/tangon/bed.webp");
   assert.equal(T.src("drowsy"), "assets/tangon/sleepy.webp");
   assert.equal(T.src("talk"), "assets/tangon/talk.webp");
-  // (10.296) The still picture (first frame) for most of the time, and a one-minute hold.
+  // (10.296) The still picture (first frame), shown while the moving one loads or with motion calm/off.
   assert.equal(T.still("asleep"), "assets/tangon/still/bed.webp");
   assert.equal(T.still("coffee"), "assets/tangon/still/coffee.webp");
-  assert.equal(T.pose("auto", at(12)), T.pose("auto", at(12) + 59000), "the pose holds for a minute");
-  assert.equal(T.line({ today: 0 }, at(12)), T.line({ today: 0 }, at(12) + 59000), "his line holds for a minute");
+  // (10.297) He moves, but the pose and his line change only every three minutes.
+  assert.equal(T.pose("auto", at(12)), T.pose("auto", at(12) + 179000), "the pose holds for three minutes");
+  assert.equal(T.line({ today: 0 }, at(12)), T.line({ today: 0 }, at(12) + 179000), "his line holds for three minutes");
+});
+test("the random pose is always a real pose, in every slot (10.297)", () => {
+  for (let i = 0; i < 2000; i++) {
+    const p = T.pose("auto", at(12) + i * 180000, i % 13);
+    assert.ok(Object.keys(T.POSES).includes(p) || ["asleep", "drowsy", "school"].includes(p), p);
+  }
 });
 test("his words fit the moment: asleep he only sleeps; a streak is mentioned", () => {
   for (let i = 0; i < 30; i++) assert.match(T.line({ today: 0, streak: 9 }, at(3) + i * 11000), /すやすや|寝ている/);
-  const words = new Set(Array.from({ length: 60 }, (_, i) => T.line({ today: 4000, streak: 5 }, at(14) + i * 11000)));
+  const words = new Set(Array.from({ length: 60 }, (_, i) => T.line({ today: 4000, streak: 5 }, at(14) + i * 181000))); // one per three-minute beat
   assert.ok([...words].some((w) => /5日/.test(w)), "the streak comes up");
   assert.ok(![...words].some((w) => /まだ勉強していない/.test(w)), "not 'not yet' after an hour");
 });

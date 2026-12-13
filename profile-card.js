@@ -83,9 +83,9 @@
     stats.style.setProperty("--pc-cols", String(stats.children.length));
     // Tangon and his word, badges. Two pictures stacked: the next pose is loaded first and only
     // then faded in over the old one, so a slow picture never shows as a broken image (10.295).
-    // (10.296) Most of the time he is the still picture (first frame): the animated one only while
-    // he speaks, so he is not moving all the while. A picture loaded once shows at once on the
-    // next card, so opening the tab never starts from a blank Tangon.
+    // (10.297) He moves (the animated picture), but the pose changes very slowly. While the
+    // animated picture loads, its still (first frame, a tenth of the size) is shown at once, so
+    // opening the tab never starts from a blank Tangon (10.296).
     const foot = el("div", "pc-foot");
     const tangonBox = el("div", "pc-tangon-box");
     const tangonImgs = [0, 1].map(() => {
@@ -106,18 +106,18 @@
     foot.append(tangonBox, bubble, badges);
     inner.append(head, stats, foot);
     card.append(inner);
-    // He speaks for the first 5 seconds of each minute (the talking picture, animated), except
-    // while asleep; the pose and his line change on the same slow beat (10.295, halved in 10.296).
-    // With motion calm/off or the device's reduce-motion he stays still all the time.
+    // He speaks for the first 5 seconds of each three-minute beat (the talking picture), except
+    // while asleep; the pose and his line change on the same very slow beat (10.297: three
+    // minutes). With motion calm/off or the device's reduce-motion he stays still all the time.
     const T = root.Tangon;
     const animated = () => {
       const m = document.documentElement.dataset.motion;
       return !(m === "calm" || m === "off" || m === "test" || matchMedia?.("(prefers-reduced-motion: reduce)").matches);
     };
-    let speaking = Math.floor(Date.now() / 1000) % 60 < 5,
+    let speaking = Math.floor(Date.now() / 1000) % 180 < 5,
       front = 0,
       shownSrc = "",
-      loadingSrc = "";
+      wantedSrc = "";
     const swap = (pose, want, fade) => {
       shownSrc = want;
       const next = tangonImgs[1 - front],
@@ -138,50 +138,63 @@
       }
       front = 1 - front;
     };
-    const showPose = (pose, moving) => {
-      const want = moving ? T.src(pose) : T.still(pose);
-      if (want === shownSrc || want === loadingSrc) return;
-      if (loadedTangon.has(want)) return swap(pose, want, !!shownSrc);
-      loadingSrc = want;
+    const loadTangon = (src, done) => {
+      if (loadedTangon.has(src)) return done();
       const pre = new Image();
       pre.onload = () => {
-        loadedTangon.add(want);
-        if (loadingSrc !== want) return;
-        loadingSrc = "";
-        swap(pose, want, !!shownSrc);
+        loadedTangon.add(src);
+        done();
       };
-      pre.onerror = () => {
-        // Keep the picture that is there; the next beat tries again.
-        if (loadingSrc === want) loadingSrc = "";
-      };
-      pre.src = want;
+      // On error keep the picture that is there; the next beat tries again.
+      pre.src = src;
+    };
+    const showPose = (pose, moving) => {
+      const want = moving ? T.src(pose) : T.still(pose);
+      wantedSrc = want;
+      if (want === shownSrc) return;
+      if (loadedTangon.has(want)) return swap(pose, want, !!shownSrc);
+      // The moving picture is heavy: its still goes up at once, then the moving one fades in.
+      if (moving) {
+        const st = T.still(pose);
+        if (st !== shownSrc)
+          loadTangon(st, () => {
+            if (wantedSrc === want && shownSrc !== want && shownSrc !== st) swap(pose, st, !!shownSrc);
+          });
+      }
+      loadTangon(want, () => {
+        if (wantedSrc === want && shownSrc !== want) swap(pose, want, !!shownSrc);
+      });
     };
     const update = () => {
       if (!T) return;
       const now = Date.now();
       const p = T.pose(d.tangon || "auto", now, String(d.name || "").length);
       const talk = speaking && p !== "asleep";
-      showPose(talk ? "talk" : p, talk && animated());
+      showPose(talk ? "talk" : p, animated());
       say.textContent = T.line({ today: d.today / 1000, streak: d.streak, awake: p !== "asleep" }, now);
     };
     update();
-    // Quietly fetch the other stills (and the talking picture) so later beats swap at once.
+    // Quietly fetch the other pictures in the background (stills first, then the heavy moving
+    // ones well spread out) so later beats swap at once.
     if (T && !tangonWarmed) {
       tangonWarmed = true;
-      const rest = [...Object.keys(T.POSES), "asleep", "drowsy", "school"].map((p) => T.still(p));
-      if (animated()) rest.push(T.src("talk"));
-      rest.forEach((src, i) => {
-        if (loadedTangon.has(src)) return;
+      const poses = [...Object.keys(T.POSES), "asleep", "drowsy", "school", "talk"];
+      const rest = poses.map((p) => [T.still(p), 400]);
+      if (animated()) rest.push(...poses.map((p) => [T.src(p), 2500]));
+      let at = 1500;
+      for (const [src, gap] of rest) {
+        at += gap;
+        if (loadedTangon.has(src)) continue;
         setTimeout(() => {
           const pre = new Image();
           pre.onload = () => loadedTangon.add(src);
           pre.src = src;
-        }, 1500 + i * 400);
-      });
+        }, at);
+      }
     }
     const tick = setInterval(() => {
       if (!card.isConnected) return clearInterval(tick);
-      const s = Math.floor(Date.now() / 1000) % 60;
+      const s = Math.floor(Date.now() / 1000) % 180;
       const next = s < 5;
       if (next !== speaking || s === 0) {
         speaking = next;
