@@ -212,19 +212,27 @@
       person.id === account ? window.LearningRanking.snapshot() : null,
     );
     const later = (value) => (loading ? "…" : value);
+    // (10.296) What the card already shows (ポイント・合計) is not repeated in the list below it;
+    // without a card the list keeps them, so nothing is lost.
     [
-      ["ポイント", (person.id === account ? window.StudyPoints?.balance() || 0 : Number(doc.studyPoints) || 0).toLocaleString("ja-JP") + "pt"],
+      ...(shown
+        ? []
+        : [["ポイント", (person.id === account ? window.StudyPoints?.balance() || 0 : Number(doc.studyPoints) || 0).toLocaleString("ja-JP") + "pt"]]),
       ["ID", person.id],
       [
         "最終アクティブ",
         later(time ? new Date(time).toLocaleString("ja-JP") : "記録なし"),
       ],
-      [
-        "合計勉強時間",
-        later(Math.floor(
-          window.StudyTimeModel.rankingSeconds(stats, "total", Date.now()) / 60,
-        ) + "分"),
-      ],
+      ...(shown
+        ? []
+        : [
+            [
+              "合計勉強時間",
+              later(Math.floor(
+                window.StudyTimeModel.rankingSeconds(stats, "total", Date.now()) / 60,
+              ) + "分"),
+            ],
+          ]),
       ["理解度の記録", later(window.LearningRankingModel.wordCount(ranking) + "語")],
       ["フラッシュ", later(window.LearningRankingModel.flashCount(ranking) + "回")],
       ...(person.id !== account && window.DuelRecords?.get(person.id)

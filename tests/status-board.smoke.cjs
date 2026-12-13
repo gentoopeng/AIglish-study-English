@@ -34,7 +34,8 @@ const { chromium } = require("playwright"),
     // (10.285) The member card: the stats row, Tangon (a picture of the moment) and his word.
     assert.equal(await page.locator("#statusBoard .pc-card .pc-stat").count(), 4, "today, streak, total, points (no collection yet)");
     await page.waitForFunction(() => document.querySelector("#statusBoard .pc-tangon.is-front")?.getAttribute("src"));
-    assert.match(await page.locator("#statusBoard .pc-tangon.is-front").getAttribute("src"), /^assets\/tangon\/[a-z]+\.webp$/);
+    // (10.296) Mostly the still picture; the animated one only while he speaks.
+    assert.match(await page.locator("#statusBoard .pc-tangon.is-front").getAttribute("src"), /^assets\/tangon\/(still\/)?[a-z]+\.webp$/);
     assert.ok((await page.locator("#statusBoard .pc-say").textContent()).length > 0);
     // With data: two hours today, a streak of three days, points with a trend, three books.
     await page.evaluate(() => {

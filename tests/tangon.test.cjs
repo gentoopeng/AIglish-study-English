@@ -19,6 +19,11 @@ test("auto: the clock's pose, else a random everyday one that holds a while; a f
   assert.equal(T.src("asleep"), "assets/tangon/bed.webp");
   assert.equal(T.src("drowsy"), "assets/tangon/sleepy.webp");
   assert.equal(T.src("talk"), "assets/tangon/talk.webp");
+  // (10.296) The still picture (first frame) for most of the time, and a one-minute hold.
+  assert.equal(T.still("asleep"), "assets/tangon/still/bed.webp");
+  assert.equal(T.still("coffee"), "assets/tangon/still/coffee.webp");
+  assert.equal(T.pose("auto", at(12)), T.pose("auto", at(12) + 59000), "the pose holds for a minute");
+  assert.equal(T.line({ today: 0 }, at(12)), T.line({ today: 0 }, at(12) + 59000), "his line holds for a minute");
 });
 test("his words fit the moment: asleep he only sleeps; a streak is mentioned", () => {
   for (let i = 0; i < 30; i++) assert.match(T.line({ today: 0, streak: 9 }, at(3) + i * 11000), /すやすや|寝ている/);
