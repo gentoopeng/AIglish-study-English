@@ -6903,3 +6903,24 @@ Tests:
 - ハーネス（Playwright、モックのみ）：ステータスとほかの人のプロフィールを393px幅と320px幅でスクリーンショット目視。カードは393pxで325×296（ステータス）／305×296（プロフィール）、320pxで232×264、どちらも横はみ出しなし、文字・バッジの崩れなし（320pxで「ポイント」のラベルが折り返していたので折り返し禁止にした）。
 - スモーク：全177本を6本並行で165 pass、落ちた12本（app-motion・daifugo・daifugo-rules・duel-network・flashcard-animation・gacha・group-chat-retention・learning-sync-budget・shared-book-follow・vocab-master-recovery・warmup-flick・word-duel）は1本ずつ再実行して全部通過。gacha・casino・casino-carryover は単独でも通過（賭けたときに賭け残りが減る従来動作も確認）。
 - 未確認（実機のみ）：iPhoneでのカードの大きさの感じ、ガチャ後のヘッダー表示。
+
+## 10.302.00.00 (2026-12-13) 勉強しても「賭け あと○pt」が増えないのを直す
+
+User report (実機フィードバック):
+- 「かけ額増えない」→「勉強しても」。
+
+Cause:
+- 賭け残りは「持ち越し＋今日の勉強秒数×1pt−今日賭けた分」。10.298ではガチャ消費も「賭けた分」に記録され、残りが0でもガチャは引けたため、記録がその日の枠を超えた分だけ“借金”になっていた。10.301でガチャ分は引かれなくなったが、記録済みの借金は残り、勉強しても相殺されて表示が増えなかった。
+- ついでに、ヘッダーの再描画は勉強の「分」が変わったとき＋30秒間隔だけだったので、勉強中の1秒ごとの増加が見えなかった（最大約1分遅れ）。
+
+Change:
+- casino.js：その日の「賭けた分」がその日の枠（持ち越し＋今日の勉強分）を超えている分は、初めて見たときに超過分として記録し（aiglish_casino_staked_offset_<id>）、記録から差し引く。残りは0に戻り、それ以降は勉強1秒ごとに1ptずつ増える。カジノで賭けた分は従来通り減り、残りを超えて賭けることはできないので新たな借金は生まれない。ガチャで減らない10.301の仕様は維持。賭けた分の記録自体（クラウドの casinoStakedJson の days）は書き換えず、超過分は同じ記録に offsets として一緒に運ぶので、ほかの端末でも同じだけ差し引かれる。管理者のリセットでその日の記録が0に戻るときは、超過分も一緒に消す。持ち越しの再生（carryLeft）も超過分を差し引いた記録で計算する。
+- study-time.js：勉強時間の「秒」が変わったら casino-allowance-changed を出し、ヘッダーの「賭け あと○pt」が勉強中1秒ごとに増えて見えるようにした。
+- usage-guide-content.js：「賭け あと○pt」は勉強中1秒ごとに増えることを追記。
+- tests/casino-carryover.smoke.cjs：借金状態（3分勉強・1,000pt記録）で残り0→2分勉強して120pt→20pt賭けて100pt、のシナリオを追加。記録を直接書き換える既存のセットアップでは超過分の記録も消すようにした。
+
+Tests:
+- ユニット：`node --test tests/*.test.cjs` 549 pass / 0 fail（ベースラインと同じ）。
+- ハーネス（Playwright、モックのみ）：3分勉強・4,153pt記録で残り0、超過分3,973ptが記録される／2分勉強して残り120pt／1秒勉強して casino-allowance-changed が飛び残り121pt、ヘッダー表示「賭け あと121pt」をスクリーンショット目視。
+- スモーク：全177本を6本並行で165 pass、落ちた12本（app-motion・daifugo・daifugo-rules・daily-ranking-loading・duel-network・flashcard-animation・flashcard-gesture・group-chat-retention・learning-sync-budget・vocab-master-recovery・warmup-flick・word-duel）は1本ずつ再実行して全部通過。casino・casino-carryover・gacha は単独でも通過（ガチャで減らない・賭けると減る従来動作も確認）。
+- 未確認（実機のみ）：iPhoneで勉強中に「賭け あと○pt」が1秒ごとに増える見え方。

@@ -40,7 +40,10 @@ const { chromium } = require("playwright"),
       const staked = async (bets) => {
         const days = {};
         for (const [offset, amount] of Object.entries(bets)) days[await day(Number(offset))] = amount;
-        await page.evaluate((d) => localStorage.setItem("aiglish_casino_staked_co-a", JSON.stringify({ days: d })), days);
+        await page.evaluate((d) => {
+          localStorage.setItem("aiglish_casino_staked_co-a", JSON.stringify({ days: d }));
+          localStorage.removeItem("aiglish_casino_staked_offset_co-a");
+        }, days);
       };
       const allowance = () => page.evaluate(() => window.Casino.allowance());
       // (10.296) The allowance panel under the gacha is gone; the header's 賭け あと〜pt says it.
@@ -93,7 +96,10 @@ const { chromium } = require("playwright"),
     await t.staked({ "-1": 1200 });
     assert.equal(await t.allowance(), 397 + 180);
     // Older forms of the record (one day, { day, amount }) still read.
-    await t.page.evaluate(async () => localStorage.setItem("aiglish_casino_staked_co-a", JSON.stringify({ day: window.StudyTimeModel.dateKey(Date.now()), amount: 50 })));
+    await t.page.evaluate(async () => {
+      localStorage.setItem("aiglish_casino_staked_co-a", JSON.stringify({ day: window.StudyTimeModel.dateKey(Date.now()), amount: 50 }));
+      localStorage.removeItem("aiglish_casino_staked_offset_co-a");
+    });
     assert.equal(await t.allowance(), 1080 + 180 - 50);
     // Bets are kept by day, the last eleven days (the five that count and the five replayed before them).
     const old = {};
@@ -152,6 +158,23 @@ const { chromium } = require("playwright"),
     await fifth.studied(0, 2);
     assert.equal(await fifth.allowance(), 600 + 120);
     await fifth.page.close();
+    // (10.302) A record past the day's allowance (gacha pulls were recorded as bets for a
+    // while, past what was left) is forgiven once: the amount left is 0, then studying makes
+    // it grow again (1pt a second), and betting takes it down as usual.
+    const debt = await boot("2026-11-20T03:00:00Z");
+    await debt.studied(0, 3);
+    await debt.staked({ 0: 1000 });
+    assert.equal(await debt.allowance(), 0);
+    assert.equal(await debt.text(), "賭け あと0pt");
+    // Two more minutes studied (5 in all): 120pt of it is bettable again.
+    await debt.studied(0, 5);
+    assert.equal(await debt.allowance(), 120);
+    assert.equal(await debt.text(), "賭け あと120pt");
+    // A bet of 20 leaves 100; the forgiven part does not come back.
+    await debt.page.evaluate(() => window.Casino.addStaked(20));
+    assert.equal(await debt.allowance(), 100);
+    await debt.page.close();
+
     assert.deepEqual(errors, []);
     console.log("PASS: the unused part of a day's betting allowance carries on at full value the next day, then halves each day and is gone after five; bets take the oldest first; days before 2026-11-04 do not carry");
   } finally {
