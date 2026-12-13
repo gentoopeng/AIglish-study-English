@@ -188,7 +188,7 @@
       points: d.points.balance == null ? null : d.points.balance,
       collection: worn && worn.collection > 0 ? worn.collection : null,
       // (10.291) up to three medals (chosen in Settings, else the highest)
-      badges: d.guest ? [] : safe(() => root.Badges.icons(root.Badges.shown()), []),
+      badges: d.guest ? [] : safe(() => root.Badges.icons(root.Badges.shown(), { own: true }), []),
       tangon: d.profile?.tangon || "auto",
       online: !d.guest,
     };
@@ -198,10 +198,11 @@
     card.classList.add("sb-member");
     card.querySelector(".pc-name")?.classList.add("sb-name");
     card.querySelector(".pc-title")?.classList.add("sb-chip-title");
-    // The frame rank (by total study time) under the card, as before.
+    // The rank (by total study time) is the colour of the frame around the card, nothing written
+    // (10.295: no RANK badge, no "あと〜" note).
     const wrap = el("section", "sb-hero sb-hero-member sb-rank-" + d.rank.id);
     wrap.setAttribute("aria-label", "プレイヤー情報");
-    wrap.append(card, rankStrip(d));
+    wrap.append(card);
     return wrap;
   }
   function hero(d) {
@@ -233,25 +234,8 @@
     who.append(el("p", "sb-kicker", d.guest ? "GUEST PLAYER" : "PLAYER STATUS"), name, chips);
     if (!d.guest) who.append(el("p", "sb-id", "ID " + d.id));
     top.append(ring, who);
-    card.append(top, rankStrip(d));
+    card.append(top);
     return card;
-  }
-  function rankStrip(d) {
-    // Rank by study time (the frames): the current one and the way to the next.
-    const rank = el("div", "sb-rank");
-    const label = el("div", "sb-rank-label");
-    const badge = el("span", "sb-rank-badge");
-    badge.append(el("small", "", "RANK"), el("b", "", d.rank.name));
-    const steps = el("div", "sb-rank-steps");
-    for (let i = 0; i < d.rank.count; i++) steps.append(el("i", i <= d.rank.tier ? "on" : ""));
-    label.append(badge, steps);
-    const bar = el("div", "sb-rank-bar");
-    const fill = el("i");
-    fill.style.setProperty("--sb-fill", String(d.rank.progress));
-    bar.append(fill);
-    const note = el("p", "sb-rank-note", d.rank.next ? "次の「" + d.rank.next.name + "」まで あと" + spoken(d.rank.left) : "MAX");
-    rank.append(label, bar, note);
-    return rank;
   }
 
   function pointsCard(d) {

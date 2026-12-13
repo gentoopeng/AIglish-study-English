@@ -19,8 +19,9 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     await page.addInitScript(() => {
       localStorage.setItem("b3_tutorial_done", "1");
       localStorage.setItem("aiglish_sound_settings", JSON.stringify({ enabled: false }));
+      localStorage.setItem("aiglish_motion", "full"); // an automated browser otherwise gets data-motion="test" (no staging)
     });
-    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.emulateMedia({ reducedMotion: "no-preference" }); // full motion: the staged reveal (10.295) is skipped by hand below
     await page.goto(base);
     await page.getByRole("button", { name: "ゲストで試す" }).click();
     await page.waitForFunction(() => window.__learningBootReady === true && window.Gacha && window.Casino);
@@ -176,6 +177,7 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     await tab.locator(".gacha-banner").click();
     await screen.getByRole("button", { name: "カケラとチケット" }).click();
     await screen.getByRole("button", { name: /SR以上のチケットを使う（1枚）/ }).click();
+    await screen.locator(".gs-rays.is-sr").waitFor(); // an SR builds up with rays behind the card (10.295)
     await screen.locator(".gs-skip").click();
     await screen.locator(".gs-after").waitFor();
     assert.equal(await screen.locator(".gs-reveal .gs-flip").getAttribute("data-id"), "bgs4");

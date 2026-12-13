@@ -1,4 +1,4 @@
-// タンゴン (10.285): which picture of Tangon to show, and what he says.
+// タンゴン (10.285, 10.295 slower): which picture of Tangon to show, and what he says.
 // The picture follows Japan time (the same for every viewer): 0:00-6:00 asleep in bed, 8:00-8:40 and 16:30-18:00 off
 // to school, from 20:00 drowsy, otherwise a random pose that changes now and then; while he speaks, the talking one.
 // A player may fix one pose for others to see (設定); "auto" follows the clock.
@@ -29,7 +29,7 @@
     return null;
   }
   // The pose for this moment: a fixed one, the clock's, or a random one that holds for `hold` ms.
-  function pose(choice = "auto", now = Date.now(), seed = 0, hold = 9000) {
+  function pose(choice = "auto", now = Date.now(), seed = 0, hold = 30000) {
     if (choice && choice !== "auto" && POSES[choice]) return choice;
     const t = timePose(now);
     if (t) return t;
@@ -49,7 +49,7 @@
     [(c) => c.streak >= 3, [(c) => c.streak + "日連続、なかなかやるペン。", (c) => "連続" + c.streak + "日。続けることが一番だペン。"]],
     [() => true, ["単語は使うと覚えるペン。", "わからないは、伸びしろだペン。", "コーヒーでも飲むか。", "バラは今日もきれいだペン。", "帽子の角度、決まってるペン？", "ランキング、上を目指すペン。"]],
   ];
-  function line(ctx = {}, now = Date.now(), hold = 11000) {
+  function line(ctx = {}, now = Date.now(), hold = 30000) {
     const c = { t: japanMinutes(now), today: Math.max(0, Number(ctx.today) || 0), streak: Math.max(0, Number(ctx.streak) || 0) };
     const pool = [];
     // Asleep, he only sleeps (unless a pose is fixed in Settings: then he is awake, ctx.awake).

@@ -449,9 +449,9 @@
     applyAdminReset();
     if (!host.childElementCount) {
       host.innerHTML =
-        '<section class="casino" aria-label="カジノ"><header class="casino-head"><span class="casino-chip">' +
+        '<section class="casino" aria-label="カジノ"><header class="casino-head"><span class="casino-chip" data-casino-chip>' +
         CHIP_SVG +
-        '</span><div><small data-casino-unit></small><strong data-casino-balance></strong></div><p class="casino-today" data-casino-today></p><p class="casino-allow" data-casino-allow></p></header><div class="casino-jackpots" data-casino-jackpots><p class="is-jp"><small>JACKPOT</small><b></b></p><p class="is-sjp"><small>SUPER JACKPOT</small><b></b></p></div><div class="casino-feature"></div><h3 class="casino-sec-title">ミニゲーム<small>横にスワイプ</small></h3><div class="casino-games is-row"></div><p class="casino-note"></p></section>';
+        '</span><div data-casino-balance-box><small data-casino-unit></small><strong data-casino-balance></strong></div><p class="casino-today" data-casino-today></p><p class="casino-allow" data-casino-allow></p></header><div class="casino-jackpots" data-casino-jackpots><p class="is-jp"><small>JACKPOT</small><b></b></p><p class="is-sjp"><small>SUPER JACKPOT</small><b></b></p></div><div class="casino-feature"></div><h3 class="casino-sec-title">ミニゲーム<small>横にスワイプ</small></h3><div class="casino-games is-row"></div><p class="casino-note"></p></section>';
       // (10.288) The gacha on top, すごろくビンゴ in the middle, the other games in a row that scrolls sideways.
       const section = host.querySelector(".casino");
       if (window.Gacha?.banner) section.prepend(window.Gacha.banner());
@@ -494,7 +494,12 @@
     if (host?.childElementCount) {
       showJackpots();
       window.CasinoJackpot?.refresh();
-      host.querySelector("[data-casino-unit]").textContent = real() ? "所持ポイント" : "練習チップ";
+      // (10.295) The points balance is in the app header already; here it is only shown for
+      // practice chips, which appear nowhere else.
+      const practice = !real();
+      host.querySelector("[data-casino-chip]").hidden = !practice;
+      host.querySelector("[data-casino-balance-box]").hidden = !practice;
+      host.querySelector("[data-casino-unit]").textContent = "練習チップ";
       host.querySelector("[data-casino-balance]").textContent = fmt(balance()) + unit();
       const net = todayNet();
       host.querySelector("[data-casino-today]").textContent = net ? "今日 " + signed(net) + unit() : "";

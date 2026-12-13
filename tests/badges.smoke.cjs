@@ -49,9 +49,9 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     await list.waitFor();
     const time = list.locator(".bdg-sec").filter({ hasText: "勉強時間" });
     assert.equal(await time.locator("h3 small").innerText(), "2 / 5");
-    assert.equal(await time.locator(".bdg-item:not(.is-locked)").count(), 2);
-    assert.equal(await list.locator(".bdg-sec").filter({ hasText: "わかる単語" }).locator(".bdg-item:not(.is-locked)").count(), 1);
-    assert.equal(await list.locator(".bdg-sec").count(), 8);
+    assert.equal(await time.locator(".bdg-item").count(), 2, "only earned badges are shown (10.295)");
+    assert.equal(await list.locator(".bdg-sec").filter({ hasText: "わかる単語" }).locator(".bdg-item").count(), 1);
+    assert.equal(await list.locator(".bdg-sec").count(), 2, "kinds with no badge yet are left out");
     await list.screenshot({ path: "/tmp/badges.png" });
     await list.locator(".bag-close").click();
     assert.deepEqual(await page.evaluate(() => window.Badges.shown()), [{ k: "time", t: 2 }, { k: "words", t: 1 }], "the highest first");
@@ -101,7 +101,7 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
         medals: c.querySelectorAll(".pc-badges .bdg-medal").length,
         points: [...c.querySelectorAll(".pc-stat")].find((s) => s.textContent.includes("ポイント"))?.textContent,
         collection: [...c.querySelectorAll(".pc-stat")].some((s) => /収集\\s*12/.test(s.textContent)),
-        tangon: c.querySelector(".pc-tangon").dataset.pose,
+        tangon: c.querySelector(".pc-tangon.is-front")?.dataset.pose || c.querySelector(".pc-tangon").dataset.pose,
         online: !!c.querySelector(".pc-online"),
       };
     });

@@ -21,8 +21,8 @@ const { chromium } = require("playwright"),
       const checks = {
         vocab: ["#headerStudyPoints", ".library-toolbar button"],
         reader: ["#readerPasteButton", "#readerClearButton", "#readerBooksButton"],
-        study: ["#studyRefreshRanking", "#studyEditDay"],
-        titles: ["[data-rank-mode]", "#rankingRefresh", ".ranking-mini-title"],
+        study: ["#studyEditDay"],
+        titles: ["[data-rank-mode]", ".ranking-mini-title"],
       };
       for (const [tab, selectors] of Object.entries(checks)) {
         await page.evaluate((t) => window.switchTab(t), tab);

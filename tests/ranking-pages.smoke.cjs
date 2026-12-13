@@ -48,17 +48,19 @@ const { chromium } = require("playwright"),
       window.fbGetDoc = () => new Promise(() => {});
     });
     await page.locator("#nav-titles").click();
-    assert.equal(requests.length, 0, "opening reads nothing");
     // The pages, the podium first.
     assert.deepEqual(await page.locator(".rk-page").evaluateAll((s) => s.map((x) => x.dataset.rkPage)), ["today", "overall", "time", "points", "casino", "collection", "tap"]);
     assert.equal(await page.locator('[data-rk-page="today"] #studyFriendRanking').count(), 1, "the podium moved here");
     assert.equal(await page.locator("#view-study #studyFriendRanking").count(), 0);
-    // One read fills every page.
+    // Opening fetches by itself (10.295): one read fills every page, today's podium reads its own.
     await page.evaluate(() => window.RankingPages.show("time"));
-    await page.locator("#rankingRefresh").click();
     await page.locator('[data-rk-page="time"] .rk-p1 .rk-name').waitFor();
-    assert.equal(requests.length, 1);
-    const fields = requests[0].structuredQuery.select.fields.map((f) => f.fieldPath);
+    await page.waitForTimeout(100);
+    assert.equal(await page.locator("#rankingRefresh, #studyRefreshRanking").count(), 0, "no manual refresh buttons");
+    const allRequests = requests.filter((b) => b.structuredQuery.where);
+    assert.equal(allRequests.length, 1);
+    assert.equal(requests.filter((b) => !b.structuredQuery.where).length, 1, "today's podium read");
+    const fields = allRequests[0].structuredQuery.select.fields.map((f) => f.fieldPath);
     for (const f of ["rankingLearningSummaryV1", "studyPoints", "casinoStatsV1"]) assert.ok(fields.includes(f), f);
     const names = (key) => page.locator('[data-rk-page="' + key + '"] .rk-row').evaluateAll((b) => b.map((x) => x.querySelector(".rk-name").textContent + " " + x.querySelector(".rk-v").textContent));
     assert.deepEqual(await names("time"), ["エー 10時間", "ビー 2時間", "シー 1分"]);

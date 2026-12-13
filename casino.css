@@ -245,6 +245,7 @@ html body dialog.casino-screen{position:fixed;inset:0;width:100%;max-width:none;
 .casino-waiting{position:absolute;top:10px;right:10px;padding:2px 8px;border-radius:999px;background:rgba(214,183,115,.18);border:1px solid rgba(214,183,115,.55);color:#e9d39c;font:600 10px/1.6 system-ui,sans-serif;font-style:normal;}
 /* Today's study allowance: a full-width line at the bottom of the balance card, wrapping on narrow screens. */
 .casino-head{flex-wrap:wrap;}
+.casino-head [hidden]{display:none!important;}
 .casino-allow{flex:1 0 100%;margin:-4px 0 0;color:#a8a293;font:600 12px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums;}
 .casino-allow:empty{display:none;}
 .casino-allow.is-empty{color:#e6b86a;}

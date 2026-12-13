@@ -273,6 +273,26 @@
       host.append(s);
     }
   }
+  // (10.295) The reveal, staged by rarity. Motion setting: "off" (or the device's reduce-motion)
+  // opens at once; "calm" keeps a short, quiet version; "full" gets the whole staging.
+  const motionMode = () => {
+    if (root.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return "off";
+    const m = document.documentElement.dataset.motion;
+    return m === "off" || m === "test" ? "off" : m === "calm" ? "calm" : "full";
+  };
+  // A ring of light bursting from a card as it opens, and rays behind a rare one.
+  function burst(card, rarity) {
+    const ring = node("span", "gs-ring");
+    ring.style.setProperty("--rc", RC[rarity]);
+    card.append(ring);
+    later(() => ring.remove(), 950);
+  }
+  function rays(host, rarity) {
+    const r = node("div", "gs-rays" + (rarity === "SR" ? " is-sr" : ""));
+    r.style.setProperty("--rc", RC[rarity]);
+    host.prepend(r);
+    return r;
+  }
   function preview(item) {
     const box = node("div", "gs-pv"),
       inner = node("div", "gs-pv-in"),
@@ -331,6 +351,7 @@
   function reset() {
     if (!dlg) return;
     stop();
+    dlg.classList.remove("is-revealing");
     dlg.querySelector(".gs-reveal").replaceChildren();
     dlg.querySelector(".gs-deck").style.opacity = 1;
     dlg.querySelector(".gs-ctl").classList.remove("is-hidden");
@@ -367,24 +388,35 @@
   function reveal(result) {
     const items = result.ids.map(describe);
     const rv = dlg.querySelector(".gs-reveal");
+    const mode = motionMode();
     dlg.querySelector(".gs-deck").style.opacity = 0.3;
     rv.replaceChildren();
     if (items.length === 1) {
       const it = items[0],
+        rank = M.rank(it.rarity),
         f = flip(it, result.dup[0], result.tickets[0]);
       rv.append(f);
       const fin = () => {
-        f.classList.remove("is-lift");
+        f.classList.remove("is-lift", "is-shake");
         f.classList.add("is-open", "is-hint");
         f.querySelector(".gs-seal")?.classList.add("gs-crack");
-        if (M.rank(it.rarity) >= 2 && !rv.querySelector(".gs-sp")) sparks(rv, RC[it.rarity], it.rarity === "SR" ? 10 : 6);
+        if (mode !== "off" && rank >= 1) burst(f, it.rarity);
+        if (mode !== "off" && rank >= 2 && !rv.querySelector(".gs-sp")) sparks(rv, RC[it.rarity], it.rarity === "SR" ? 18 : 10);
         finish();
       };
+      if (mode === "off") return fin();
       skip(fin);
-      later(() => f.classList.add("is-lift"), 60);
-      later(() => M.rank(it.rarity) >= 1 && f.classList.add("is-hint"), 700);
-      later(() => f.querySelector(".gs-seal")?.classList.add("gs-crack"), 1300);
-      later(fin, 1750);
+      dlg.classList.add("is-revealing");
+      const t = mode === "calm" ? 0.55 : 1;
+      // The card rises from the deck, glows in its rarity's colour, trembles, the seal cracks,
+      // then it turns over. Rarer = longer build-up, rays behind it for R and up.
+      f.classList.add("gs-enter");
+      later(() => f.classList.add("is-lift"), 60 * t);
+      later(() => rank >= 1 && f.classList.add("is-hint"), 650 * t);
+      if (mode === "full" && rank >= 2) later(() => rays(rv, it.rarity), 800);
+      later(() => mode === "full" && rank >= 1 && f.classList.add("is-shake"), 1050 * t);
+      later(() => f.querySelector(".gs-seal")?.classList.add("gs-crack"), (rank >= 2 ? 1650 : 1300) * t);
+      later(fin, (rank >= 2 ? 2050 : 1700) * t);
       return;
     }
     const grid = node("div", "gs-grid");
@@ -401,16 +433,31 @@
       const c = cards[i];
       if (!c || c.classList.contains("is-open")) return;
       c.style.animation = "none";
+      c.classList.remove("is-shake");
       c.classList.add("is-open", "is-hint");
       c.querySelector(".gs-seal")?.classList.add("gs-crack");
+      if (mode !== "off" && M.rank(items[i].rarity) >= 2) {
+        burst(c, items[i].rarity);
+        sparks(c, RC[items[i].rarity], items[i].rarity === "SR" ? 8 : 5);
+      }
     };
     const fin = () => {
       cards.forEach((_, i) => open(i));
       finish();
     };
+    if (mode === "off") return fin();
     skip(fin);
-    cards.forEach((_, i) => later(() => open(i), 1000 + i * 230));
-    later(fin, 1000 + 10 * 230 + 300);
+    dlg.classList.add("is-revealing");
+    const t = mode === "calm" ? 0.55 : 1,
+      step = 210 * t,
+      start = 850 * t;
+    cards.forEach((c, i) => {
+      // A rare card glows (and trembles, in full motion) just before its turn.
+      if (M.rank(items[i].rarity) >= 1) later(() => c.classList.add("is-hint"), start + i * step - 180 * t);
+      if (mode === "full" && M.rank(items[i].rarity) >= 2) later(() => c.classList.add("is-shake"), start + i * step - 180 * t);
+      later(() => open(i), start + i * step);
+    });
+    later(fin, start + items.length * step + 350 * t);
   }
   async function go(kind, n, t) {
     if (!dlg) return;
