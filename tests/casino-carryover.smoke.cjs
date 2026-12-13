@@ -43,9 +43,16 @@ const { chromium } = require("playwright"),
         await page.evaluate((d) => localStorage.setItem("aiglish_casino_staked_co-a", JSON.stringify({ days: d })), days);
       };
       const allowance = () => page.evaluate(() => window.Casino.allowance());
+      // (10.296) The allowance panel under the gacha is gone; the header's 賭け あと〜pt says it.
       const text = async () => {
-        await page.evaluate(() => (window.switchTab("vocab"), window.switchTab("casino")));
-        return page.locator("[data-casino-allow]").innerText();
+        await page.evaluate(() => {
+          window.switchTab("vocab");
+          window.switchTab("casino");
+          window.dispatchEvent(new Event("casino-allowance-changed"));
+        });
+        assert.equal(await page.locator("[data-casino-allow]").count(), 0);
+        assert.equal(await page.locator(".casino-head").isHidden(), true);
+        return page.locator("#headerBettable").innerText();
       };
       return { page, day, studied, staked, allowance, text };
     }
@@ -55,11 +62,11 @@ const { chromium } = require("playwright"),
     assert.equal(await t.day(0), "2026-11-20");
     await t.studied(0, 3);
     assert.equal(await t.allowance(), 180);
-    assert.equal(await t.text(), "今日あと 180pt 賭けられます（今日の勉強 3分）");
+    assert.equal(await t.text(), "賭け あと180pt");
     // Yesterday 10 minutes, nothing bet: all 600pt carry into today.
     await t.studied(-1, 10);
     assert.equal(await t.allowance(), 780);
-    assert.equal(await t.text(), "今日あと 780pt 賭けられます（今日の勉強 3分・持ち越し 600pt を含む）");
+    assert.equal(await t.text(), "賭け あと780pt");
     // Two days ago 10 minutes: half of it (300) is worth carrying today.
     await t.studied(-2, 10);
     assert.equal(await t.allowance(), 1080);
@@ -70,11 +77,11 @@ const { chromium } = require("playwright"),
     await t.studied(-5, 16);
     await t.studied(-6, 10);
     assert.equal(await t.allowance(), 1260);
-    assert.equal(await t.text(), "今日あと 1,260pt 賭けられます（今日の勉強 3分・持ち越し 1,080pt を含む）");
+    assert.equal(await t.text(), "賭け あと1,260pt");
     // What is bet today uses the carried part first: 500 bet leaves 580 of it.
     await t.staked({ 0: 500 });
     assert.equal(await t.allowance(), 760);
-    assert.equal(await t.text(), "今日あと 760pt 賭けられます（今日の勉強 3分・持ち越し 580pt を含む）");
+    assert.equal(await t.text(), "賭け あと760pt");
     // Over everything: nothing more, and the hint says how it carries.
     await t.staked({ 0: 99999 });
     assert.equal(await t.allowance(), 0);
@@ -123,7 +130,7 @@ const { chromium } = require("playwright"),
     const secs = await boot("2026-11-20T03:00:00Z");
     await secs.page.evaluate(() => window.StudyTime.mergeCloud({ version: 1, epoch: "study-reset-2.62", days: { [window.StudyTimeModel.dateKey(Date.now())]: { sources: { "test-study": 90000 } } }, offset: 0, updatedAt: Date.now() }));
     assert.equal(await secs.allowance(), 90);
-    assert.equal(await secs.text(), "今日あと 90pt 賭けられます（今日の勉強 1分）");
+    assert.equal(await secs.text(), "賭け あと90pt");
     await secs.page.close();
     const under = await boot("2026-11-20T03:00:00Z");
     await under.page.evaluate(() => window.StudyTime.mergeCloud({ version: 1, epoch: "study-reset-2.62", days: { [window.StudyTimeModel.dateKey(Date.now())]: { sources: { "test-study": 59999 } } }, offset: 0, updatedAt: Date.now() }));
@@ -137,7 +144,7 @@ const { chromium } = require("playwright"),
     await fourth.studied(0, 9);
     assert.equal(await fourth.day(-1), "2026-11-03");
     assert.equal(await fourth.allowance(), 540);
-    assert.equal(await fourth.text(), "今日あと 540pt 賭けられます（今日の勉強 9分）");
+    assert.equal(await fourth.text(), "賭け あと540pt");
     await fourth.page.close();
     const fifth = await boot("2026-11-05T03:00:00Z");
     await fifth.studied(-2, 140);

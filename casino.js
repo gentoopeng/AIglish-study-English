@@ -451,7 +451,7 @@
       host.innerHTML =
         '<section class="casino" aria-label="カジノ"><header class="casino-head"><span class="casino-chip" data-casino-chip>' +
         CHIP_SVG +
-        '</span><div data-casino-balance-box><small data-casino-unit></small><strong data-casino-balance></strong></div><p class="casino-today" data-casino-today></p><p class="casino-allow" data-casino-allow></p></header><div class="casino-jackpots" data-casino-jackpots><p class="is-jp"><small>JACKPOT</small><b></b></p><p class="is-sjp"><small>SUPER JACKPOT</small><b></b></p></div><div class="casino-feature"></div><h3 class="casino-sec-title">ミニゲーム<small>横にスワイプ</small></h3><div class="casino-games is-row"></div><p class="casino-note"></p></section>';
+        '</span><div data-casino-balance-box><small data-casino-unit></small><strong data-casino-balance></strong></div><p class="casino-today" data-casino-today></p></header><div class="casino-jackpots" data-casino-jackpots><p class="is-jp"><small>JACKPOT</small><b></b></p><p class="is-sjp"><small>SUPER JACKPOT</small><b></b></p></div><div class="casino-feature"></div><h3 class="casino-sec-title">ミニゲーム<small>横にスワイプ</small></h3><div class="casino-games is-row"></div><p class="casino-note"></p></section>';
       // (10.288) The gacha on top, すごろくビンゴ in the middle, the other games in a row that scrolls sideways.
       const section = host.querySelector(".casino");
       if (window.Gacha?.banner) section.prepend(window.Gacha.banner());
@@ -495,18 +495,15 @@
       showJackpots();
       window.CasinoJackpot?.refresh();
       // (10.295) The points balance is in the app header already; here it is only shown for
-      // practice chips, which appear nowhere else.
+      // practice chips, which appear nowhere else. (10.296) The "今日あと〜pt賭けられます" panel
+      // under the gacha went too: the header's 賭け あと〜pt says it, so the whole head is
+      // practice-only now.
       const practice = !real();
-      host.querySelector("[data-casino-chip]").hidden = !practice;
-      host.querySelector("[data-casino-balance-box]").hidden = !practice;
+      host.querySelector(".casino-head").hidden = !practice;
       host.querySelector("[data-casino-unit]").textContent = "練習チップ";
       host.querySelector("[data-casino-balance]").textContent = fmt(balance()) + unit();
       const net = todayNet();
       host.querySelector("[data-casino-today]").textContent = net ? "今日 " + signed(net) + unit() : "";
-      // Today's study allowance, on its own line under the balance so it never runs off the card.
-      const allow = host.querySelector("[data-casino-allow]");
-      allow.textContent = allowText();
-      allow.classList.toggle("is-empty", real() && allowance() <= 0);
       showWaiting(host);
       host.querySelector(".casino-note").textContent = real()
         ? "ブラックジャック・ルーレット・ダイスポーカーは1回" + fmt(MAX_BET) + "ptまで賭けられます。"

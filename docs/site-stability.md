@@ -6768,3 +6768,28 @@ Tests:
 - スモーク：全177本。並行実行（4本同時）で168 pass、落ちた9本（app-motion・background-music・bundled-background・daifugo・daifugo-rules・group-chat-retention・icon-frames・sound-effects・word-duel）は1本ずつ再実行して全部通った（background-music・icon-frames・bundled-background・sound-effects は検証用コピーに assets が無かったため main から取ってきて再実行。daifugo 6分48秒・daifugo-rules 3分50秒で、並行実行の180秒制限を超えていた）。手動更新ボタン前提だったテスト（daily-ranking-loading・ranking-loading・ranking-pages・learning-ranking・study-time・tap-targets・word-duel・pwa-directory-background）は「開くと自動で読む」前提に書き換えた。status-board（ランク文字なし・枠のクラス）・badges（持っている段だけ）・casino（実ポイントでは残高を出さない、練習チップは出す）・gacha（フルモーションでスキップ、SRの光）も合わせた。
 - 専用ハーネス（Playwright、モックのみ・本番Firestoreは読んでいない）：タンゴンの絵を1.4〜1.8秒遅らせても壊れた画像は出ず、前の絵が残ってから0.7秒でフェード。姿勢・言葉は30秒保持。ステータスに RANK の文字なし、金の枠（conic-gradient、2px）。バッジは2種類3段だけ、押すと「勉強時間 50時間（銀）／今の記録 60時間／次は「100時間」（金）」。カジノタブに残高なし。SRチケットで `ios-stable-rendering` を付けた状態でも光・震え・封の脈打ち・めくり（transform 0.8s）が動き、火花18。`data-motion="off"` では即時開封でスキップ・光なし。スクリーンショットで目視確認。
 - 未確認（実機のみ）：iPhone での見た目・タップ感、ガチャ演出の実機での動き、タンゴンのフェードの実機での見え方。
+
+## 10.296.00.00 — カジノのパネル削除・タンゴンの即時表示と静けさ・プロフィールの重複削除
+
+What the owner asked:
+- カジノのガチャの下の「今日あと〜pt賭けられます（今日の勉強〜・持ち越し〜を含む）」のパネルを消す（ヘッダーの「賭け あと〜pt」は残す）。
+- ステータスのタンゴンの切り替わりを今の半分の速さに。開いた瞬間に表示されないのも直す。
+- フレンド（ほかの人）を開いたとき、カードにある情報は下の一覧に書かなくていい。
+- キャラの動きが多すぎるので何とかする。
+- メンテナンス画面は外さない（明示指示。触っていない）。
+
+Cause:
+- カジノのパネルは casino.js の `.casino-head`（今日の増減＋賭けられる残り）。10.295で残高を消したあとも実ポイント時にこの2行だけが残っていた。
+- タンゴンの絵はアニメーションWebP（8〜24コマ、無限ループ、90〜270KB）で、カードが出ている間ずっと動いていた。開いた瞬間に空白なのは、カードを描き直すたびに絵が空の img から始まり、読み込み完了後に0.7秒フェードで出ていたため（キャッシュ済みでも非同期）。
+
+Change:
+- casino.js / casino.css：「賭けられる残り」の行を削除し、`.casino-head` は練習チップ（ゲスト・オフライン）のときだけ出す（練習チップの残高と今日の増減はそこにしか出ないため残した）。実ポイント時はガチャの直下がJACKPOTになる。賭けられる残りはヘッダーの「賭け あと〜pt」とゲーム画面の案内で分かる。
+- tangon.js / profile-card.js / profile-card.css / assets/tangon/still/*.webp：姿勢・言葉・話す絵の拍を30秒→60秒（話すのは最初の5秒）。ふだんは静止画（アニメーションの1コマ目、11〜17KB）を出し、動く絵は話す5秒だけ。`data-motion="calm"`・`off`・端末の「動きを減らす」では常に静止画。一度読み込んだ絵は覚えておき、カードを描き直したら即座に（フェードなしで）出す。最初の1枚もフェードなしで出す。ほかの静止画と話す絵は少し遅らせて裏で読み込んでおく。壊れた画像を出さない10.295の先読み方式は維持。
+- people.js：ほかの人のプロフィールで、カードが出ているときは下の一覧から「ポイント」と「合計勉強時間」を消した（カードのポイント・合計と重複）。ID・最終アクティブ・理解度の記録・フラッシュ・対戦成績はそのまま。カードが作れなかったときは一覧に残す。
+- usage-guide-content.js：タンゴンの説明を「1分ごとにゆっくり、ふだんは静かに」に合わせた。
+
+Tests:
+- ユニット：`node --test tests/*.test.cjs` 548 pass / 0 fail（変更前と同じ）。tangon.test に静止画のパスと60秒保持を追加。
+- 専用ハーネス（Playwright、モックのみ・本番Firestoreは読んでいない）：静止画を1.5秒遅らせても壊れた画像は出ず、読み終わるとフェードなしで表示。2枚目のカードは同期的に即表示（opacity 1）。`data-motion="calm"` では静止画。カジノは実ポイントでパネルなし・`.casino-head` 非表示・JACKPOTあり・ヘッダーの「賭け あと0pt」あり。スクリーンショットで目視確認。
+- スモーク：全177本を6本並行で実行し165 pass、落ちた12本（admin-players・app-motion・duel-network・flashcard-animation・flashcard-gesture・group-chat-retention・learning-sync-budget・planner・settings-fit・vocab-master-recovery・warmup-flick・word-duel）は1本ずつ再実行して11本通過。app-motion だけ単独でも落ちる（CPUを40倍遅くしたときの自動calm判定）が、変更前の10.295のコードでも同じく落ちることを確認済みで、今回の変更とは無関係。casino・casino-carryover（賭けられる残りはヘッダー表示で確認する形に書き換え）・badges（プロフィール一覧にポイント・合計勉強時間なし、最終アクティブあり）・status-board（静止画パスを許容）・people・people-recent は通過。
+- 未確認（実機のみ）：iPhoneでのタンゴンの静けさ・即時表示の見え方、カジノとプロフィールの見た目。

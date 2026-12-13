@@ -114,8 +114,12 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     assert.match(seen.points, /4,321/);
     assert.ok(["coffee", "talk"].includes(seen.tangon), seen.tangon);
     assert.equal(seen.online, true);
-    // The record below the card stays.
-    assert.match(await page.locator("dialog[open] .people-detail-data").innerText(), /合計勉強時間/);
+    // (10.296) The list below the card does not repeat what the card shows (ポイント・合計);
+    // the rest of the record stays.
+    const detail = await page.locator("dialog[open] .people-detail-data").innerText();
+    assert.doesNotMatch(detail, /合計勉強時間/);
+    assert.doesNotMatch(detail, /ポイント/);
+    assert.match(detail, /最終アクティブ/);
     await page.screenshot({ path: "/tmp/people-card.png" });
     assert.deepEqual(errors, []);
     console.log("PASS: バッジ — medals by record in the menu, Tangon for others and the card's medals in Settings (saved, published), medals on the status card, another player's card with what they wear and odd entries dropped");

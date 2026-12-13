@@ -33,6 +33,7 @@
 .pc-tangon-box{position:absolute;left:0;bottom:0;width:104px;height:100%;pointer-events:none}
 .pc-tangon{position:absolute;left:0;bottom:10px;width:88px;height:auto;opacity:0;transition:opacity .7s ease}
 .pc-tangon.is-front{opacity:1}
+.pc-tangon.is-instant{transition:none}
 .pc-tangon[data-pose="asleep"]{width:104px;left:-6px;bottom:6px}
 .pc-tangon[data-pose="talk"]{width:80px;left:4px}
 html[data-motion="off"] .pc-tangon{transition:none}
