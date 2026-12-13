@@ -120,7 +120,9 @@ const { chromium, webkit } = require("playwright"),
     await talk.getByRole("button", { name: "プロフィール", exact: true }).click();
     await profile.getByRole("button", { name: "閉じる", exact: true }).click();
     await talk.getByRole("button", { name: "トークを閉じる" }).click();
-    assert.equal(await page.evaluate(() => profileReads), 1);
+    // (10.303) Opening a profile always reads the latest document (the kept copy only
+    // paints the first moment), so the second open reads again.
+    assert.equal(await page.evaluate(() => profileReads), 2);
     await page.evaluate(() => refreshFriendListFromFirebase(false));
     assert.equal(
       await page.evaluate(() => passiveBackups),

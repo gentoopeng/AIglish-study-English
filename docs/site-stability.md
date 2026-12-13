@@ -6924,3 +6924,27 @@ Tests:
 - ハーネス（Playwright、モックのみ）：3分勉強・4,153pt記録で残り0、超過分3,973ptが記録される／2分勉強して残り120pt／1秒勉強して casino-allowance-changed が飛び残り121pt、ヘッダー表示「賭け あと121pt」をスクリーンショット目視。
 - スモーク：全177本を6本並行で165 pass、落ちた12本（app-motion・daifugo・daifugo-rules・daily-ranking-loading・duel-network・flashcard-animation・flashcard-gesture・group-chat-retention・learning-sync-budget・vocab-master-recovery・warmup-flick・word-duel）は1本ずつ再実行して全部通過。casino・casino-carryover・gacha は単独でも通過（ガチャで減らない・賭けると減る従来動作も確認）。
 - 未確認（実機のみ）：iPhoneで勉強中に「賭け あと○pt」が1秒ごとに増える見え方。
+
+## 10.303.00.00 (2026-12-13) ほかの人の勉強時間がランキングに更新されない／ランキングでもカード表示
+
+User report (実機スクショ付き):
+- 「他人の勉強時間などが反映されてなさそうです」「他の人の勉強時間などのデータがランキングなどにこうしんされません」
+- 「この画面でもカードが表示されるように」「このuiいらん」（ランキングで人を押したときの「学習記録」ダイアログ）
+
+Cause (書き込み側が主因):
+- ランキングの集計（rankingLearningSummaryV1：勉強時間・単語・フラッシュ）と studyLedgerJson は、保存の境界（勉強画面を離れる・フラッシュ終了・アプリを閉じる等、saveAfterStudy → save-system）でしかユーザードキュメントへ書かれていなかった（10.255の通信量削減で「勉強中は公開しない」設計）。5分ごとの在席通知（people.js heartbeat）は lastActiveAt だけを書いていた。つまり勉強を続けている人は、セッションが終わるまで他人のランキングでは止まって見えた。自分の行は端末の記録で描くので自分だけ最新に見える。
+- 読み取り側にも古さがあった：プロフィールは開き直しても5分間は保持したコピーが最終回答になっていた（detailSnapshot のキャッシュ）。ランキングを開いたまま眺めていても再取得しなかった（開いたとき＋20秒キャッシュのみ）。
+
+Change:
+- people.js：5分ごとの在席通知の成功後に、ランキング集計の公開（LearningRanking.sync）とポイント残高の反映（StudyPoints.publish）も行う。どちらも「前回から変わっていなければ書かない」ガード付き（集計は fingerprint、ポイントは publishedRevision）。クラウド利用上限で止まっている間は公開しない。これで勉強中の人の勉強時間・単語・フラッシュは最大約5分遅れで他人のランキングに反映される。ポイント残高そのものの確定（wallet への flush）は従来通り保存の境界で、公開はその反映だけ。
+- people.js：プロフィールを開くたびに最新ドキュメントを読む（保持コピーは最初の表示だけ）。総獲得ポイント（カードには残高しかない）をプロフィール下の一覧に追加。ランキングから渡される順位行（合計勉強時間 · 3位）と追加行（カジノ記録）を表示できるようにした。ユーザー一覧にいない人でも、ランキングが知っている名前・アイコンで読み込み中を表示する。
+- ranking.js / study-time.js：ランキングのどのページ（総合・総勉強時間・ポイント・カジノ・コレクション・連打・今日の表彰台）で人を押しても、ユーザー一覧と同じプロフィールカードを開く。「学習記録／カジノの記録」ダイアログは撤去。カジノ・連打ではカジノ記録をカードの下の一覧に残し、順位行も出す。カードと重なる数字は書かない。
+- ranking.js / study-time.js：ランキングを開いている間、1分ごとに裏で再取得する（今日の表彰台も同じ）。
+- usage-guide-content.js：ランキングは開いている間も1分ごとに新しくなること、ほかの人の勉強時間は5分ごとに反映されること、名前を押すとカードが出ることを追記。
+- tests：ranking-pages / ranking-sync / ranking-loading / learning-ranking をカード表示に書き換え。people は「開くたびに読む」期待値に更新。
+
+Tests:
+- ユニット：`node --test tests/*.test.cjs` 549 pass / 0 fail（ベースラインと同じ）。
+- 専用ハーネス（Playwright、モックのみ）：集計公開で summary がドキュメントに入ること、ランキングのタップでカード＋順位行＋総獲得ポイントが出て「学習記録」が出ないこと、5分以内に開き直しても新しい数字になることを確認。スクリーンショット目視。
+- スモーク：全177本を6本並行で166 pass、落ちた11本は1本ずつ再実行して10本通過（daifugo系は240秒制限超過で単独通過）。app-motion だけ単独でも落ちる（CPUを遅くしたときの自動calm判定）が、10.295〜10.302でも同じ箇所で落ちる既知の環境フレーク。ranking-pages・ranking-sync・ranking-loading・daily-ranking-loading・learning-ranking・people・people-profile-switch・people-recent・ranking-publish-budget は通過。
+- 未確認（実機のみ）：iPhoneでほかの人の勉強時間が5分ごとに増えて見えること、カードの見え方。

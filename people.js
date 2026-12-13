@@ -62,12 +62,15 @@
   }
   const detailCache = new Map(),
     detailJobs = new Map();
-  async function detailSnapshot(id) {
+  async function detailSnapshot(id, fresh = false) {
     const key = uid() + "\n" + id,
       account = uid(),
       version = cacheVersion,
       cached = detailCache.get(key);
-    if (id !== account && cached && Date.now() - cached.at < 300000)
+    // (10.303) Opening a profile always reads the latest document: the copy kept for
+    // five minutes only paints the first moment, it must not be the final answer
+    // (another player's study time looked frozen for those five minutes).
+    if (!fresh && id !== account && cached && Date.now() - cached.at < 300000)
       return cached.snap;
     if (detailJobs.has(key)) return detailJobs.get(key);
     const task = (async () => {
@@ -107,7 +110,9 @@
   // as that person's name with 読み込み中… (never a card of zeroes, never the person
   // before). The latest copy (and, for this player, the latest ranking) fills it when it
   // arrives; a failed or missing read leaves that person's own name and a note.
-  async function detail(person) {
+  // extra (10.303): { placeText, rows } from the ranking a tap came from — the place
+  // line (合計勉強時間 · 3位) and records the card does not show (casino records).
+  async function detail(person, extra = {}) {
     const account = uid(),
       version = cacheVersion,
       generation = ++detailGeneration;
@@ -133,16 +138,16 @@
           ? person.doc
           : null;
     if (shownDoc?.deleted) return deleted();
-    fill(dialog, person, shownDoc || {}, shownDoc ? "ready" : "loading");
+    fill(dialog, person, shownDoc || {}, shownDoc ? "ready" : "loading", extra);
     if (!window.db || !window.fbGetDoc) {
-      if (!shownDoc && current()) fill(dialog, person, {}, "failed");
+      if (!shownDoc && current()) fill(dialog, person, {}, "failed", extra);
       return;
     }
     let snap = null,
       failed = false;
     try {
       [snap] = await Promise.all([
-        detailSnapshot(person.id),
+        detailSnapshot(person.id, true),
         person.id === account ? window.LearningRanking.sync() : null,
       ]);
     } catch (error) {
@@ -156,11 +161,11 @@
         window.closeLibraryDialog?.();
         return deleted();
       }
-      fill(dialog, person, latest, "ready");
+      fill(dialog, person, latest, "ready", extra);
     } else if (!shownDoc) {
       // Nothing of this person's was ever shown: say so under their own name instead of
       // leaving a card of zeroes (or the person before) in place.
-      fill(dialog, person, {}, failed ? "failed" : "missing");
+      fill(dialog, person, {}, failed ? "failed" : "missing", extra);
     }
   }
   function deleted() {
@@ -222,7 +227,7 @@
   }
   // state: "ready" (this person's document is in hand), "loading", "failed" or "missing".
   // Anything but ready shows this person's own name and a note, never a card of zeroes.
-  function fill(dialog, person, doc, state) {
+  function fill(dialog, person, doc, state, extra = {}) {
     const account = uid(),
       ready = state === "ready",
       stats = window.StudyTimeModel.readStats(doc),
@@ -263,6 +268,12 @@
         header.append(note);
       }
     }
+    if (extra.placeText) {
+      const place = document.createElement("p");
+      place.className = "people-detail-place";
+      place.textContent = extra.placeText;
+      header.append(place);
+    }
     const ranking = window.LearningRankingModel.merge(
       window.LearningRankingModel.fromProfile(doc),
       person.id === account ? window.LearningRanking.snapshot() : null,
@@ -295,8 +306,14 @@
               ) + "分"),
             ],
           ]),
+      // (10.303) 総獲得ポイント was only in the ranking's old 学習記録 dialog; the card
+      // shows the balance, not the lifetime total, so it belongs in this list.
+      ...(ready && doc.earnedPoints != null && Number.isFinite(Number(doc.earnedPoints))
+        ? [["総獲得ポイント", Number(doc.earnedPoints).toLocaleString("ja-JP") + "pt"]]
+        : []),
       ["理解度の記録", later(window.LearningRankingModel.wordCount(ranking) + "語")],
       ["フラッシュ", later(window.LearningRankingModel.flashCount(ranking) + "回")],
+      ...(Array.isArray(extra.rows) ? extra.rows : []),
       ...(person.id !== account && window.DuelRecords?.get(person.id)
         ? [["対戦成績", (() => { const r = window.DuelRecords.get(person.id); return r.w + "勝" + r.l + "敗" + (r.d ? r.d + "分" : ""); })()]]
         : []),
@@ -656,10 +673,19 @@
     // Another signed-in player opens as a talk (point-loans.js), with the profile a tap away;
     // this player, a guest, or { profile: true } opens the profile.
     open(id, options) {
-      const person = users.find((p) => p.id === id) || { id, name: id, avatar: "" };
+      const listed = users.find((p) => p.id === id);
+      // (10.303) A tap in the rankings knows the name and icon even when the user list
+      // has not loaded that person: the loading state shows them, not the raw id.
+      const person = {
+        id,
+        name: listed?.name || options?.name || id,
+        avatar: listed?.avatar || options?.avatar || "",
+        timestamp: listed?.timestamp || 0,
+        doc: listed?.doc,
+      };
       if (!options?.profile && id !== uid() && uid() !== "GUEST-000" && window.PointLoans?.person)
         return window.PointLoans.person(id, person.doc?.playerName || person.name);
-      return detail(person);
+      return detail(person, { placeText: options?.placeText, rows: options?.rows });
     },
     render,
     refresh,
@@ -803,6 +829,16 @@
       if (uid() === account) {
         heartbeatOwner = account;
         heartbeatAt = Date.now();
+        // (10.303) The same five-minute check-in also publishes the ranking summary
+        // (study time, words, flash) and mirrors the points balance. Until now those
+        // were written only at save boundaries (leaving a study screen, closing the
+        // app), so another player who kept studying looked frozen in the rankings
+        // for as long as their session lasted. Both are guarded: nothing is written
+        // when nothing changed since the last publish.
+        if (!window.FirestoreReadGuard?.paused?.()) {
+          window.LearningRanking?.sync?.().catch(() => {});
+          window.StudyPoints?.publish?.().catch(() => {});
+        }
       }
     } catch (error) {
       console.warn("アクティブ日時は次回に同期します", error);
