@@ -1304,7 +1304,8 @@ function restoreSaveStorage(save,id){
       // (the deleted sheets whose sharing this device still has to stop: this device's own, never replaced by a backup — Codex, PR #636)
       if(key==='aiglish_sheet_unshare_pending_'+id)continue;
       // (10.304) The marks of followed folders' sheets: merged, never replaced by the backup's.
-      if(key==='aiglish_sheet_follow_state_'+id){try{var fs=mergeFollowState(localStorage.getItem(key),stored[key]);if(fs!=null)localStorage.setItem(key,fs);}catch(e){}continue;}
+      // (a merge that differs from the backup is sent to the cloud too, so other devices get it — Codex, PR #665)
+      if(key==='aiglish_sheet_follow_state_'+id){try{var fs=mergeFollowState(localStorage.getItem(key),stored[key]);if(fs!=null){localStorage.setItem(key,fs);var fsBackup=null;try{fsBackup=JSON.stringify(JSON.parse(stored[key]||'{}'));}catch(e){}if(fs!==fsBackup)setTimeout(function(){if(window.queueBackgroundSave)window.queueBackgroundSave();},0);}}catch(e){}continue;}
       if(key.indexOf('core_v4_profile_customization_')===0)continue; // The profile (name/photo) is this device's own, synced by profile.js; a backup must not bring back a name from before a rename.
       if(key==='aiglish_shelf_lost')continue; // What this device set aside.
       if((shelfMerged||keepReader||shelfDeviceOwned)&&shelfKeys.indexOf(key)>=0)continue;
