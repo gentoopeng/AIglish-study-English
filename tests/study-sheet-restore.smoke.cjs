@@ -173,8 +173,33 @@ const { chromium } = require("playwright"),
     assert.deepEqual(await now(), kept, "a broken backup copy changes nothing");
     assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_sheet_recover_skip_rs-a")).sheet_m2));
     assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_sheet_deleted_rs-a")).sheet_x1));
+    // (10.304) A backup saved later elsewhere without this device's ○△✕ marks (the sheet itself unchanged): the marks
+    // stay (merged word by word, the later mark wins); a mark removed here is not brought back; followed folders too.
+    const marked = await page.evaluate(() => {
+      const KEY2 = "aiglish_study_sheets_rs-a",
+        t = Date.now();
+      const base = { id: "sheet_k21", title: "鎌倉仏教", text: "{法然} と {親鸞} と {日蓮}", createdAt: 1000, updatedAt: 2000, open: [] };
+      const mine = { ...base, marks: { 法然: { s: "ok", at: t }, 親鸞: { s: "none", at: t } } };
+      const list = JSON.parse(localStorage.getItem(KEY2) || "[]").filter((x) => x.id !== base.id).concat(mine);
+      localStorage.setItem(KEY2, JSON.stringify(list));
+      localStorage.setItem("aiglish_sheet_saved_at_rs-a", String(t));
+      localStorage.setItem("aiglish_sheet_follow_state_rs-a", JSON.stringify({ "f1|s1": { open: ["a"], h: "H", marks: { apple: { s: "ok", at: t } } } }));
+      const theirs = { ...base, marks: { 親鸞: { s: "bad", at: t - 5000 }, 日蓮: { s: "so", at: t - 5000 } } };
+      window.__restoreSaveStorage(
+        {
+          savedAt: new Date(t + 60000).toISOString(),
+          data: { localStorage: { [KEY2]: JSON.stringify([theirs]), "aiglish_sheet_follow_state_rs-a": JSON.stringify({ "f1|s1": { open: ["b"], h: "H", marks: { pear: { s: "bad", at: t - 1 } } }, "f2|s9": { open: [], h: "Z", marks: {} } }) } },
+        },
+        "rs-a",
+      );
+      const got = JSON.parse(localStorage.getItem(KEY2)).find((x) => x.id === base.id);
+      const follow = JSON.parse(localStorage.getItem("aiglish_sheet_follow_state_rs-a"));
+      return { marks: Object.fromEntries(Object.entries(got.marks).map(([w, v]) => [w, v.s])), follow: { open: follow["f1|s1"].open.sort(), marks: Object.keys(follow["f1|s1"].marks).sort(), other: !!follow["f2|s9"] } };
+    });
+    assert.deepEqual(marked.marks, { 法然: "ok", 親鸞: "none", 日蓮: "so" }, "this device's ○ stays, a removed mark stays removed, the backup's newer word is added");
+    assert.deepEqual(marked.follow, { open: ["a", "b"], marks: ["apple", "pear"], other: true });
     assert.deepEqual(errors, []);
-    console.log("PASS: study sheets are read again after a restore and merged with it (empty backup wipes nothing, deleted ones stay deleted, ties to the later side), lost shared sheets offered back by choice, a deleted shared sheet stops being shared");
+    console.log("PASS: study sheets are read again after a restore and merged with it (○△✕ marks word by word, followed folders too, empty backup wipes nothing, deleted ones stay deleted, ties to the later side), lost shared sheets offered back by choice, a deleted shared sheet stops being shared");
   } finally {
     await browser.close();
   }

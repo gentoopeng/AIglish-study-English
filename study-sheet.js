@@ -99,7 +99,7 @@ window.addEventListener("storage", function (e) { if (!e.key || e.key === storeK
 // the stored list is kept first (aiglish_safety_sheets_<uid>, this device only, the last 3), and the sheet list offers
 // to put it back (10.271 lost sheets and marks that could not be brought back).
 function safetyKey() { return "aiglish_safety_sheets_" + uid(); }
-function markCount(list) { var n = 0; (list || []).forEach(function (x) { if (x && x.marks && typeof x.marks === "object") n += Object.keys(x.marks).length; }); return n; }
+function markCount(list) { var n = 0; (list || []).forEach(function (x) { if (x && x.marks && typeof x.marks === "object") n += Object.keys(x.marks).filter(function (w) { return markOf(x, w) !== "none"; }).length; }); return n; }
 var deliberate = false; // (a sheet the player deletes: no safety copy for that)
 function keepSafety(next) {
 if (deliberate) return;
@@ -134,7 +134,7 @@ list.forEach(function (c) {
 if (!c || !c.id) return;
 var now = cur[c.id];
 if (!now) { sheets.push(c); return; }
-Object.keys(c.marks || {}).forEach(function (w) { if (!oddKey(w) && !(now.marks && Object.prototype.hasOwnProperty.call(now.marks, w))) marks++; });
+Object.keys(c.marks || {}).forEach(function (w) { if (!oddKey(w) && markOf(c, w) !== "none" && markOf(now, w) === "none") marks++; });
 });
 return { sheets: sheets, marks: marks, list: list };
 }
@@ -156,7 +156,7 @@ if (!c || !c.id) return;
 var now = byId[c.id];
 if (!now) { cur.push(c); delete dead[c.id]; if (c.folder) addFolder(c.folder); return; }
 Object.keys(c.marks || {}).forEach(function (w) {
-if (oddKey(w) || (now.marks && Object.prototype.hasOwnProperty.call(now.marks, w))) return;
+if (oddKey(w) || markOf(c, w) === "none" || markOf(now, w) !== "none") return;
 now.marks = now.marks || {};
 now.marks[w] = c.marks[w];
 });
@@ -170,7 +170,7 @@ window.renderStudySheets();
 };
 }
 function saveSheets() {
-try { var next = loadSheets(); keepSafety(next); localStorage.setItem(storeKey(), JSON.stringify(next)); localStorage.setItem("aiglish_sheet_saved_at_" + uid(), String(Date.now())); }
+try { var next = loadSheets(); keepSafety(next); localStorage.setItem(storeKey(), JSON.stringify(next)); localStorage.setItem("aiglish_sheet_saved_at_" + uid(), String(Date.now())); if (window.queueBackgroundSave) window.queueBackgroundSave(); }
 catch (e) { if (window.showToast) window.showToast("保存できませんでした（容量不足の可能性があります）", "error");}
 }
 // 10.274: giving back sheets lost on this device. 10.271 could save an old list over the player's sheets (and the
@@ -1347,8 +1347,9 @@ return m && (m.s === "ok" || m.s === "so" || m.s === "bad") ? m.s : "none";
 function setMark(sheet, word, status) {
 if (!sheet || oddKey(word)) return;
 var marks = sheet.marks && typeof sheet.marks === "object" ? sheet.marks : {};
-if (status === "none") delete marks[word];
-else marks[word] = { s: status, at: Date.now() };
+// (10.304) A removed mark stays as { s: "none", at } (markOf reads it as none): a cloud backup's older mark of the word is
+// then not brought back when the two copies are merged (save-system.js mergeSheetMarks).
+marks[word] = { s: status, at: Date.now() };
 sheet.marks = marks;
 }
 // The gauge: how many of the sheet's different hidden words are ○, △, ✕ or not rated yet.
