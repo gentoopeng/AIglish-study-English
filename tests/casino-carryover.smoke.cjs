@@ -127,6 +127,23 @@ const { chromium } = require("playwright"),
     });
     assert.deepEqual(await t.page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_casino_staked_co-a")).days), {});
     assert.equal(await t.page.evaluate(() => localStorage.getItem("aiglish_casino_reset_seen_co-a")), "5000");
+    // (10.307, Codex PR #667) When this device knows which day was reset, the backup's other days are still merged.
+    await t.page.evaluate(() => {
+      localStorage.setItem("aiglish_casino_staked_co-a", JSON.stringify({ days: {} }));
+      localStorage.setItem("aiglish_casino_reset_days_co-a", JSON.stringify({ days: { "2026-11-20": 5000 } }));
+      window.__restoreSaveStorage({ savedAt: new Date(Date.now() + 60000).toISOString(), data: { localStorage: { "aiglish_casino_staked_co-a": JSON.stringify({ days: { "2026-11-20": 900, "2026-11-19": 40 } }), "aiglish_casino_reset_seen_co-a": "100" } } }, "co-a");
+    });
+    assert.deepEqual(await t.page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_casino_staked_co-a")).days), { "2026-11-19": 40 }, "the reset day stays reset, the other day is kept");
+    // An operator reset taken here records its day (for the merge above).
+    await t.page.evaluate(async () => {
+      localStorage.removeItem("aiglish_casino_reset_days_co-a");
+      localStorage.setItem("aiglish_casino_reset_seen_co-a", "0");
+      window.fbGetDoc = async (ref) => ({ exists: () => ref === "shared/casino_reset", data: () => ({ players: { "co-a": { at: 7000, day: "2026-11-18" } } }) });
+      window.switchTab("vocab");
+      window.switchTab("casino");
+    });
+    await t.page.waitForFunction(() => localStorage.getItem("aiglish_casino_reset_days_co-a"));
+    assert.deepEqual(await t.page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_casino_reset_days_co-a")).days), { "2026-11-18": 7000 });
     // A backup that has taken a reset this device has not: its record is taken whole (the reset holds here too).
     await t.page.evaluate(() => {
       localStorage.setItem("aiglish_casino_staked_co-a", JSON.stringify({ days: { "2026-11-20": 900 } }));
