@@ -257,6 +257,16 @@
         delete days[e.day];
         delete offsets[e.day];
       }
+      // (10.307) Which days were reset, and when: a cloud backup made before a reset then gives back only its other
+      // days (save-system.js), not the reset day's bets.
+      try {
+        const name = "aiglish_casino_reset_days_" + uid(),
+          had = JSON.parse(localStorage.getItem(name) || "null"),
+          map = had && typeof had.days === "object" && had.days ? had.days : {};
+        for (const e of fresh) map[e.day] = Math.max(Number(map[e.day]) || 0, e.at);
+        const kept = Object.keys(map).sort().slice(-30);
+        localStorage.setItem(name, JSON.stringify({ days: Object.fromEntries(kept.map((d) => [d, map[d]])) }));
+      } catch {}
       saveOffsets(offsets);
       saveStaked(days);
       publishStaked(true);

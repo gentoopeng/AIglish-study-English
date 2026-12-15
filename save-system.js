@@ -1308,7 +1308,12 @@ function restoreSaveStorage(save,id){
       // until the casino was opened (which reads the cloud's record). A backup from before an operator reset that this
       // device has taken does not bring the old bets back. The reset mark: the later one.
       if(key==='aiglish_casino_staked_'+id||key==='aiglish_casino_staked_offset_'+id){try{var seenHere=Number(localStorage.getItem('aiglish_casino_reset_seen_'+id))||0,seenThere=Number(stored['aiglish_casino_reset_seen_'+id])||0;// (a backup that has taken a reset this device has not: its copy is taken whole, with its mark, so the reset holds)
-var cm=seenThere>seenHere?(stored[key]!=null?String(stored[key]):null):mergeCasinoDays(localStorage.getItem(key),seenThere<seenHere?null:stored[key]);if(cm!=null)localStorage.setItem(key,cm);}catch(e){}continue;}
+// (a backup from before a reset this device has taken: only its days that were not reset since — 10.307, Codex PR #667;
+// a device that does not know which days were reset yet keeps its own record)
+var theirsText=stored[key];if(seenThere<seenHere){var resetDays=null;try{var rd=JSON.parse(localStorage.getItem('aiglish_casino_reset_days_'+id)||'null');resetDays=rd&&rd.days&&typeof rd.days==='object'?rd.days:null;}catch(e){}if(!resetDays)theirsText=null;else{try{var tv=JSON.parse(theirsText||'null'),td=tv&&tv.days&&typeof tv.days==='object'?tv.days:(tv&&typeof tv.day==='string'?(function(){var o={};o[tv.day]=Number(tv.amount)||0;return o;})():null);if(td){var keep={};Object.keys(td).forEach(function(d){if(!((Number(resetDays[d])||0)>seenThere))keep[d]=td[d];});theirsText=JSON.stringify({days:keep});}else theirsText=null;}catch(e){theirsText=null;}}}
+var cm=seenThere>seenHere?(stored[key]!=null?String(stored[key]):null):mergeCasinoDays(localStorage.getItem(key),theirsText);if(cm!=null)localStorage.setItem(key,cm);}catch(e){}continue;}
+      // (10.307) Which days were reset: both sides' (the later time of each day).
+      if(key==='aiglish_casino_reset_days_'+id){try{var rdm=mergeCasinoDays(localStorage.getItem(key),stored[key]);if(rdm!=null)localStorage.setItem(key,rdm);}catch(e){}continue;}
       if(key==='aiglish_casino_reset_seen_'+id){try{var rs=Math.max(Number(localStorage.getItem(key))||0,Number(stored[key])||0);if(rs)localStorage.setItem(key,String(rs));}catch(e){}continue;}
       // (10.304) The marks of followed folders' sheets: merged, never replaced by the backup's.
       // (a merge that differs from the backup is sent to the cloud too, so other devices get it — Codex, PR #665)
