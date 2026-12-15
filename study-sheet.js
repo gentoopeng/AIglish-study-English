@@ -169,8 +169,8 @@ if (window.showToast) window.showToast("前の状態から戻しました。", "
 window.renderStudySheets();
 };
 }
-function saveSheets() {
-try { var next = loadSheets(); keepSafety(next); localStorage.setItem(storeKey(), JSON.stringify(next)); localStorage.setItem("aiglish_sheet_saved_at_" + uid(), String(Date.now())); if (window.queueBackgroundSave) window.queueBackgroundSave(); }
+function saveSheets(quiet) {
+try { var next = loadSheets(); keepSafety(next); localStorage.setItem(storeKey(), JSON.stringify(next)); localStorage.setItem("aiglish_sheet_saved_at_" + uid(), String(Date.now())); if (!quiet && window.queueBackgroundSave) window.queueBackgroundSave(); }
 catch (e) { if (window.showToast) window.showToast("保存できませんでした（容量不足の可能性があります）", "error");}
 }
 // 10.274: giving back sheets lost on this device. 10.271 could save an old list over the player's sheets (and the
@@ -767,7 +767,8 @@ sheet.kinds = parsed.kinds || {};
 if (changed) {
 sheet.open = [];
 var keep = {}, words = masksOf(parsed.text);
-Object.keys(sheet.marks || {}).forEach(function (w) { if (!oddKey(w) && words.indexOf(w) >= 0) keep[w] = sheet.marks[w]; });
+// (10.304) A word no longer in the text keeps a "none" mark, so a cloud backup's older mark of it is not merged back.
+Object.keys(sheet.marks || {}).forEach(function (w) { if (!oddKey(w)) keep[w] = words.indexOf(w) >= 0 ? sheet.marks[w] : { s: "none", at: Date.now() }; });
 sheet.marks = keep;
 }
 sheet.updatedAt = Date.now();
@@ -1164,7 +1165,8 @@ sheet.choices = item.choices || {};
 if (changed) {
 sheet.open = [];
 var keep = {}, words = masksOf(item.text);
-Object.keys(sheet.marks || {}).forEach(function (w) { if (!oddKey(w) && words.indexOf(w) >= 0) keep[w] = sheet.marks[w]; });
+// (10.304) A word no longer in the text keeps a "none" mark, so a cloud backup's older mark of it is not merged back.
+Object.keys(sheet.marks || {}).forEach(function (w) { if (!oddKey(w)) keep[w] = words.indexOf(w) >= 0 ? sheet.marks[w] : { s: "none", at: Date.now() }; });
 sheet.marks = keep;
 }
 sheet.from.at = item.at || Date.now();
@@ -1201,8 +1203,8 @@ changed = true;
 delete syncing[sheet.id];
 }
 }
-// (saved only when a copy was read: nothing to do writes nothing)
-if (done) saveSheets();
+// (saved only when a copy was read: nothing to do writes nothing; a cloud save only when a copy changed)
+if (done) saveSheets(!changed);
 return changed;
 }
 // A copy of a shared sheet in this account's sheets (once: adding the same one again opens the copy).

@@ -131,7 +131,9 @@ const { chromium } = require("playwright"),
     await page.waitForFunction(() => /株仲間/.test(JSON.parse(localStorage.getItem("aiglish_study_sheets_sh-b"))[0].text));
     await root.getByText("を認めた").waitFor();
     mine = await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_study_sheets_sh-b")));
-    assert.deepEqual(mine[0].marks, { 田沼意次: "ok" }, "the mark of a word still there is kept, the gone one dropped");
+    // (10.304) the gone one is kept as "none" (so a backup's older mark of it is not merged back)
+    assert.deepEqual(Object.fromEntries(Object.entries(mine[0].marks).filter(([, v]) => v?.s !== "none")), { 田沼意次: "ok" }, "the mark of a word still there is kept, the gone one dropped");
+    assert.equal(mine[0].marks.工藤平助?.s, "none");
     // B edits the copy: it is B's own now and is not changed by the original; a newer original offers a button.
     await root.getByRole("button", { name: /編集/ }).click();
     await dialog.locator('[data-sheet-field="body"]').fill("「田沼意次」は老中になった。");
