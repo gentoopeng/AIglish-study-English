@@ -1303,6 +1303,8 @@ function restoreSaveStorage(save,id){
       if(key==='aiglish_study_sheets_'+id||key==='aiglish_sheet_deleted_'+id||key==='aiglish_sheet_saved_at_'+id||key==='aiglish_sheet_recover_skip_'+id)continue;
       // (the deleted sheets whose sharing this device still has to stop: this device's own, never replaced by a backup — Codex, PR #636)
       if(key==='aiglish_sheet_unshare_pending_'+id)continue;
+      // (10.304) The marks of followed folders' sheets: merged, never replaced by the backup's.
+      if(key==='aiglish_sheet_follow_state_'+id){try{var fs=mergeFollowState(localStorage.getItem(key),stored[key]);if(fs!=null)localStorage.setItem(key,fs);}catch(e){}continue;}
       if(key.indexOf('core_v4_profile_customization_')===0)continue; // The profile (name/photo) is this device's own, synced by profile.js; a backup must not bring back a name from before a rename.
       if(key==='aiglish_shelf_lost')continue; // What this device set aside.
       if((shelfMerged||keepReader||shelfDeviceOwned)&&shelfKeys.indexOf(key)>=0)continue;
@@ -1427,12 +1429,39 @@ function mergeStudySheets(save,id,stored){
   order.forEach(function(sid){
     if(dead[sid])return;
     var pair=byId[sid];
-    if(pair.mine&&pair.theirs){var a=stamp(pair.mine),b=stamp(pair.theirs);merged.push(a>b?pair.mine:b>a?pair.theirs:backupLater?pair.theirs:pair.mine);}
+    // (10.304) Whichever copy is kept, the ○△✕ marks are merged word by word (the later mark of each word wins):
+    // a mark is never lost because the other copy of the sheet was saved later — a player's 暗記 went back to 0%.
+    if(pair.mine&&pair.theirs){var a=stamp(pair.mine),b=stamp(pair.theirs),kept=a>b?pair.mine:b>a?pair.theirs:backupLater?pair.theirs:pair.mine;var both=Object.assign({},kept);both.marks=mergeSheetMarks(pair.mine.marks,pair.theirs.marks);merged.push(both);}
     else merged.push(pair.mine||pair.theirs);
   });
   // (storage full: this device's list is left as it is, never the backup's written instead)
   try{localStorage.setItem(sheetKey,JSON.stringify(merged));}catch(e){return;}
   if(JSON.stringify(merged)!==JSON.stringify(theirs)){try{setTimeout(function(){if(window.queueBackgroundSave)window.queueBackgroundSave();},0);}catch(e){}}
+}
+// (10.304) Two copies of a sheet's marks { word: { s, at } }: for each word, the one marked later (a removed mark is kept
+// as { s:"none", at } so it is not brought back by an older copy). Odd keys are left out.
+function mergeSheetMarks(a,b){
+  var out={},odd=function(w){return w==='__proto__'||w==='constructor'||w==='prototype'||/^__.*__$/.test(w);};
+  [a,b].forEach(function(m){if(!m||typeof m!=='object'||Array.isArray(m))return;Object.keys(m).forEach(function(w){var v=m[w];if(odd(w)||!v||typeof v!=='object'||['ok','so','bad','none'].indexOf(v.s)<0)return;var at=Number(v.at)||0;if(!out[w]||at>(Number(out[w].at)||0))out[w]={s:v.s,at:at};});});
+  return out;
+}
+// (10.304) A followed folder's sheets: this player's opened words and marks, by "folder|sheet". Both copies are kept, the
+// marks merged word by word; the opened words of the copy made for the same text are joined.
+function mergeFollowState(mineText,theirsText){
+  var mine,theirs;try{mine=JSON.parse(mineText||'{}');}catch(e){mine=null;}try{theirs=JSON.parse(theirsText||'{}');}catch(e){theirs=null;}
+  if(!theirs||typeof theirs!=='object'||Array.isArray(theirs))return mineText;
+  if(!mine||typeof mine!=='object'||Array.isArray(mine))mine={};
+  var out={};
+  Object.keys(theirs).concat(Object.keys(mine)).forEach(function(k){
+    if(k==='__proto__'||k==='constructor'||k==='prototype'||Object.prototype.hasOwnProperty.call(out,k))return;
+    var x=mine[k],y=theirs[k];
+    if(!x||typeof x!=='object'){out[k]=y;return;}
+    if(!y||typeof y!=='object'){out[k]=x;return;}
+    var open=Array.isArray(x.open)?x.open.slice():[];
+    if(x.h===y.h&&Array.isArray(y.open))y.open.forEach(function(w){if(open.indexOf(w)<0)open.push(w);});
+    out[k]={open:open.slice(0,2000),h:x.h,marks:mergeSheetMarks(x.marks,y.marks)};
+  });
+  return JSON.stringify(out);
 }
 // ---- The reader's shelf: merged with the backup (reader-shelf-merge.js) -------------------------------------------------
 function readerJson(text){try{return JSON.parse(text||'null');}catch(e){return null;}}

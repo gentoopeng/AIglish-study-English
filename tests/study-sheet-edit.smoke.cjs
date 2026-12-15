@@ -55,7 +55,7 @@ const { chromium } = require("playwright"),
     await dialog.getByRole("button", { name: "保存" }).click();
     await root.getByText("江戸のまとめ").waitFor();
     const a = await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_study_sheets_GUEST-000")).find((x) => x.id === "sheet_a"));
-    assert.deepEqual([a.title, a.text, a.open, Object.keys(a.marks), a.choices.甲, a.choices.丁, a.kinds.甲], ["江戸のまとめ", "「甲」と「丁」。", [], ["甲"], ["丙", "戊"], ["己"], "person"]);
+    assert.deepEqual([a.title, a.text, a.open, Object.keys(a.marks).filter((w) => a.marks[w].s !== "none"), a.choices.甲, a.choices.丁, a.kinds.甲], ["江戸のまとめ", "「甲」と「丁」。", [], ["甲"], ["丙", "戊"], ["己"], "person"]);
     assert.ok(a.updatedAt > 0);
     // A new sheet comes first.
     await root.getByRole("button", { name: /一覧/ }).click();

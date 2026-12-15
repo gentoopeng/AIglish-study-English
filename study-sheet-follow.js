@@ -354,7 +354,8 @@
     if (!sheet || !sheet.remote) return;
     const state = obj(jget(keys.state(), {}));
     const marks = {};
-    for (const [w, v] of Object.entries(obj(sheet.marks))) if (!odd(w) && v && ["ok", "so", "bad"].includes(v.s)) marks[w] = { s: v.s, at: Number(v.at) || 0 };
+    // (10.304) "none" is kept too (a removed mark, with its time), so an older copy does not bring the mark back.
+    for (const [w, v] of Object.entries(obj(sheet.marks))) if (!odd(w) && v && ["ok", "so", "bad", "none"].includes(v.s)) marks[w] = { s: v.s, at: Number(v.at) || 0 };
     state[sheet.fid + "|" + sheet.sid] = { open: Array.isArray(sheet.open) ? sheet.open.slice(0, 2000) : [], h: hash(sheet.text), marks };
     jset(keys.state(), state);
     window.queueBackgroundSave?.();
