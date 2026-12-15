@@ -198,6 +198,24 @@ const { chromium } = require("playwright"),
     });
     assert.deepEqual(marked.marks, { 法然: "ok", 親鸞: "none", 日蓮: "so" }, "this device's ○ stays, a removed mark stays removed, the backup's newer word is added");
     assert.deepEqual(marked.follow, { open: ["a", "b"], marks: ["apple", "pear"], other: true });
+    // (Codex, PR #665) The merged follow state differs from the backup: a cloud save is queued; the same backup again queues none.
+    const queued = await page.evaluate(async () => {
+      let n = 0;
+      const real = window.queueBackgroundSave;
+      window.queueBackgroundSave = () => void n++;
+      const KEY3 = "aiglish_sheet_follow_state_rs-a";
+      const same = localStorage.getItem(KEY3),
+        sheets = { "aiglish_study_sheets_rs-a": localStorage.getItem("aiglish_study_sheets_rs-a") };
+      window.__restoreSaveStorage({ savedAt: new Date(Date.now() + 90000).toISOString(), data: { localStorage: { ...sheets, [KEY3]: same } } }, "rs-a");
+      await new Promise((r) => setTimeout(r, 50));
+      const again = n;
+      window.__restoreSaveStorage({ savedAt: new Date(Date.now() + 90000).toISOString(), data: { localStorage: { ...sheets, [KEY3]: JSON.stringify({ "f9|s9": { open: [], h: "Q", marks: {} } }) } } }, "rs-a");
+      await new Promise((r) => setTimeout(r, 50));
+      window.queueBackgroundSave = real;
+      return [again, n];
+    });
+    // (other sheet data earlier in this test queues the same save each time; the follow state adds one only when it differs)
+    assert.equal(queued[1] - queued[0], queued[0] + 1, JSON.stringify(queued));
     assert.deepEqual(errors, []);
     console.log("PASS: study sheets are read again after a restore and merged with it (○△✕ marks word by word, followed folders too, empty backup wipes nothing, deleted ones stay deleted, ties to the later side), lost shared sheets offered back by choice, a deleted shared sheet stops being shared");
   } finally {
