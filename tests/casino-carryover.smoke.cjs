@@ -109,6 +109,38 @@ const { chromium } = require("playwright"),
     const saved = await t.page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_casino_staked_co-a")));
     assert.deepEqual(Object.keys(saved.days).sort(), [...Object.keys(old).slice(2), "2026-11-20"]);
     assert.equal(saved.days["2026-11-20"], 70);
+    // (10.306) A cloud backup saved later with less bet today does not take this device's bets away (the header's
+    // 「賭け あと○pt」 showed far too much until the casino was opened); it adds what it has more of.
+    await t.page.evaluate(() => {
+      localStorage.setItem("aiglish_casino_staked_co-a", JSON.stringify({ days: { "2026-11-20": 500 } }));
+      localStorage.removeItem("aiglish_casino_staked_offset_co-a");
+    });
+    const kept = await t.allowance();
+    await t.page.evaluate(() => window.__restoreSaveStorage({ savedAt: new Date(Date.now() + 60000).toISOString(), data: { localStorage: { "aiglish_casino_staked_co-a": JSON.stringify({ days: { "2026-11-20": 0, "2026-11-19": 40 } }), "aiglish_casino_staked_offset_co-a": JSON.stringify({ days: {} }) } } }, "co-a"));
+    assert.deepEqual(await t.page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_casino_staked_co-a")).days), { "2026-11-19": 40, "2026-11-20": 500 });
+    assert.ok((await t.allowance()) <= kept, "never more after a restore");
+    // A backup from before an operator reset this device has taken does not bring the old bets back.
+    await t.page.evaluate(() => {
+      localStorage.setItem("aiglish_casino_staked_co-a", JSON.stringify({ days: {} }));
+      localStorage.setItem("aiglish_casino_reset_seen_co-a", "5000");
+      window.__restoreSaveStorage({ savedAt: new Date(Date.now() + 60000).toISOString(), data: { localStorage: { "aiglish_casino_staked_co-a": JSON.stringify({ days: { "2026-11-20": 900 } }), "aiglish_casino_reset_seen_co-a": "100" } } }, "co-a");
+    });
+    assert.deepEqual(await t.page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_casino_staked_co-a")).days), {});
+    assert.equal(await t.page.evaluate(() => localStorage.getItem("aiglish_casino_reset_seen_co-a")), "5000");
+    // A backup that has taken a reset this device has not: its record is taken whole (the reset holds here too).
+    await t.page.evaluate(() => {
+      localStorage.setItem("aiglish_casino_staked_co-a", JSON.stringify({ days: { "2026-11-20": 900 } }));
+      window.__restoreSaveStorage({ savedAt: new Date(Date.now() + 60000).toISOString(), data: { localStorage: { "aiglish_casino_staked_co-a": JSON.stringify({ days: { "2026-11-19": 10 } }), "aiglish_casino_reset_seen_co-a": "9000" } } }, "co-a");
+    });
+    assert.deepEqual(await t.page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_casino_staked_co-a")).days), { "2026-11-19": 10 });
+    assert.equal(await t.page.evaluate(() => localStorage.getItem("aiglish_casino_reset_seen_co-a")), "9000");
+    // The older form of the record on this device ({ day, amount }) is kept in a merge.
+    await t.page.evaluate(() => {
+      localStorage.setItem("aiglish_casino_reset_seen_co-a", "9000");
+      localStorage.setItem("aiglish_casino_staked_co-a", JSON.stringify({ day: "2026-11-20", amount: 300 }));
+      window.__restoreSaveStorage({ savedAt: new Date(Date.now() + 60000).toISOString(), data: { localStorage: { "aiglish_casino_staked_co-a": JSON.stringify({ days: { "2026-11-18": 5 } }), "aiglish_casino_reset_seen_co-a": "9000" } } }, "co-a");
+    });
+    assert.deepEqual(await t.page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_casino_staked_co-a")).days), { "2026-11-18": 5, "2026-11-20": 300 });
     await t.page.close();
 
     // A run of days that each studied 1 minute and bet 60 (the oldest first): what was worth most

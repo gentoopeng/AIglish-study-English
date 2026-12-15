@@ -1303,6 +1303,13 @@ function restoreSaveStorage(save,id){
       if(key==='aiglish_study_sheets_'+id||key==='aiglish_sheet_deleted_'+id||key==='aiglish_sheet_saved_at_'+id||key==='aiglish_sheet_recover_skip_'+id)continue;
       // (the deleted sheets whose sharing this device still has to stop: this device's own, never replaced by a backup — Codex, PR #636)
       if(key==='aiglish_sheet_unshare_pending_'+id)continue;
+      // (10.306) What was bet each day (and the forgiven excess): merged day by day, the larger wins, never replaced by the
+      // backup's — an older backup took this device's bets away, and the header's 「賭け あと○pt」 showed far too much
+      // until the casino was opened (which reads the cloud's record). A backup from before an operator reset that this
+      // device has taken does not bring the old bets back. The reset mark: the later one.
+      if(key==='aiglish_casino_staked_'+id||key==='aiglish_casino_staked_offset_'+id){try{var seenHere=Number(localStorage.getItem('aiglish_casino_reset_seen_'+id))||0,seenThere=Number(stored['aiglish_casino_reset_seen_'+id])||0;// (a backup that has taken a reset this device has not: its copy is taken whole, with its mark, so the reset holds)
+var cm=seenThere>seenHere?(stored[key]!=null?String(stored[key]):null):mergeCasinoDays(localStorage.getItem(key),seenThere<seenHere?null:stored[key]);if(cm!=null)localStorage.setItem(key,cm);}catch(e){}continue;}
+      if(key==='aiglish_casino_reset_seen_'+id){try{var rs=Math.max(Number(localStorage.getItem(key))||0,Number(stored[key])||0);if(rs)localStorage.setItem(key,String(rs));}catch(e){}continue;}
       // (10.304) The marks of followed folders' sheets: merged, never replaced by the backup's.
       // (a merge that differs from the backup is sent to the cloud too, so other devices get it — Codex, PR #665)
       if(key==='aiglish_sheet_follow_state_'+id){try{var fs=mergeFollowState(localStorage.getItem(key),stored[key]);if(fs!=null){localStorage.setItem(key,fs);var fsBackup=null;try{fsBackup=JSON.stringify(JSON.parse(stored[key]||'{}'));}catch(e){}if(fs!==fsBackup)setTimeout(function(){if(window.queueBackgroundSave)window.queueBackgroundSave();},0);}}catch(e){}continue;}
@@ -1445,6 +1452,17 @@ function mergeSheetMarks(a,b){
   var out={},odd=function(w){return w==='__proto__'||w==='constructor'||w==='prototype'||/^__.*__$/.test(w);};
   [a,b].forEach(function(m){if(!m||typeof m!=='object'||Array.isArray(m))return;Object.keys(m).forEach(function(w){var v=m[w];if(odd(w)||!v||typeof v!=='object'||['ok','so','bad','none'].indexOf(v.s)<0)return;var at=Number(v.at)||0;if(!out[w]||at>(Number(out[w].at)||0))out[w]={s:v.s,at:at};});});
   return out;
+}
+// (10.306) Two copies of { days: { "YYYY-MM-DD": amount } }: per day the larger amount (the newest 15 days kept, as casino.js
+// does). A broken or missing backup copy leaves this device's as it is.
+function mergeCasinoDays(mineText,theirsText){
+  // (the older form { day, amount } is read too, as casino.js does)
+  var read=function(t){try{var v=JSON.parse(t||'null');if(!v||typeof v!=='object')return null;if(v.days&&typeof v.days==='object')return v.days;if(typeof v.day==='string'){var o={};o[v.day]=Number(v.amount)||0;return o;}return null;}catch(e){return null;}};
+  var theirs=read(theirsText);if(!theirs)return null;
+  var mine=read(mineText)||{},out={};
+  [mine,theirs].forEach(function(d){Object.keys(d).forEach(function(day){if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return;var v=Math.max(0,Number(d[day])||0);if(!(day in out)||v>out[day])out[day]=v;});});
+  var kept=Object.keys(out).sort().slice(-15),days={};kept.forEach(function(d){days[d]=out[d];});
+  return JSON.stringify({days:days});
 }
 // (10.304) A followed folder's sheets: this player's opened words and marks, by "folder|sheet". Both copies are kept, the
 // marks merged word by word; the opened words of the copy made for the same text are joined.
