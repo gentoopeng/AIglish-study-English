@@ -1490,6 +1490,7 @@ window.loadCurrentTextbookData = async function(options) {
   }
   if(myId!==uid||(currentTextbook||"default")!==bookKey||window.__vocabMasterLoadSequence!==request)return;
   vocabList=loadedWords;
+  window.__vocabListBook=bookKey; // (10.323) whose words vocabList holds (vocab_ui.js renderVocabList)
   if(window.LearningData)currentUserVocabProgress=window.LearningData.restore(bookKey,currentUserVocabProgress);
   window.applyUserProgressToVocabList();
   if (typeof window.rebuildVocabStemIndex === "function") window.rebuildVocabStemIndex();

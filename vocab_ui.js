@@ -1681,6 +1681,13 @@
     window.renderVocabList = function() {
         var container = document.getElementById('vocabListContainer');
         if (!container) return;
+        // (10.323) While another book is being opened, the words in memory are still the previous book's: they are not
+        // drawn under the new book's name (the owner saw 古文単語315's words under システム英単語 for a moment).
+        if (window.__vocabSelectionRequest && window.__vocabListBook && window.__vocabListBook !== currentTextbook) {
+            container.replaceChildren();
+            container.textContent = '単語を読み込んでいます…';
+            return;
+        }
         syncVocabHideMode();
         container.innerHTML = "";
         document.getElementById('vocabUnitContents')?.replaceChildren();
