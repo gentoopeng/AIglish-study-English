@@ -298,7 +298,7 @@ if(failed.length)throw Error('次の片付けができませんでした：'+fai
 await window.fbSetDoc(window.fbDoc(window.db,'users',id),{deleted:true,deletedAt:now,deletionState:'complete'});
 await window.TextbookFiles?.remove(id);
 const cache=cachedUsers();localStorage.setItem('core_v4_users',JSON.stringify(cache.filter(user=>user.id!==id)));window.SharedVocabNotes?.invalidate();window.LearningRanking?.invalidate();window.People?.invalidate();
-if(id===myId){purgeLocal(id);localStorage.setItem('core_v4_account_deleted_'+id,'1');localStorage.removeItem('core_v4_userId');await window.AppStorage?.flush();location.reload();return;}
+if(id===myId){purgeLocal(id);localStorage.setItem('core_v4_account_deleted_'+id,'1');localStorage.removeItem('core_v4_userId');localStorage.removeItem('aiglish_live_owner');await window.AppStorage?.flush();location.reload();return;}
 await refresh();message('学習記録・バックアップ・共有メモを完全削除しました。');
 }catch(error){message('完全削除が未完了です。もう一度開いて再実行してください。'+error.message);}finally{lock(false);}
 }
@@ -315,7 +315,7 @@ const key='core_v4_account_deleted_'+id;let blocked=localStorage.getItem(key)===
 if(window.db&&window.fbGetDoc){let timeout;try{const snap=await Promise.race([(window.fbGetDocFromServer||window.fbGetDoc)(window.fbDoc(window.db,'users',id)),new Promise((_,reject)=>timeout=setTimeout(()=>reject(Error('アカウント確認のタイムアウト')),4000))]);if(snap.exists()){blocked=!!snap.data().deleted;if(blocked)localStorage.setItem(key,'1');else localStorage.removeItem(key);}}catch(error){/* Retain local learning when disconnected; never infer deletion from a failed read. */}finally{clearTimeout(timeout);}}
 if(!blocked)return true;
  const wasActive=window.__learningBootReady&&myId===id;await window.TextbookFiles?.remove(id);purgeLocal(id);
-localStorage.removeItem('core_v4_userId');window.__learningBootReady=false;myId='GUEST-000';myName='ゲスト';window.__adminBookEditing=false;window.isAdmin=false;await window.AppStorage?.flush();if(wasActive){location.reload();return false;}const gate=document.getElementById('auth-gate-screen');if(gate)gate.style.display='flex';const error=document.getElementById('authErrorMsg');if(error){error.textContent='このアカウントは管理者により削除されています。';error.style.display='block';}return false;
+localStorage.removeItem('core_v4_userId');localStorage.removeItem('aiglish_live_owner');window.__learningBootReady=false;myId='GUEST-000';myName='ゲスト';window.__adminBookEditing=false;window.isAdmin=false;await window.AppStorage?.flush();if(wasActive){location.reload();return false;}const gate=document.getElementById('auth-gate-screen');if(gate)gate.style.display='flex';const error=document.getElementById('authErrorMsg');if(error){error.textContent='このアカウントは管理者により削除されています。';error.style.display='block';}return false;
 }
 window.AdminPlayers={canStart,open(){mount();if(dialog.open)return;window.toggleSidebar(false);busy=false;authorized=false;window.isAdmin=false;dialog.querySelector('[data-body]').innerHTML='<form data-auth><label>管理者パスワード<input type="password" name="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required></label><button type="submit">管理者ツールを開く</button></form>';message('');dialog.showModal();dialog.querySelector('form').onsubmit=async event=>{event.preventDefault();const input=event.currentTarget.elements.password;if(!window.verifyAdminPassword(input.value.trim())){message('管理者パスワードが違います。');return;}input.value='';authorized=true;window.isAdmin=true;await refreshList();};}};
 })();

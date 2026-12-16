@@ -2089,6 +2089,8 @@ window.showLoginConfirmPopup = function(user) {
 
   document.getElementById("confirmLoginBtn").onclick = function() {
     // ログイン確定は端末へ即時反映する。クラウド復旧を待たせない。
+    // (10.314) Another account's device data is not this account's: the next start puts this account's save back in full.
+    if (localStorage.getItem("aiglish_live_owner") !== user.id) localStorage.removeItem("aiglish_live_owner");
     localStorage.setItem("core_v4_userId", user.id);
     localStorage.setItem("core_v4_userName", user.playerName || "プレイヤー");
     if (!localStorage.getItem("core_v4_userTarget")) localStorage.setItem("core_v4_userTarget", "未設定");
@@ -2795,7 +2797,7 @@ window.logoutToGate = async function() {
       'core_v4_userId', 'core_v4_userName', 'core_v4_userTarget', 'core_v4_userTitle',
       'core_v4_totalExp', 'core_v4_friend_list', 'core_v4_rewarded_titles_cache',
       'core_v4_active_char', 'core_v4_active_weapon', 'core_v4_active_armor',
-      'core_v4_current_textbook_id'
+      'core_v4_current_textbook_id', 'aiglish_live_owner'
     ];
     exactKeys.forEach(function(key) {
       try { localStorage.removeItem(key); } catch (e) { console.error('ログアウト情報を削除できませんでした:', key, e); }
