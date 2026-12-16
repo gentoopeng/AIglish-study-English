@@ -597,5 +597,5 @@
     return b;
   }
 
-  root.Gacha = Object.freeze({ open, banner, draw, mine, keep, describe, catalog, load });
+  root.Gacha = Object.freeze({ open, banner, draw, mine, keep, describe, catalog, load, loaded: () => loaded });
 })(window);
