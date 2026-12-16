@@ -7248,3 +7248,18 @@ Not fixed here:
 
 Tests:
 - `tests/library-edit-hidden-copy.smoke.cjs`（新規）：外したコピーがある配信の単語帳で「編集」を押すと、コピーが一覧に戻り、名前で開く（「共通単語帳」にならない）。直す前は落ちることを確認。
+
+## 10.323.00.00 — 単語帳を切り替えた直後に前の単語帳の単語が出る
+
+What the owner saw:
+- 古文単語315からシステム英単語に切り替えた直後、見出しは「システム英単語」なのに、古文単語315の単語（見る・1–40 / 315）が出た（10.322 の報告のスクショ）。
+
+Cause:
+- `selectVocabLibraryBook` は、`currentTextbook` を先に新しい単語帳にして、単語の読み込み（`loadCurrentTextbookData`）を待つ。その間 `vocabList` はまだ前の単語帳の単語のまま。読み込み中にほかの処理が一覧を描き直すと、前の単語が新しい見出しの下に出た。
+
+Fix:
+- app.js：`vocabList` に単語を入れたとき、どの単語帳の単語かを `__vocabListBook` に残す。
+- vocab_ui.js `renderVocabList`：単語帳を開いている途中で、`vocabList` が今の単語帳のものでなければ、「単語を読み込んでいます…」だけを出す。
+
+Tests:
+- `tests/book-switch-no-stale.smoke.cjs`（新規）：B の読み込み中に一覧を描き直しても A の単語は出ず、読み込み中の表示になる。読み込みが終わると B の単語が出る。直す前は落ちることを確認。
