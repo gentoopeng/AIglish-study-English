@@ -226,7 +226,11 @@
 
   // ---- the screen ----
   let dlg = null,
-    tab = "title";
+    tab = "title",
+    // (10.324) The title tab: one side at a time, a sort and a search (the owner found the mixed grid hard to use).
+    side = "front",
+    sortBy = "rar",
+    query = "";
   function preview() {
     const box = dlg.querySelector(".bag-preview");
     box.replaceChildren();
@@ -314,8 +318,8 @@
       .sort((a, b) => M.rank(b.rarity) - M.rank(a.rarity) || ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || M.parse(a.id).index - M.parse(b.id).index);
     const total = Object.values(G.catalog()).reduce((s, r) => s + r.all.length, 0);
     dlg.querySelector(".bag-count").textContent = "集めた数 " + owned.length + " / " + total;
-    const kinds = tab === "title" ? ["front", "back"] : [tab];
-    const items = owned.filter((x) => kinds.includes(x.kind));
+    if (tab === "title") return titles(col, owned, host);
+    const items = owned.filter((x) => x.kind === tab);
     if (!items.length) {
       host.append(node("p", "bag-empty", "まだありません。カジノのガチャで手に入ります。"));
       return;
@@ -352,6 +356,84 @@
       }
     }
     host.append(grid);
+  }
+  // (10.324) The title tab: 前の言葉 / 後ろの言葉, what is worn first, a sort (rarity, level, kana) and a search; slim rows.
+  function titles(col, owned, host) {
+    const ctl = node("div", "bag-tctl"),
+      seg = node("div", "bag-side");
+    seg.setAttribute("role", "tablist");
+    for (const [k, label] of [["front", "前の言葉"], ["back", "後ろの言葉"]]) {
+      const n = owned.filter((x) => x.kind === k).length;
+      const b = node("button", "", label + " " + n);
+      b.type = "button";
+      b.dataset.bagSide = k;
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", String(side === k));
+      b.onclick = () => {
+        side = k;
+        list();
+      };
+      seg.append(b);
+    }
+    const tools = node("div", "bag-ttools"),
+      search = node("input", "bag-search"),
+      sort = node("select", "bag-sort");
+    search.type = "search";
+    search.placeholder = "言葉で探す";
+    search.setAttribute("aria-label", "称号の言葉で探す");
+    search.value = query;
+    for (const [v, label] of [["rar", "レア度順"], ["lv", "レベル順"], ["kana", "あいうえお順"]]) {
+      const o = node("option", "", label);
+      o.value = v;
+      sort.append(o);
+    }
+    sort.value = sortBy;
+    sort.setAttribute("aria-label", "並べ方");
+    tools.append(search, sort);
+    ctl.append(seg, tools);
+    const rowsEl = node("div", "bag-tlist");
+    const rows = () => {
+      rowsEl.replaceChildren();
+      const worn = col.equipped[SLOT[side]];
+      const q = query.trim().toLowerCase();
+      const items = owned
+        .filter((x) => x.kind === side && (!q || String(x.name).toLowerCase().includes(q)))
+        .sort((a, b) => (b.id === worn) - (a.id === worn) || (sortBy === "lv" ? levelOf(col, b.id) - levelOf(col, a.id) || msOf(col, b.id) - msOf(col, a.id) : 0) || (sortBy === "kana" ? kana(a, b) : 0) || M.rank(b.rarity) - M.rank(a.rarity) || kana(a, b));
+      if (!items.length) {
+        rowsEl.append(node("p", "bag-empty", q ? "見つかりません。" : "まだありません。カジノのガチャで手に入ります。"));
+        return;
+      }
+      for (const it of items) {
+        const on = worn === it.id,
+          lv = levelOf(col, it.id),
+          ms = msOf(col, it.id),
+          need = M.LEVELS[lv],
+          was = lv ? M.LEVELS[lv - 1] : 0;
+        const b = tile(it, on, it.name + "（" + (it.kind === "front" ? "前" : "後") + "・" + it.rarity + "・Lv" + lv + "）" + (on ? "を外す" : "をつける"));
+        b.classList.add("bag-trow");
+        const word = node("span", "bag-word gt-" + R[it.rarity], it.name);
+        const rar = node("span", "bag-trar", it.rarity);
+        const lvEl = node("span", "bag-tlv", "Lv" + lv);
+        const bar = node("span", "bag-bar");
+        const fill = node("i");
+        fill.style.width = (need ? Math.min(100, ((ms - was) / (need - was)) * 100) : 100).toFixed(0) + "%";
+        bar.append(fill);
+        b.append(rar, word, lvEl, bar);
+        if (on) b.append(node("span", "bag-tworn", "つけている"));
+        b.onclick = () => choose(it.kind, on ? null : it.id);
+        rowsEl.append(b);
+      }
+    };
+    search.oninput = () => {
+      query = search.value;
+      rows();
+    };
+    sort.onchange = () => {
+      sortBy = sort.value;
+      rows();
+    };
+    rows();
+    host.append(ctl, rowsEl);
   }
   function setLine() {
     const col = G.mine(),

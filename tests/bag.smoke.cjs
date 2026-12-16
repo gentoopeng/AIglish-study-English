@@ -71,18 +71,35 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     const doc = (ref) => page.evaluate((r) => window.__docs.get(r), ref);
     await page.evaluate(() => window.Bag.open());
     await bag.waitFor();
-    await bag.locator(".bag-grid.is-title .bag-item").nth(2).waitFor();
+    // (10.324) The title tab shows one side at a time (前の言葉 first), as slim rows, with a search and a sort.
+    await bag.locator(".bag-tlist .bag-trow").nth(1).waitFor();
     const total = await page.evaluate(() => Object.values(window.Gacha.catalog()).reduce((s, r) => s + r.all.length, 0));
     assert.equal(await bag.locator(".bag-count").innerText(), "集めた数 5 / " + total);
-    const words = await bag.locator(".bag-grid.is-title .bag-word").allInnerTexts();
-    assert.equal(words.length, 3, "title words only on the title tab");
+    assert.deepEqual(await bag.locator(".bag-side button").allInnerTexts(), ["前の言葉 2", "後ろの言葉 1"]);
+    const words = await bag.locator(".bag-tlist .bag-word").allInnerTexts();
+    assert.equal(words.length, 2, "only the front words on 前の言葉");
     const front = await page.evaluate(() => window.Gacha.describe("tfu4").name),
-      back = await page.evaluate(() => window.Gacha.describe("tbu4").name);
+      back = await page.evaluate(() => window.Gacha.describe("tbu4").name),
+      plain = await page.evaluate(() => window.Gacha.describe("tfc0").name);
     assert.equal(words[0], front, "the higher rarity first");
+    // The search keeps only the matching words; the level sort puts the grown word first.
+    await bag.locator(".bag-search").fill(plain);
+    assert.deepEqual(await bag.locator(".bag-tlist .bag-word").allInnerTexts(), [plain]);
+    await bag.locator(".bag-search").fill("存在しない言葉");
+    assert.match(await bag.locator(".bag-tlist").innerText(), /見つかりません/);
+    await bag.locator(".bag-search").fill("");
+    await bag.locator(".bag-sort").selectOption("lv");
+    assert.equal((await bag.locator(".bag-tlist .bag-word").allInnerTexts())[0], front, "Lv first (590000 ms on tfu4)");
+    await bag.locator(".bag-sort").selectOption("rar");
 
-    // Wearing the front and back words of the same set.
+    // Wearing the front and back words of the same set. What is worn comes first, marked つけている.
+    await bag.locator('.bag-item[data-id="tfc0"]').click();
+    await page.waitForFunction(() => window.__docs.get("users/bag-a/collection/main").equipped.front === "tfc0");
+    assert.equal((await bag.locator(".bag-tlist .bag-word").allInnerTexts())[0], plain, "the worn word first");
+    assert.match(await bag.locator('.bag-item[data-id="tfc0"]').innerText(), /つけている/);
     await bag.locator('.bag-item[data-id="tfu4"]').click();
     await page.waitForFunction(() => window.__docs.get("users/bag-a/collection/main").equipped.front === "tfu4");
+    await bag.locator('.bag-side button[data-bag-side="back"]').click();
     await bag.locator('.bag-item[data-id="tbu4"]').click();
     await bag.locator(".bag-set", { hasText: "セット完成　波紋" }).waitFor();
     // (10.310) The moment the set is made: 「セット完成」 with the effect's name, and the card glows.
@@ -120,6 +137,8 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     assert.deepEqual(card.title, [{ id: "tfu4", lv: 0 }, { id: "tbu4", lv: 0 }]);
     assert.equal(card.set, "UC");
     assert.equal(card.n, 5);
+    assert.equal(await bag.locator('.bag-item[data-id="tbu4"]').getAttribute("aria-pressed"), "true", "the side chosen stays");
+    await bag.locator('.bag-side button[data-bag-side="front"]').click();
     assert.equal(await bag.locator('.bag-item[data-id="tfu4"]').getAttribute("aria-pressed"), "true");
     assert.equal(await bag.locator(".bag-preview .pc-title").textContent(), front + back);
     await bag.locator(".bag-preview .pc-setmark").waitFor();
