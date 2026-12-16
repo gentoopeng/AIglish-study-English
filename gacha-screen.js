@@ -85,8 +85,16 @@
       }
       // (10.316) v:2 — written again once, so a large background kept only in IndexedDB before reaches the browser's storage.
       if (old && old.v === 2 && old.uid === id && old.css === art.css) return;
-      if (art.css.length > 120000) return;
-      localStorage.setItem(SPLASH_KEY, JSON.stringify({ v: 2, uid: id, bg, css: art.css, anim: art.anim || "" }));
+      if (art.css.length > 120000) {
+        if (old && old.uid === id) localStorage.removeItem(SPLASH_KEY);
+        return;
+      }
+      try {
+        localStorage.setItem(SPLASH_KEY, JSON.stringify({ v: 2, uid: id, bg, css: art.css, anim: art.anim || "" }));
+      } catch {
+        // (Codex, PR #681) Did not fit: the old background's CSS does not stay to be shown instead (the id draws it).
+        localStorage.removeItem(SPLASH_KEY);
+      }
     } catch {}
   }
   function keep(col, id) {
