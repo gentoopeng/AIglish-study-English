@@ -108,8 +108,15 @@
       tickets: count(d.tickets),
       equipped: { front: slot(eq.front, "front"), back: slot(eq.back, "back"), bg: slot(eq.bg, "bg"), fx: slot(eq.fx, "fx") },
       pulls,
+      // (10.311) The sets ever worn: { "<rarity letter><index>": first time } (the 図鑑 shows them).
+      sets: Object.fromEntries(Object.entries(d.sets && typeof d.sets === "object" ? d.sets : {}).filter(([k, v]) => /^[curs]\d{1,4}$/.test(k) && Number(v) > 0).map(([k, v]) => [k, Number(v)])),
       revision: Math.max(0, Math.floor(Number(d.revision) || 0)),
     };
+  }
+  // (10.311) The key a set is recorded under ("u4" for UC's pair 4), or null when the two words are not a set.
+  function setKey(front, back) {
+    const r = setOf(front, back);
+    return r ? LETTER[r] + parse(front).index : null;
   }
   // Puts drawn ids into a collection: new ones are owned, duplicates become カケラ (10 → a ticket).
   // Returns { col, dup: [bool], tickets: [rarity | null] } (what each id did); `col` is a new object.
@@ -156,7 +163,7 @@
   }
   const odds = () => RARITIES.slice().reverse().map((r) => [r, WEIGHT[r]]);
 
-  const api = { RARITIES, WEIGHT, COST, SHARDS_PER_TICKET, KEEP_PULLS, LEVELS, rank, catalog, parse, known, rarityOf, roll, ticketDraw, clean, apply, trimPulls, level, setOf, odds };
+  const api = { RARITIES, WEIGHT, COST, SHARDS_PER_TICKET, KEEP_PULLS, LEVELS, rank, catalog, parse, known, rarityOf, roll, ticketDraw, clean, apply, trimPulls, level, setOf, setKey, odds };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GachaModel = Object.freeze(api);
 })(typeof window !== "undefined" ? window : globalThis);

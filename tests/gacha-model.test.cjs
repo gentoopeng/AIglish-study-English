@@ -107,3 +107,12 @@ test("a word's time written as a map by the old bug is read as the number inside
   assert.equal(c.items.tfc1.ms, 5000);
   assert.equal(c.items.tfc2.ms, 0);
 });
+
+test("sets ever worn are kept by key (10.311)", () => {
+  assert.equal(M.setKey("tfu4", "tbu4"), "u4");
+  assert.equal(M.setKey("tfs2", "tbs2"), "s2");
+  assert.equal(M.setKey("tfu4", "tbu5"), null);
+  const c = M.clean({ sets: { u4: 123, s2: "456", "bad.key": 1, c9: 0 } });
+  assert.deepEqual(c.sets, { u4: 123, s2: 456 });
+  assert.deepEqual(M.clean(null).sets, {});
+});

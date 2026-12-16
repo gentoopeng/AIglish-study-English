@@ -208,7 +208,7 @@ html body dialog.bag-screen{position:fixed;inset:0;width:100%;max-width:none;hei
 .bag-preview,.bag-set,.bag-tabs,.bag-msg,.bag-list{max-width:460px;margin-left:auto;margin-right:auto}
 .bag-preview .pc-card{height:276px}
 .bag-set{margin-top:6px;margin-bottom:0;text-align:right;font:11px "Hiragino Mincho ProN","Yu Mincho",serif;color:#cbb27c}
-.bag-tabs{display:grid;grid-template-columns:repeat(3,1fr);margin-top:12px;border-bottom:1px solid rgba(236,231,220,.12)}
+.bag-tabs{display:grid;grid-template-columns:repeat(4,1fr);margin-top:12px;border-bottom:1px solid rgba(236,231,220,.12)}
 .bag-tabs button{padding:9px 4px 8px;border:0;border-bottom:2px solid transparent;background:none;color:#8b94a7;font:600 14px "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.08em;cursor:pointer}
 .bag-tabs button[aria-selected="true"]{color:#ece7dc;border-bottom-color:#cbb27c}
 .bag-msg{margin-top:10px;margin-bottom:0;font:13px/1.6 "Hiragino Mincho ProN","Yu Mincho",serif;color:#e8b7a0}
@@ -301,3 +301,26 @@ html body dialog.bdg-detail{border:0;padding:0;background:transparent;color:#ece
 @media (prefers-reduced-motion:reduce){.ga-ring,.ga-band,.pc-card.is-set .pc-title,.pc-card.is-set .pc-setmark{animation:none!important}.set-burst b,.set-burst::before{animation-duration:.01s!important}.set-burst i{display:none}}
 /* (10.310) SR words in the bag list: a solid light colour with a soft rainbow glow (the clipped gradient was hard to read). */
 .bag-word.gt-sr{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#f6f3ff;animation:none;text-shadow:0 0 5px rgba(255,179,193,.7),0 0 10px rgba(185,220,255,.7)}
+
+/* ---- 図鑑 (bag.js, 10.311) ---- */
+.bag-book{display:grid;gap:14px}
+.bag-book h3{margin:0 0 8px;font:600 14px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;letter-spacing:.06em;color:#ece7dc}
+.book-sets{padding:10px 12px;border:1px solid rgba(203,178,124,.3);border-radius:8px;background:#111a2d}
+.book-sets .bag-empty{margin:4px 0;text-align:left}
+.book-set-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid rgba(236,231,220,.08)}
+.book-set-row:first-of-type{border-top:0}
+.book-set-row .bag-word{flex:1;min-width:0;font-size:14px}
+.book-rar{flex:none;padding:0 5px;border:1px solid currentColor;border-radius:3px;font:600 9px/1.6 Georgia,serif}
+.book-r-c .book-rar{color:#a3a9b5}.book-r-uc .book-rar{color:#8fb3c7}.book-r-r .book-rar{color:#c9a961}.book-r-sr .book-rar{color:#e4e6ea}
+.book-fx{flex:none;font:11px "Hiragino Mincho ProN","Yu Mincho",serif;color:#cbb27c}
+.book-chips{display:flex;gap:8px}
+.book-chip{flex:1;padding:6px 0;border:1px solid rgba(236,231,220,.14);border-radius:99px;background:none;color:#8b94a7;font:600 13px Georgia,serif;cursor:pointer}
+.book-chip[aria-pressed="true"]{border-color:#cbb27c;color:#e8d6a8;background:rgba(203,178,124,.1)}
+.book-lists{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.book-grid{display:flex;flex-direction:column;gap:4px}
+.book-word{display:flex;align-items:baseline;gap:6px;padding:5px 8px;border-radius:4px;background:#111a2d;font:600 13px/1.35 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;overflow-wrap:anywhere}
+.book-word small{margin-left:auto;flex:none;font:10px Georgia,serif;color:#8b94a7}
+.book-word.is-set{box-shadow:inset 0 0 0 1px rgba(203,178,124,.55)}
+.book-word.is-set::before{content:"✦";flex:none;color:#e8d6a8;font-size:11px}
+.book-word.is-missing{color:#3e4659;background:rgba(17,26,45,.5);font-weight:400}
+.book-word.gt-sr{background:#111a2d;-webkit-background-clip:border-box;background-clip:border-box;color:#f6f3ff;animation:none;text-shadow:0 0 5px rgba(255,179,193,.7),0 0 10px rgba(185,220,255,.7)}
