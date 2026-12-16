@@ -100,3 +100,10 @@ test("clean keeps only known fields, the pull records are trimmed, levels and se
   assert.equal(M.COST[1], 100);
   assert.equal(M.COST[10], 1000);
 });
+
+test("a word's time written as a map by the old bug is read as the number inside it (10.309)", () => {
+  const c = M.clean({ items: { tfc0: { at: 1, ms: { _methodName: "FieldValue.increment", Pa: 180000 } }, tfc1: { at: 1, ms: 5000 }, tfc2: { at: 1, ms: null } } });
+  assert.equal(c.items.tfc0.ms, 180000);
+  assert.equal(c.items.tfc1.ms, 5000);
+  assert.equal(c.items.tfc2.ms, 0);
+});

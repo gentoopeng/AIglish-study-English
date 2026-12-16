@@ -80,13 +80,20 @@
     return pick(rng, left(rarityOf(rng, open)));
   }
 
+  // A word's time. (10.309) Before 10.309 an increment() could be written as a map ({ _methodName, …: amount }): the
+  // amount inside (the last time sent) is what is left of it, so it is taken rather than 0.
+  function msOf(v) {
+    if (typeof v === "number" || typeof v === "string") return Number(v) || 0;
+    if (v && typeof v === "object") return Math.max(0, ...Object.values(v).map((x) => (typeof x === "number" && isFinite(x) ? x : 0)));
+    return 0;
+  }
   // The collection document (users/{uid}/collection/main), cleaned: unknown fields dropped.
   function clean(raw) {
     const d = raw && typeof raw === "object" ? raw : {};
     const items = {};
     for (const [id, v] of Object.entries(d.items && typeof d.items === "object" ? d.items : {})) {
       if (!parse(id)) continue;
-      items[id] = { at: Number(v?.at) || 0, ms: Math.max(0, Number(v?.ms) || 0) };
+      items[id] = { at: Number(v?.at) || 0, ms: Math.max(0, msOf(v?.ms)) };
     }
     const count = (o) => Object.fromEntries(RARITIES.map((r) => [r, Math.max(0, Math.floor(Number(o?.[r]) || 0))]));
     const pulls = {};

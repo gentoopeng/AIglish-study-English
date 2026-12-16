@@ -188,6 +188,33 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     assert.deepEqual(await page.evaluate(() => window.Bag.mine().title.map((t) => t.level)), [2, 2], "the cloud's levels are shown here");
     await page.evaluate(() => (myId = "bag-a"));
 
+    // (10.309) In the app every write to a player's own data is cleaned first (__sanitizeForFirestore): Firestore's own
+    // values (an increment) must come through untouched, not rebuilt as a map (a word's time was then read as 0).
+    const kept = await page.evaluate(() => {
+      class NumericIncrementFieldValueImpl {
+        constructor(n) {
+          this._methodName = "FieldValue.increment";
+          this.Pa = n;
+        }
+      }
+      const inc = new NumericIncrementFieldValueImpl(180000);
+      const out = window.__sanitizeForFirestore({ items: { tfc0: { ms: inc } }, at: 1 });
+      return out.items.tfc0.ms === inc && out.at === 1;
+    });
+    assert.equal(kept, true, "an increment comes through the cleaning as it is");
+    // A time already written as a map is written back as its number when the collection is read.
+    await page.evaluate(() => {
+      const d = window.__docs.get("users/bag-a/collection/main");
+      d.items.tfc0 = { at: 1, ms: { _methodName: "FieldValue.increment", Pa: 180000 } };
+      localStorage.removeItem("aiglish_collection_bag-d");
+      window.__docs.set("users/bag-d/collection/main", JSON.parse(JSON.stringify(d)));
+      myId = "bag-d";
+    });
+    await page.evaluate(() => window.Gacha.load());
+    assert.equal((await doc("users/bag-d/collection/main")).items.tfc0.ms, 180000, "the cloud has the number again");
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_collection_bag-d")).items.tfc0.ms), 180000);
+    await page.evaluate(() => (myId = "bag-a"));
+
     // The status card shows what is worn.
     await page.evaluate(() => window.switchTab("status"));
     await page.locator("#statusBoard .pc-title").waitFor();
