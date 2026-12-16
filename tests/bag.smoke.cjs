@@ -89,6 +89,8 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     await page.locator(".set-burst", { hasText: "セット完成" }).waitFor({ state: "attached" });
     assert.match(await page.locator(".set-burst").innerText(), /波紋（UC）/);
     assert.equal(await bag.locator(".bag-preview .pc-card.is-set.is-set-uc").count(), 1);
+    // (10.315) The preview is the full card: Tangon and his word sit below the numbers, not over them.
+    assert.ok(await bag.locator(".bag-preview .pc-card").evaluate((c) => c.querySelector(".pc-foot").getBoundingClientRect().top >= c.querySelector(".pc-stats").getBoundingClientRect().bottom - 1 && c.getBoundingClientRect().height >= 300));
     assert.ok(await bag.locator(".bag-preview .ga-fx .ga-ring").count() >= 3, "rings spreading out");
     // (Codex, PR #671) With 画面の動き：なし the moment is not shown (the card still glows).
     await page.clock.runFor(3000);
