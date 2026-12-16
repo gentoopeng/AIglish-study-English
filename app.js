@@ -2960,6 +2960,10 @@ window.__sanitizeForFirestore = function sanitize(val, seen) {
     return isNaN(val.getTime()) ? null : iso;
   }
   if (t === "object") {
+    // (10.309) Firestore's own values (increment, deleteField, serverTimestamp: FieldValue, with _methodName; Timestamp;
+    // a document reference) are passed as they are. Rebuilt as plain objects they were written as maps: a title word's
+    // time sent with increment() became a map, read back as 0 (levels went back to 0 when a title was taken off).
+    if (typeof val._methodName === "string" || (typeof val.toMillis === "function" && typeof val.seconds === "number") || (typeof val.path === "string" && val.firestore && typeof val.id === "string")) return val;
     if (!seen) { try { seen = new WeakSet(); } catch (e) { seen = null; } }
     if (seen) {
       try { if (seen.has(val)) return Array.isArray(val) ? [] : null; } catch (e) {}

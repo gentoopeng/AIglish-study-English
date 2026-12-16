@@ -745,7 +745,7 @@ test("a save whose returns went below 0 is still a good save", () => {
   assert.equal(S.valid({ ...S.newState(), won: NaN }), false);
 });
 
-test("items: each item is on the normal wheel twice (with ×1 and ×2), kept ×n; ダブルダイス, ぴったり, ガード, 倍がけ (10.270)", () => {
+test("items: each item is on the normal wheel twice (with ×1 and ×2: one item, or two — 10.309), kept ×n; ダブルダイス, ぴったり, ガード, 倍がけ (10.270)", () => {
   const w = S.RULES.normal[100],
     zeroAt = w.findIndex((x) => x.x === 0.5),
     card = S.newCard(seq([0])),
@@ -754,12 +754,15 @@ test("items: each item is on the normal wheel twice (with ×1 and ×2), kept ×n
   assert.deepEqual(Object.keys(S.RULES.items).sort(), ["dice2", "dice3", "exact", "guard", "x2"]);
   assert.ok(S.RULES.accident.every((x) => !x.give), "the accident wheel pays nothing");
   // An item slot: the item goes in the bag and the bet × its x is paid (no item wheel any more).
+  // (10.309) ×2 gives the item twice; ×1 once.
   const got = S.roll(from, card, 100, seq([0, giveAt("guard", 2)]));
-  assert.deepEqual(got.state.items, ["guard"]);
+  assert.deepEqual(got.state.items, ["guard", "guard"]);
   assert.deepEqual(got.events.filter((e) => e.t === "wheel").map((e) => e.wheel), ["normal"]);
-  assert.deepEqual(got.events.find((e) => e.t === "itemGet"), { t: "itemGet", id: "guard", amount: 0, wheel: true });
+  assert.deepEqual(got.events.filter((e) => e.t === "itemGet"), [{ t: "itemGet", id: "guard", amount: 0, wheel: true }, { t: "itemGet", id: "guard", amount: 0, wheel: true, twice: true }]);
   assert.equal(got.gain, 200);
-  assert.equal(S.roll(from, card, 100, seq([0, giveAt("dice3", 1)])).gain, 100);
+  const one = S.roll(from, card, 100, seq([0, giveAt("dice3", 1)]));
+  assert.equal(one.gain, 100);
+  assert.deepEqual(one.state.items, ["dice3"]);
   // Items are kept as a count: a fourth one still goes in.
   const many = S.roll({ ...from, items: ["dice2", "dice2", "exact"] }, card, 100, seq([0, giveAt("dice3", 1)]));
   assert.deepEqual(many.state.items, ["dice2", "dice2", "exact", "dice3"]);
@@ -768,6 +771,10 @@ test("items: each item is on the normal wheel twice (with ×1 and ×2), kept ×n
   assert.equal(top.state.items.length, S.RULES.itemMax);
   assert.equal(top.gain, 200);
   assert.equal(top.events.find((e) => e.t === "itemGet").full, true);
+  // One below the top: the first of the two goes in, the second is refused.
+  const edge = S.roll({ ...from, items: Array(S.RULES.itemMax - 1).fill("guard") }, card, 100, seq([0, giveAt("dice3", 2)]));
+  assert.equal(edge.state.items.length, S.RULES.itemMax);
+  assert.deepEqual(edge.events.filter((e) => e.t === "itemGet").map((e) => !!e.full), [false, true]);
   // ダブルダイス: two dice, the sum moves the piece.
   const two = S.roll({ ...from, pos: 0, items: ["dice2"] }, card, 100, seq([3, 4, zeroAt]), "amy", { items: ["dice2"] });
   assert.equal(two.state.pos, 9);

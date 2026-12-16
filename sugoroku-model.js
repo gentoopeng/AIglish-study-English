@@ -770,10 +770,11 @@
       spin.amount = amount;
       gain += amount;
       if (slot.item) gain += spinItem(state, random, events, cost, dbl);
-      // 10.270: an item on the wheel itself (×2 under 倍がけ).
+      // 10.270: an item on the wheel itself (×2 under 倍がけ). (10.309) A slot's ×2 also gives the item twice (players
+      // read 「ガード×2」 as two items): as many as the slot's ×, times 倍がけ. The bet × x is paid as before.
       if (slot.give)
-        for (let k = 0; k < dbl; k++) {
-          const entry = { t: "itemGet", id: slot.give, amount: 0, wheel: true };
+        for (let k = 0, n = Math.max(1, Math.round(Number(slot.x) || 1)) * dbl; k < n; k++) {
+          const entry = { t: "itemGet", id: slot.give, amount: 0, wheel: true, ...(k ? { twice: true } : {}) };
           if (state.items.length < RULES.itemMax) state.items.push(slot.give);
           else entry.full = true;
           events.push(entry);
