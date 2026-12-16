@@ -20,7 +20,7 @@ const { chromium } = require("playwright"),
       savedAt: "2026-01-01T00:00:00.000Z",
       data: {
         localStorage: { "aiglish_kill_test_cursor": "3", "aiglish_kill_test_history": '["old"]', aiglish_kill_test_missing: "from-backup" },
-        memory: { totalExp: 10, wordMemory: { apple: 1 }, myFriendList: [], userStats: { vocab_reg: 40, seasonTitles: ["s1"] } },
+        memory: { totalExp: 10, wordMemory: { apple: 1 }, myFriendList: [], userStats: { test_count: 40, seasonTitles: ["s1"] } },
       },
     };
     const start = async () => {
@@ -33,7 +33,7 @@ const { chromium } = require("playwright"),
         words: Object.keys(wordMemory).sort(),
         exp: totalExp,
         liveFirst: window.__restoreLiveFirst,
-        flash: JSON.parse(localStorage.getItem("core_v4_user_stats_kill-user") || "{}").vocab_reg,
+        flash: JSON.parse(localStorage.getItem("core_v4_user_stats_kill-user") || "{}").test_count,
         seasons: JSON.parse(localStorage.getItem("core_v4_user_stats_kill-user") || "{}").seasonTitles || [],
       }));
     };
@@ -53,12 +53,13 @@ const { chromium } = require("playwright"),
       localStorage.setItem("aiglish_kill_test_history", '["old","new"]');
       localStorage.setItem("wordMemory", JSON.stringify({ apple: 1, banana: 2 }));
       localStorage.setItem("core_v4_totalExp", "50");
-      // (Codex, PR #675) The device's stats key is behind the full save's counter (counted in memory, caught by that save; a counter kept the larger).
-      localStorage.setItem("core_v4_user_stats_kill-user", JSON.stringify({ vocab_reg: 12, seasonTitles: ["s2"] }));
+      // (Codex, PR #675) The device's stats key is behind the full save's counter (counted in memory, caught by that save; a counter kept the larger). A
+      // season list cleared by a season reset stays cleared (Codex, PR #678)..
+      localStorage.setItem("core_v4_user_stats_kill-user", JSON.stringify({ test_count: 12, seasonTitles: [] }));
       localStorage.removeItem("aiglish_kill_test_missing");
     });
     // The next start keeps it; what the device lacks still comes back from the save.
-    assert.deepEqual(await start(), { cursor: "9", history: '["old","new"]', missing: "from-backup", words: ["apple", "banana"], exp: 50, liveFirst: true, flash: 40, seasons: ["s2", "s1"] });
+    assert.deepEqual(await start(), { cursor: "9", history: '["old","new"]', missing: "from-backup", words: ["apple", "banana"], exp: 50, liveFirst: true, flash: 40, seasons: [] });
     // Another account held this device (or it logged out): the account's own save, not the device's data.
     await page.evaluate(() => {
       localStorage.setItem("aiglish_live_owner", "someone-else");

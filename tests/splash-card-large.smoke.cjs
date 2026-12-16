@@ -20,7 +20,8 @@ const { chromium } = require("playwright"),
     await page.goto("http://127.0.0.1:8000");
     await page.getByRole("button", { name: "ゲストで試す" }).click();
     await page.waitForFunction(() => window.__learningBootReady === true && window.Gacha && window.GachaArt);
-    const size = await page.evaluate(() => window.GachaArt.item("bgr0").css.length);
+    const bigCss = await page.evaluate(() => window.GachaArt.item("bgr0").css),
+      size = bigCss.length;
     assert.ok(size >= 65536, "a background over the 64KB line");
     // An old copy (before 10.316: no v) is written again, even with the same background.
     await page.evaluate(async () => {
@@ -45,7 +46,36 @@ const { chromium } = require("playwright"),
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => typeof window.__splashBg === "string");
     assert.match(await page.evaluate(() => window.__splashBg), /svg/, "the 星空 background is on the splash");
-    console.log("PASS: a large card background reaches the startup splash");
+    // (Codex, PR #677) Upgrading: an old copy only in IndexedDB (as before 10.316), nothing opened. The start moves it to
+    // the browser's storage by itself, so the next splash has it.
+    const nativeBg = () =>
+      page.evaluate(async () => {
+        const f = document.createElement("iframe");
+        document.body.append(f);
+        await new Promise((r) => setTimeout(r, 100));
+        const v = f.contentWindow.localStorage.getItem("aiglish_splash_card");
+        f.remove();
+        return v && JSON.parse(v);
+      });
+    await page.evaluate(async (css) => {
+      const value = JSON.stringify({ uid: "big-u", bg: "bgr0", css, anim: "" });
+      const db = await new Promise((r, j) => { const q = indexedDB.open("aiglish-local-values", 1); q.onsuccess = () => r(q.result); q.onerror = () => j(q.error); });
+      await new Promise((r, j) => { const tx = db.transaction("values", "readwrite"); tx.objectStore("values").put(value, "aiglish_splash_card"); tx.oncomplete = r; tx.onerror = () => j(tx.error); });
+      db.close();
+      const f = document.createElement("iframe");
+      document.body.append(f);
+      await new Promise((r) => setTimeout(r, 100));
+      f.contentWindow.localStorage.removeItem("aiglish_splash_card");
+      f.remove();
+    }, bigCss);
+    assert.equal(await nativeBg(), null);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => !!window.Gacha);
+    assert.deepEqual(await nativeBg().then((v) => v && [v.v, v.bg]), [2, "bgr0"]);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => typeof window.__splashBg === "string");
+    assert.match(await page.evaluate(() => window.__splashBg), /svg/, "after the upgrade start, the splash has it");
+    console.log("PASS: a large card background reaches the startup splash (an old copy is moved at the next start)");
   } finally {
     await browser.close();
   }

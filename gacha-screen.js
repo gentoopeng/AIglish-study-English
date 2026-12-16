@@ -62,6 +62,12 @@
   // (10.313) The startup splash shows the card background this player wears (the owner asked). The splash runs
   // before any script, so it gets the finished CSS (under 100KB; the biggest background is about 90KB).
   const SPLASH_KEY = "aiglish_splash_card";
+  // (Codex, PR #677) A copy kept before 10.316 (only in IndexedDB when large) is moved to the browser's storage as soon as
+  // this script runs (after the app's storage has opened), not only when the collection is next read.
+  try {
+    const kept = JSON.parse(localStorage.getItem(SPLASH_KEY) || "null");
+    if (kept && kept.v !== 2 && typeof kept.css === "string") localStorage.setItem(SPLASH_KEY, JSON.stringify({ ...kept, v: 2 }));
+  } catch {}
   function splashCard(col, id) {
     try {
       const bg = col?.equipped?.bg || "",

@@ -1690,14 +1690,15 @@ function liveMemory(memory,id){
   put('selectedTitle',text('core_v4_userTitle'));
   var friends=json('core_v4_friend_list');if(Array.isArray(friends))put('myFriendList',friends);
   // The stats: this device's, with each counter the larger of the two (Codex, PR #675: a counter can be counted in memory
-  // and caught by the full save before the device's stats key is written), the season lists joined, and the backup's
+  // and caught by the full save before the device's stats key is written), and the backup's
   // study-time ledger merged in (study-time keeps the larger of each source).
   var stats=json('core_v4_user_stats_'+id);
   if(stats&&typeof stats==='object'&&!Array.isArray(stats)){
     var saved=memory.userStats&&typeof memory.userStats==='object'?memory.userStats:{};
     stats=Object.assign({},stats);
-    (window.__STATS_COUNTER_KEYS||[]).forEach(function(k){var a=parseInt(stats[k],10)||0,b=parseInt(saved[k],10)||0;if(b>a)stats[k]=b;});
-    ['seasonTitles','settledSeasons'].forEach(function(k){var list=Array.isArray(stats[k])?stats[k].slice():[];(Array.isArray(saved[k])?saved[k]:[]).forEach(function(x){if(list.indexOf(x)<0)list.push(x);});if(list.length)stats[k]=list;});
+    // (Codex, PR #678) Only the counts that only grow: the ones worked out from what exists now (words registered or
+    // learned, friends, level) and the season lists (a season reset clears them) stay as the device has them.
+    ['test_count','combo_max','high_score','mistake_count','delete_count','reader_open','flash_count','gold_spent'].forEach(function(k){var a=parseInt(stats[k],10)||0,b=parseInt(saved[k],10)||0;if(b>a)stats[k]=b;});
     try{if(saved.study_calendar_v2&&window.StudyTime&&loginUid()===id)window.StudyTime.mergeCloud(saved.study_calendar_v2);}catch(e){}
     put('userStats',stats);
   }
