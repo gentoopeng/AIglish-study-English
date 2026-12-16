@@ -130,8 +130,11 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     await page.waitForFunction(() => window.__docs.get("users/bag-a").profileCardV1.bg === "bgr0");
     await bag.locator(".bag-preview .pc-card.has-bg").waitFor();
     assert.match(await bag.locator(".bag-preview .ga-bg").evaluate((b) => b.style.background), /svg/);
+    // (10.313) The startup splash keeps the worn background for this account; taking it off forgets it.
+    assert.deepEqual(await page.evaluate(() => { const c = JSON.parse(localStorage.getItem("aiglish_splash_card")); return [c.uid, c.bg, c.css === window.GachaArt.item("bgr0").css]; }), ["bag-a", "bgr0", true]);
     await bag.locator('.bag-item[data-id="bgr0"]').click();
     await page.waitForFunction(() => window.__docs.get("users/bag-a").profileCardV1.bg === null);
+    await page.waitForFunction(() => !localStorage.getItem("aiglish_splash_card"));
     await bag.getByRole("tab", { name: "エフェクト" }).click();
     assert.equal(await bag.locator(".bag-grid.is-fx .bag-item").count(), 1);
     // Not owned: refused.

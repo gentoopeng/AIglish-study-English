@@ -7089,3 +7089,24 @@ Fix:
 
 Tests:
 - `tests/bag.smoke.cjs`：動きなしでセットを揃えても演出は出ず、カードは光る。map の書き戻しは今まで通り。
+
+## 10.313.00.00 — 読み込み画面にカード背景、カードの枠をなくして大きく
+
+What the owner asked:
+- アプリを開いたときの読み込み画面（TangoLabo の文字の画面）に、自分がつけているカード背景を出したい。
+- プロフィールカードの縁をなくして、カードをもっと大きくしたい。
+
+Cause / how it was:
+- 読み込み画面は、スクリプトより前に動く index.html の小さな script が `aiglish_splash_background`（アプリの背景）だけを見ていた。ガチャのカード背景は gacha-art.js が作る CSS で、その時点ではまだ読み込まれていない。
+- カードは金の細い線（`box-shadow`）と内側の線（`::after`）、ステータスではその外にランク色の枠（10.295、`.sb-hero::before`）と余白があった。
+
+Fix:
+- gacha-screen.js `keep`：コレクションをこの端末に写すたびに、つけている背景の CSS を `aiglish_splash_card`（`{uid, bg, css, anim}`）に書く（いちばん大きい背景で約90KB、12万字を超えるものは書かない）。背景を外すと、その人の分は消す。
+- index.html の起動 script：`aiglish_splash_card` の uid が `core_v4_userId` と同じときだけ、`.splash-bg` の背景にする（ほかのアカウントやゲストでは今まで通り）。
+- profile-card.css：枠線と内側の線を消し、高さ 296→350px（狭い画面 264→310px）、アイコン・名前・称号・数字・タンゴン・バッジを大きく。status-board.css：自分のカードのまわりのランク枠・余白・影を消した（ランクは合計の勉強時間で上がるのは同じ）。
+- usage-guide-content.js：枠の色でランクが分かる説明を直し、読み込み画面の背景の説明を足した。
+
+Tests:
+- `tests/login-splash.smoke.cjs`：自分の uid のカード背景が次の起動の最初の描画で出る。別の uid のものは出ない。
+- `tests/bag.smoke.cjs`：背景をつけると `aiglish_splash_card` に uid・id・CSS が入り、外すと消える。
+- `tests/status-board.smoke.cjs`：カードのまわりの余白0・枠なし・影なし・内側の線なし、高さ350px。

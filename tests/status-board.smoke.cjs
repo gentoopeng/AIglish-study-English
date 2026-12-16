@@ -32,6 +32,8 @@ const { chromium } = require("playwright"),
     assert.match(await page.locator("#statusBoard .sb-hero").innerText(), /ゲストプレイヤー[\s\S]*今日[\s\S]*連続[\s\S]*合計[\s\S]*ポイント[\s\S]*タンゴン/);
     assert.doesNotMatch(await page.locator("#statusBoard .sb-hero").innerText(), /RANK|あと/, "the rank is the frame colour only (10.295)");
     // (10.285) The member card: the stats row, Tangon (a picture of the moment) and his word.
+    // (10.313) No frame round the card, and a bigger card.
+    assert.deepEqual(await page.evaluate(() => { const w = document.querySelector("#statusBoard .sb-hero-member"), c = w.querySelector(".pc-card"); return [getComputedStyle(w).paddingTop, getComputedStyle(w, "::before").display, getComputedStyle(c).boxShadow, getComputedStyle(c, "::after").content, c.getBoundingClientRect().height]; }), ["0px", "none", "none", "none", 350]);
     assert.equal(await page.locator("#statusBoard .pc-card .pc-stat").count(), 4, "today, streak, total, points (no collection yet)");
     await page.waitForFunction(() => document.querySelector("#statusBoard .pc-tangon.is-front")?.getAttribute("src"));
     // (10.296) Mostly the still picture; the animated one only while he speaks.
