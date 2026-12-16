@@ -1282,6 +1282,7 @@ function applySavedMemory(memory,id,savedAt) {
 // (Tests: a backup put back on this device, as a restore does.)
 window.__restoreSaveStorage = function(save,id){ return restoreSaveStorage(save,id); };
 function restoreSaveStorage(save,id){
+  var liveFirst=arguments[2]===true; // (10.314, see autoLoadOnce)
   if(save&&save.data&&save.data.localStorage){
     var stored=save.data.localStorage;
     // The reader's shelf, folders and history changed on this device after this backup stay as
@@ -1298,6 +1299,10 @@ function restoreSaveStorage(save,id){
     // 10.271 could save one — must not wipe this device's sheets, nor this device's an older backup's).
     mergeStudySheets(save,id,stored);
     for(var key in stored){
+      // (10.314) Live first: this device's data already comes from this backup and was changed since (the app was closed
+      // without a full save, e.g. swiped away). What the device has stays; only what it lacks is put back.
+      // (The reader's shelf, folders and history keep their own owner marks and merges below.)
+      if(liveFirst&&localStorage.getItem(key)!==null&&shelfKeys.indexOf(key)<0&&key!=='textHistory'&&key!=='aiglish_reader_local'&&key!=='aiglish_reader_changed')continue;
       if(key==='aiglish_reader_local'||key==='aiglish_reader_changed')continue; // This device's own change marks.
       // (the sheets, their 削除 marks, the sheets left out of the recovery offer and this device's save time: merged above, never replaced)
       if(key==='aiglish_study_sheets_'+id||key==='aiglish_sheet_deleted_'+id||key==='aiglish_sheet_saved_at_'+id||key==='aiglish_sheet_recover_skip_'+id)continue;
@@ -1654,11 +1659,45 @@ async function autoLoadOnce() {
   if(loginUid()!==id)return;
   if(!window.__learningBootReady)window.StartupMonitor?.mark?.('save-storage-restore');
   try{var mk=JSON.parse(localStorage.getItem('aiglish_reader_local')||'null');window.__restoreDiag={src:cloudSave?'cloud':(save?'local':'none'),savedAt:save?save.savedAt:'',markAt:mk&&mk.at?new Date(mk.at).toISOString():''};}catch(e){}
-  restoreSaveStorage(save,id);
+  // (10.314) The device's data comes from this account's last start here (LIVE_OWNER), so it is newer than this device's
+  // own full save: changes made after the last full save (the app swiped away before the next one) are kept, not rolled back.
+  var liveFirst=!!(save&&save===localSave&&liveOwner()===id);
+  window.__restoreLiveFirst=liveFirst;
+  setLiveOwner('');
+  restoreSaveStorage(save,id,liveFirst);
   if(save&&save.data&&save.data.memory){
-    window.__pendingGameSaveMemory={id:id,savedAt:save.savedAt||'',data:save.data.memory};
-    applySavedMemory(save.data.memory,id,save.savedAt);
+    var memory=liveFirst?liveMemory(save.data.memory,id):save.data.memory;
+    window.__pendingGameSaveMemory={id:id,savedAt:save.savedAt||'',data:memory};
+    applySavedMemory(memory,id,save.savedAt);
   }
+  if(loginUid()===id)setLiveOwner(id);
+}
+// Whose data this device holds now: set once an account's start here has put its save back, cleared while a restore runs
+// and at logout. A short value: app-storage.js writes it to the browser's storage at once, so a swipe-away cannot lose it.
+var LIVE_OWNER='aiglish_live_owner';
+function liveOwner(){try{return localStorage.getItem(LIVE_OWNER)||'';}catch(e){return '';}}
+function setLiveOwner(id){try{if(id)localStorage.setItem(LIVE_OWNER,id);else localStorage.removeItem(LIVE_OWNER);}catch(e){}}
+window.__liveOwner=liveOwner;
+// The backup's memory with this device's newer values where the device keeps them.
+function liveMemory(memory,id){
+  var out=Object.assign({},memory);
+  var json=function(key){try{var v=localStorage.getItem(key);return v==null?undefined:JSON.parse(v);}catch(e){return undefined;}};
+  var text=function(key){var v=localStorage.getItem(key);return v==null?undefined:v;};
+  var put=function(field,value){if(value!==undefined&&value!==null)out[field]=value;};
+  var exp=text('core_v4_totalExp');if(exp!==undefined&&isFinite(Number(exp)))put('totalExp',Number(exp));
+  put('myName',text('core_v4_userName'));
+  put('myTarget',text('core_v4_userTarget'));
+  put('selectedTitle',text('core_v4_userTitle'));
+  var friends=json('core_v4_friend_list');if(Array.isArray(friends))put('myFriendList',friends);
+  var stats=json('core_v4_user_stats_'+id);if(stats&&typeof stats==='object')put('userStats',stats);
+  var words=json('wordMemory');if(words&&typeof words==='object')put('wordMemory',words);
+  // (The reader's shelf, folders and history: applySavedMemory decides by their own owner marks.)
+  put('currentTextbook',text('core_v4_current_textbook_id'));
+  // Today's study time and the week (study-time.js rewrites these keys as it counts).
+  var today=text('core_v4_study_today_secs');if(today!==undefined&&isFinite(parseInt(today,10)))put('todayStudySeconds',parseInt(today,10));
+  var week=json('core_v4_study_weekly_log');if(Array.isArray(week))put('weeklyStudyMinutesLog',week);
+  put('lastAccessDateStr',text('core_v4_study_last_date'));
+  return out;
 }
 function openPanel() {
   closePanel();
