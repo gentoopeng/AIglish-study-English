@@ -85,6 +85,11 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     await page.waitForFunction(() => window.__docs.get("users/bag-a/collection/main").equipped.front === "tfu4");
     await bag.locator('.bag-item[data-id="tbu4"]').click();
     await bag.locator(".bag-set", { hasText: "セット完成　波紋" }).waitFor();
+    // (10.310) The moment the set is made: 「セット完成」 with the effect's name, and the card glows.
+    await page.locator(".set-burst", { hasText: "セット完成" }).waitFor({ state: "attached" });
+    assert.match(await page.locator(".set-burst").innerText(), /波紋（UC）/);
+    assert.equal(await bag.locator(".bag-preview .pc-card.is-set.is-set-uc").count(), 1);
+    assert.ok(await bag.locator(".bag-preview .ga-fx .ga-ring").count() >= 3, "rings spreading out");
     let card = (await doc("users/bag-a")).profileCardV1;
     assert.deepEqual(card.title, [{ id: "tfu4", lv: 0 }, { id: "tbu4", lv: 0 }]);
     assert.equal(card.set, "UC");

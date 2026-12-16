@@ -271,3 +271,33 @@ html body dialog.bdg-detail{border:0;padding:0;background:transparent;color:#ece
 .bdg-chip{display:flex;flex-direction:column;align-items:center;gap:2px;width:64px;padding:6px 2px;border:1px solid rgba(236,231,220,.14);border-radius:8px;background:none;color:inherit;font:10px/1.3 inherit;cursor:pointer}
 .bdg-chip .bdg-medal{width:36px}
 .bdg-chip[aria-pressed="true"]{border-color:#cbb27c;color:#e8d6a8}
+
+/* ---- セット完成 (10.310: much stronger) ---- */
+.ga-ring{position:absolute;left:50%;top:50%;width:40%;aspect-ratio:1;margin:-20% 0 0 -20%;border-radius:50%;border:2px solid var(--rc);opacity:0;pointer-events:none;animation:ga-ring 3.4s ease-out infinite}
+@keyframes ga-ring{0%{transform:scale(.2);opacity:.9}70%{opacity:.25}100%{transform:scale(3.2);opacity:0}}
+.ga-band{position:absolute;top:-30%;bottom:-30%;width:38%;left:-60%;background:var(--band);background:linear-gradient(100deg,transparent,var(--band),transparent);transform:skewX(-18deg);mix-blend-mode:screen;pointer-events:none;animation:ga-band 4s ease-in-out infinite}
+.ga-band[style*="linear-gradient"]{background:var(--band)}
+@keyframes ga-band{0%{left:-60%}55%,100%{left:130%}}
+/* The card with a set: the title and its mark glow in the rarity's colour. */
+.pc-card.is-set .pc-title{background:rgba(8,12,24,.9);box-shadow:0 0 0 1px var(--set),0 0 14px var(--set);animation:pc-set-glow 2.2s ease-in-out infinite}
+.pc-card.is-set .pc-title span{text-shadow:0 0 8px var(--set)}
+.pc-card.is-set .pc-title span.pc-t-sr{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#f6f3ff;animation:none;text-shadow:0 0 6px rgba(255,179,193,.8),0 0 12px rgba(185,220,255,.8)}
+@keyframes pc-set-glow{0%,100%{box-shadow:0 0 0 1px var(--set),0 0 8px var(--set)}50%{box-shadow:0 0 0 1px var(--set),0 0 22px var(--set)}}
+.pc-card.is-set .pc-setmark{color:#0b1120;border-color:transparent;background:linear-gradient(90deg,var(--set),#fff,var(--set));background-size:200% 100%;font-weight:700;animation:pc-set-mark 2.4s linear infinite;box-shadow:0 0 10px var(--set)}
+@keyframes pc-set-mark{to{background-position:-200% 0}}
+.pc-card.is-set-c{--set:rgba(235,240,248,.85)}.pc-card.is-set-uc{--set:rgba(150,200,228,.95)}.pc-card.is-set-r{--set:rgba(243,214,143,.95)}
+.pc-card.is-set-sr{--set:rgba(220,200,255,.95)}
+.pc-card.is-set-sr .pc-setmark{background:linear-gradient(90deg,#ffb3c1,#ffe3a3,#bff2d0,#b9dcff,#dcc6ff,#ffb3c1);background-size:300% 100%}
+/* The moment a set is made (bag.js): a flash, the words, a burst. */
+.set-burst{position:fixed;inset:0;z-index:100;display:grid;place-items:center;pointer-events:none;overflow:hidden;animation:set-dim 2.6s ease-out forwards}
+@keyframes set-dim{0%{background:rgba(5,8,15,0)}12%,75%{background:rgba(5,8,15,.6)}100%{background:rgba(5,8,15,0)}}
+.set-burst::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,var(--set),transparent 60%);opacity:0;animation:set-flash 2.6s ease-out forwards}
+.set-burst b{position:relative;z-index:1;font:700 clamp(36px,12vw,60px)/1.1 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;letter-spacing:.14em;color:#fff;text-shadow:0 0 12px var(--set),0 0 32px var(--set),0 0 64px var(--set);animation:set-words 2.6s cubic-bezier(.2,.8,.2,1) forwards;text-align:center}
+.set-burst b small{display:block;margin-top:10px;font:600 clamp(14px,4vw,18px) "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.2em}
+.set-burst i{position:absolute;left:50%;top:45%;font-style:normal;color:var(--c);font-size:var(--s);text-shadow:0 0 8px var(--c);animation:set-spark 1.6s cubic-bezier(.1,.7,.3,1) forwards;animation-delay:var(--d)}
+@keyframes set-flash{0%{opacity:0}12%{opacity:.95}100%{opacity:0}}
+@keyframes set-words{0%{opacity:0;transform:scale(.4)}10%{opacity:1;transform:scale(1.15)}22%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(1.04)}}
+@keyframes set-spark{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}15%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) scale(1)}}
+@media (prefers-reduced-motion:reduce){.ga-ring,.ga-band,.pc-card.is-set .pc-title,.pc-card.is-set .pc-setmark{animation:none!important}.set-burst b,.set-burst::before{animation-duration:.01s!important}.set-burst i{display:none}}
+/* (10.310) SR words in the bag list: a solid light colour with a soft rainbow glow (the clipped gradient was hard to read). */
+.bag-word.gt-sr{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#f6f3ff;animation:none;text-shadow:0 0 5px rgba(255,179,193,.7),0 0 10px rgba(185,220,255,.7)}

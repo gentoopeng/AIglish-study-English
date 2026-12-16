@@ -38,6 +38,8 @@
       root.GachaArt.paint(card, { bg: d.bg, fx: d.fx, set: d.set });
       if (d.bg) card.classList.add("has-bg");
     }
+    // (10.310) A set: the title and its mark glow in the rarity's colour.
+    if (d.set) card.classList.add("is-set", "is-set-" + String(d.set).toLowerCase());
 
     const inner = el("div", "pc-inner");
     // head: icon, name and title, place
@@ -63,7 +65,7 @@
       who.append(title);
       // (10.290) A front and back word that belong together.
       if (d.set) {
-        const mark = el("span", "pc-setmark", "セット完成");
+        const mark = el("span", "pc-setmark", "✦ セット完成");
         mark.title = root.GachaArt?.SET_NAME?.[d.set] || "";
         who.append(mark);
       }
