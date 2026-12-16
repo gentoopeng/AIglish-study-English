@@ -7145,3 +7145,19 @@ Fix:
 
 Tests:
 - `tests/bag.smoke.cjs`：プレビューのカードの高さが300px以上で、タンゴンの段が数字の下にある。
+
+## 10.316.00.00 — 読み込み画面がカード背景にならない
+
+What the owner saw:
+- 10.313 のあとも、アプリを開いたときの読み込み画面が、カード背景ではなくアプリの背景（夜の山）のままだった。
+
+Cause:
+- 読み込み画面のためにカード背景を `aiglish_splash_card` に残しているが、app-storage.js は 64KB 以上の値をブラウザの localStorage ではなく IndexedDB にだけ書く。星空・街の灯・書斎・竹林・銀河・天の川と鳥居の6つはこれを超える（約66〜90KB）。
+- 読み込み画面の script は、IndexedDB の読み込みが終わる前に動く。パソコンでは間に合うことがあるが、iPhone では間に合わず、値が見つからなかった。
+
+Fix:
+- app-storage.js：`aiglish_splash_card` を、大きくても localStorage にそのまま書くキーにした（単語の理解度などと同じ扱い）。
+- gacha-screen.js：保存の形に `v: 2` を足し、前の形のものは一度書き直す（IndexedDB にだけある古い分が localStorage に移る）。
+
+Tests:
+- `tests/splash-card-large.smoke.cjs`（新規）：66KB の「星空」をつけると、ブラウザの localStorage そのものに入り、開き直した読み込み画面に出る。古い形は書き直される。前のコードでは落ちることを確認。
