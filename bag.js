@@ -302,12 +302,38 @@
     setLine();
     list();
   }
+  // (10.310) The moment a set is made: a flash, 「セット完成」 and the effect's name, and a burst of sparkles.
+  const SET_COL = { C: "rgba(235,240,248,.9)", UC: "rgba(150,200,228,.95)", R: "rgba(243,214,143,.95)", SR: "rgba(220,200,255,.95)" };
+  const SET_SPARK = { C: ["#ffffff"], UC: ["#cfe7f5", "#ffffff"], R: ["#ffe7a8", "#f3d68f", "#ffffff"], SR: ["#ffb3c1", "#ffe3a3", "#bff2d0", "#b9dcff", "#dcc6ff"] };
+  function celebrate(set) {
+    const box = node("div", "set-burst");
+    box.setAttribute("role", "status");
+    box.style.setProperty("--set", SET_COL[set] || SET_COL.C);
+    const words = node("b", "", "セット完成");
+    words.append(node("small", "", (A.SET_NAME?.[set] || "") + "（" + set + "）"));
+    box.append(words);
+    const cols = SET_SPARK[set] || SET_SPARK.C,
+      n = { C: 16, UC: 24, R: 32, SR: 44 }[set] || 16;
+    for (let i = 0; i < n; i++) {
+      const s = node("i", "", "✦"),
+        a = (i / n) * Math.PI * 2,
+        r = 90 + Math.random() * 160;
+      s.style.cssText = "--c:" + cols[i % cols.length] + ";--s:" + (10 + Math.random() * 16) + "px;--x:" + Math.cos(a) * r + "px;--y:" + Math.sin(a) * r + "px;--d:" + Math.random() * 0.25 + "s";
+      box.append(s);
+    }
+    (dlg?.open ? dlg : document.body).append(box);
+    setTimeout(() => box.remove(), 2800);
+  }
   async function choose(slot, item) {
     const msg = dlg.querySelector(".bag-msg");
     msg.hidden = true;
     dlg.classList.add("is-busy");
+    const pairOf = (e) => (e && M.setOf(e.front, e.back) ? e.front + "|" + e.back : "");
+    const had = pairOf(G.mine().equipped);
     try {
-      await wear(slot, item);
+      const next = await wear(slot, item);
+      const now = next ? M.setOf(next.equipped.front, next.equipped.back) : null;
+      if (now && pairOf(next.equipped) !== had) celebrate(now);
     } catch (error) {
       msg.textContent = error?.message && /[぀-ヿ一-鿿]/.test(error.message) ? error.message : "変えられませんでした。もう一度お試しください。";
       msg.hidden = false;

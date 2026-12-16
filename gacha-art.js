@@ -163,6 +163,14 @@ function edge(host,kind){
   if(kind==="platrun"){add("ga-glow","box-shadow:inset 0 0 0 1px rgba(228,230,234,.55),inset 0 0 30px rgba(228,230,234,.18)");add("ga-run ga-anim","--rc:#ffffff;--w:2px");add("ga-run ga-anim","--rc:#c9d3e0;--w:2px;animation-delay:-2s");sp(["#ffffff","#dfe6ef"],10,[6,10])}
   if(kind==="goldrun"){add("ga-glow","box-shadow:inset 0 0 0 1px rgba(201,169,97,.7),inset 0 0 34px rgba(201,169,97,.22)");add("ga-run ga-anim","--rc:#f3d68f;--w:2px");sp(["#f3d68f"],10,[6,10]);particles(host,{shape:"dot",col:"#e7c58a",mode:"rise",count:14,size:[2,4],glow:5})}
   if(kind==="setsr"){add("ga-holo ga-anim","opacity:.6");add("ga-run ga-rb ga-anim","--w:2.5px");add("ga-glow ga-anim","box-shadow:inset 0 0 40px rgba(220,200,255,.25);animation:ga-breathe 3s ease-in-out infinite");sp(SPEC,14,[7,12])}
+  // (10.310) The set effects, much stronger (the owner asked): a light running round the edge, a band of light across
+  // the card, rings spreading out, dust rising, sparkles — more of each with the rarity.
+  const ring=(col,n,dur)=>{for(let i=0;i<n;i++)add("ga-ring ga-anim","--rc:"+col+";animation-duration:"+dur+"s;animation-delay:"+(-i*dur/n)+"s")};
+  const band=(bg,dur)=>add("ga-band ga-anim","--band:"+bg+";animation-duration:"+dur+"s");
+  if(kind==="set-c"){add("ga-glow ga-anim","box-shadow:inset 0 0 0 1px rgba(248,250,252,.5),inset 0 0 34px rgba(248,250,252,.28);animation:ga-breathe 3.2s ease-in-out infinite");add("ga-run ga-anim","--rc:#ffffff;--w:2px;animation-duration:3.2s");band("rgba(255,255,255,.28)",5);sp(["#ffffff","#e6ebf2"],12,[6,11])}
+  if(kind==="set-uc"){add("ga-glow ga-anim","box-shadow:inset 0 0 0 1.5px rgba(143,179,199,.85),inset 0 0 40px rgba(143,179,199,.38);animation:ga-breathe 2.8s ease-in-out infinite");add("ga-run ga-anim","--rc:#bfe0f2;--w:2.5px;animation-duration:2.8s");ring("rgba(170,210,232,.75)",3,3.6);band("rgba(190,225,245,.3)",4.5);sp(["#cfe7f5","#ffffff"],16,[6,12])}
+  if(kind==="set-r"){add("ga-glow ga-anim","box-shadow:inset 0 0 0 1.5px #e3c47e,inset 0 0 48px rgba(227,196,126,.45),0 0 18px rgba(227,196,126,.35);animation:ga-breathe 2.4s ease-in-out infinite");add("ga-run ga-anim","--rc:#ffe7a8;--w:3px;animation-duration:2.4s");add("ga-run ga-anim","--rc:#f3d68f;--w:3px;animation-duration:2.4s;animation-delay:-1.2s");ring("rgba(243,214,143,.7)",3,3);band("rgba(255,226,150,.38)",3.6);particles(host,{shape:"dot",col:"#f3d68f",mode:"rise",count:26,size:[2,5],glow:7});particles(host,{shape:"leaf",col:"#d9bb72",mode:"fall",count:10,size:[5,9],rot:true});sp(["#ffe7a8","#ffffff"],20,[7,13])}
+  if(kind==="set-sr"){add("ga-holo ga-anim","opacity:.9;animation-duration:3.5s");add("ga-run ga-rb ga-anim","--w:3.5px;animation-duration:2.2s");add("ga-run ga-rb ga-anim","--w:2px;animation-duration:3.3s;animation-direction:reverse");add("ga-glow ga-anim","box-shadow:inset 0 0 60px rgba(220,200,255,.45),0 0 24px rgba(200,180,255,.45);animation:ga-breathe 2s ease-in-out infinite");ring("rgba(255,200,230,.75)",2,2.8);ring("rgba(190,230,255,.75)",2,3.4);band("linear-gradient(100deg,transparent,rgba(255,179,193,.45),rgba(255,227,163,.45),rgba(191,242,208,.45),rgba(185,220,255,.45),rgba(220,198,255,.45),transparent)",3);particles(host,{shape:"dot",col:"#ffffff",mode:"rise",count:30,size:[2,5],glow:8});sp(SPEC.concat(["#ffffff"]),30,[7,15])}
 }
 
   // How many of each (for the catalog), without drawing anything twice.
@@ -178,7 +186,7 @@ function edge(host,kind){
     return build()[m[1]][r]?.[Number(m[3])] || null;
   }
   const name = (id) => item(id)?.n || "";
-  const SET_EDGE = { C: "soft", UC: "ripple", R: "gold", SR: "setsr" };
+  const SET_EDGE = { C: "set-c", UC: "set-uc", R: "set-r", SR: "set-sr" };
   const SET_NAME = { C: "淡い光", UC: "波紋", R: "金の輝き", SR: "虹の輪" };
   // Paints a background, an effect and a set effect into `host` (which gets the layers .ga-bg, .ga-shade,
   // .ga-fx). bg / fx are ids or null; set is a rarity or null. The host needs position and overflow.
