@@ -75,13 +75,24 @@
     try {
       const snap = await root.fbGetDoc(root.fbDoc(root.db, "users", id, "collection", "main"));
       if (uid() !== id) return mine();
-      const raw = snap.exists() ? snap.data() : null,
-        col = M.clean(raw);
+      const raw = snap.exists() ? snap.data() : null;
+      let col = M.clean(raw);
       // (10.309) A word's time written as a map by the old bug: written back once as the number read from it, before
       // anything is added to it (an increment on a map would replace it with only what is added). Read counts as done
       // (and times are sent) only after this.
       const broken = Object.entries(raw?.items && typeof raw.items === "object" ? raw.items : {}).filter(([x, v]) => col.items[x] && v && typeof v.ms === "object" && v.ms !== null);
-      if (broken.length && root.fbSetDoc) await root.fbSetDoc(root.fbDoc(root.db, "users", id, "collection", "main"), { items: Object.fromEntries(broken.map(([x]) => [x, { ms: col.items[x].ms }])) }, { merge: true });
+      // (Codex, PR #670) Written in a transaction that reads the document again and writes only the times that are still
+      // maps: another device may have repaired one and added to it meanwhile (that newer time is kept).
+      if (broken.length && root.fbRunTransaction)
+        col = await root.fbRunTransaction(root.db, async (tx) => {
+          const ref = root.fbDoc(root.db, "users", id, "collection", "main"),
+            again = await tx.get(ref),
+            data = again.exists() ? again.data() : null,
+            now = M.clean(data);
+          const still = Object.entries(data?.items && typeof data.items === "object" ? data.items : {}).filter(([x, v]) => now.items[x] && v && typeof v.ms === "object" && v.ms !== null);
+          if (still.length) tx.set(ref, { items: Object.fromEntries(still.map(([x]) => [x, { ms: now.items[x].ms }])) }, { merge: true });
+          return now;
+        });
       if (uid() !== id) return mine();
       loaded = id;
       keep(col, id);

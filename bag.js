@@ -371,6 +371,8 @@
   const SET_COL = { C: "rgba(235,240,248,.9)", UC: "rgba(150,200,228,.95)", R: "rgba(243,214,143,.95)", SR: "rgba(220,200,255,.95)" };
   const SET_SPARK = { C: ["#ffffff"], UC: ["#cfe7f5", "#ffffff"], R: ["#ffe7a8", "#f3d68f", "#ffffff"], SR: ["#ffb3c1", "#ffe3a3", "#bff2d0", "#b9dcff", "#dcc6ff"] };
   function celebrate(set) {
+    // (Codex, PR #671) Not with 画面の動き：なし (the card still shows the set).
+    if (document.documentElement.getAttribute("data-motion") === "off") return;
     const box = node("div", "set-burst");
     box.setAttribute("role", "status");
     box.style.setProperty("--set", SET_COL[set] || SET_COL.C);

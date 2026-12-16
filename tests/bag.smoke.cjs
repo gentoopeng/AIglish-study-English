@@ -90,6 +90,16 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     assert.match(await page.locator(".set-burst").innerText(), /波紋（UC）/);
     assert.equal(await bag.locator(".bag-preview .pc-card.is-set.is-set-uc").count(), 1);
     assert.ok(await bag.locator(".bag-preview .ga-fx .ga-ring").count() >= 3, "rings spreading out");
+    // (Codex, PR #671) With 画面の動き：なし the moment is not shown (the card still glows).
+    await page.clock.runFor(3000);
+    await page.evaluate(() => document.documentElement.setAttribute("data-motion", "off"));
+    await bag.locator('.bag-item[data-id="tbu4"]').click();
+    await page.waitForFunction(() => !window.__docs.get("users/bag-a/collection/main").equipped.back);
+    await bag.locator('.bag-item[data-id="tbu4"]').click();
+    await page.waitForFunction(() => window.__docs.get("users/bag-a/collection/main").equipped.back === "tbu4");
+    await bag.locator(".bag-preview .pc-card.is-set").waitFor();
+    assert.equal(await page.locator(".set-burst").count(), 0, "no burst with motion off");
+    await page.evaluate(() => document.documentElement.setAttribute("data-motion", "full"));
     // (10.311) The set is recorded, and the 図鑑 shows it: every word (owned in colour, the rest ？？？), front and back
     // words in separate lists, the sets made, ✦ on their words.
     assert.ok((await doc("users/bag-a/collection/main")).sets.u4 > 0, "the set is recorded");
