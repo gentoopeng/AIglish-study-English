@@ -37,6 +37,9 @@ body.in-game-active #view-status.active { display: none; }
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
   opacity: 1;
 }
+/* (10.313) The profile card sits on its own: no rank frame, no padding round it (the owner asked: no edge, a bigger card). */
+.sb-hero.sb-hero-member { padding: 0; background: none; box-shadow: none; }
+.sb-hero.sb-hero-member::before { display: none; }
 .sb-hero-aura { position: absolute; width: 260px; height: 260px; right: -90px; top: -110px; border-radius: 50%; z-index: -1;
   background: radial-gradient(closest-side, var(--rk-glow), transparent);
   background: radial-gradient(closest-side, color-mix(in srgb, var(--rk-1) 40%, transparent), transparent); animation: sb-float 9s ease-in-out infinite alternate; }

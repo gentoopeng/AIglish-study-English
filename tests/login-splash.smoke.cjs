@@ -24,7 +24,7 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
         if (fill) window.__gauge = [document.querySelector("[data-splash-percent]").textContent, document.querySelector("[data-splash-label]").textContent];
       }).observe(document, { subtree: true, attributes: true, childList: true, characterData: true });
       document.addEventListener("DOMContentLoaded", () => {
-        window.__atFirstPaint = { splashing: document.documentElement.classList.contains("app-splashing"), signedIn: document.documentElement.classList.contains("signed-in"), image: document.documentElement.style.getPropertyValue("--splash-image"), card: getComputedStyle(document.querySelector("#auth-gate-screen .auth-card")).visibility };
+        window.__atFirstPaint = { splashing: document.documentElement.classList.contains("app-splashing"), signedIn: document.documentElement.classList.contains("signed-in"), image: document.documentElement.style.getPropertyValue("--splash-image"), cardBg: document.querySelector("#appSplash .splash-bg")?.style.background || "", card: getComputedStyle(document.querySelector("#auth-gate-screen .auth-card")).visibility };
       });
     });
     // Signed out: the splash is up at first, then the login form with the TangoLabo letters.
@@ -63,8 +63,21 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     assert.equal(again.signedIn, true);
     assert.equal(again.card, "hidden");
     assert.match(again.image, /background-classroom\.webp/);
+    assert.equal(again.cardBg, "", "no card background kept: the chosen background");
     await page.waitForFunction(() => !document.getElementById("appSplash"));
     assert.equal(await page.locator("#auth-gate-screen").isVisible(), false);
+    // (10.313) A card background this account wears (gacha-screen.js keeps its CSS) is what the next start shows;
+    // one kept for another account is not.
+    const uid = await page.evaluate(() => localStorage.getItem("core_v4_userId"));
+    await page.evaluate((uid) => localStorage.setItem("aiglish_splash_card", JSON.stringify({ uid, bg: "bgu0", css: "linear-gradient(rgb(1, 2, 3), rgb(4, 5, 6))" })), uid);
+    await page.goto(base);
+    assert.match((await page.evaluate(() => window.__atFirstPaint)).cardBg, /rgb\(1, 2, 3\)/);
+    await page.waitForFunction(() => !document.getElementById("appSplash"));
+    await page.evaluate(() => localStorage.setItem("aiglish_splash_card", JSON.stringify({ uid: "someone-else", bg: "bgu0", css: "linear-gradient(rgb(1, 2, 3), rgb(4, 5, 6))" })));
+    await page.goto(base);
+    assert.equal((await page.evaluate(() => window.__atFirstPaint)).cardBg, "");
+    await page.waitForFunction(() => !document.getElementById("appSplash"));
+    await page.evaluate(() => localStorage.removeItem("aiglish_splash_card"));
     // Over the app, the corner is gone; the gauge had reached the end.
     assert.equal(await page.locator(".app-corner-gear").isVisible(), false);
     assert.equal(await page.locator(".app-corner-version").isVisible(), false);

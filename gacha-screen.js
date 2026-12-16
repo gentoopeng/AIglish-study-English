@@ -59,10 +59,28 @@
       return M.clean(null);
     }
   }
+  // (10.313) The startup splash shows the card background this player wears (the owner asked). The splash runs
+  // before any script, so it gets the finished CSS (under 100KB; the biggest background is about 90KB).
+  const SPLASH_KEY = "aiglish_splash_card";
+  function splashCard(col, id) {
+    try {
+      const bg = col?.equipped?.bg || "",
+        art = bg ? A.item(bg) : null;
+      const old = JSON.parse(localStorage.getItem(SPLASH_KEY) || "null");
+      if (!art) {
+        if (old && old.uid === id) localStorage.removeItem(SPLASH_KEY);
+        return;
+      }
+      if (old && old.uid === id && old.css === art.css) return;
+      if (art.css.length > 120000) return;
+      localStorage.setItem(SPLASH_KEY, JSON.stringify({ uid: id, bg, css: art.css, anim: art.anim || "" }));
+    } catch {}
+  }
   function keep(col, id) {
     try {
       localStorage.setItem(cacheKey(id), JSON.stringify({ ...col, pulls: {} }));
     } catch {}
+    splashCard(col, id);
     try {
       root.dispatchEvent(new CustomEvent("aiglish-collection", { detail: { id } }));
     } catch {}
