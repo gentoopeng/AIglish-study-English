@@ -251,7 +251,7 @@
       words = M.RARITIES.flatMap((r) => cat[r].titles),
       owned = words.filter((x) => col.items[x]).length,
       setsTotal = M.RARITIES.reduce((n, r) => n + cat[r].titles.length / 2, 0),
-      made = Object.keys(col.sets || {});
+      made = Object.keys(col.sets || {}).filter((k) => G.describe("tf" + k) && G.describe("tb" + k));
     const inSet = new Set();
     for (const k of made) inSet.add("tf" + k).add("tb" + k);
     dlg.querySelector(".bag-count").textContent = "称号 " + owned + " / " + words.length + "　セット " + made.length + " / " + setsTotal;
