@@ -7218,3 +7218,15 @@ Fix:
 
 Tests:
 - `tests/splash-card-large.smoke.cjs`：id が書かれる。CSS がなく id だけのとき、読み込み画面が gacha-art.js で背景を描く。
+
+## 10.321.00.00 — Codex の指摘（10.320）：付け替えたあとの古い背景
+
+What could happen:
+- （#681）保存場所が足りずに新しい背景の CSS が書けないと、id は新しいのに古い CSS が残り、読み込み画面は id を見ずに古い背景を出した。
+
+Fix:
+- index.html の起動 script：残っている CSS は、id の背景と同じときだけ使う。違うときは id から描く。
+- gacha-screen.js：新しい CSS が書けなかったとき（大きすぎるときも）、そのアカウントの古い CSS を消す。
+
+Tests:
+- `tests/splash-card-large.smoke.cjs`：古い CSS と新しい id が残っているとき、読み込み画面は id の背景を出す。直す前は落ちることを確認。

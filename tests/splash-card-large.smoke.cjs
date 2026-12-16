@@ -84,6 +84,15 @@ const { chromium } = require("playwright"),
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.querySelector("#appSplash .splash-bg.splash-card-bg"), null, { timeout: 10000 });
     assert.match(await page.evaluate(() => document.querySelector("#appSplash .splash-bg").style.background), /svg/);
+    // (Codex, PR #681) Old CSS left behind with a newer id (the new CSS did not fit): the id wins.
+    await page.evaluate((css) => {
+      localStorage.setItem("aiglish_splash_card", JSON.stringify({ v: 2, uid: "big-u", bg: "bgu0", css: "linear-gradient(rgb(1, 2, 3), rgb(4, 5, 6))" }));
+      localStorage.setItem("aiglish_splash_card_id", JSON.stringify({ uid: "big-u", bg: "bgr0" }));
+    }, bigCss);
+    await page.evaluate(() => window.AppStorage.flush());
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => /svg/.test(document.querySelector("#appSplash .splash-bg.splash-card-bg")?.style.background || ""), null, { timeout: 10000 });
+    assert.doesNotMatch(await page.evaluate(() => document.querySelector("#appSplash .splash-bg").style.background), /rgb\(1, 2, 3\)/);
     console.log("PASS: a large card background reaches the startup splash (an old copy is moved at the next start; from the id alone too)");
   } finally {
     await browser.close();
