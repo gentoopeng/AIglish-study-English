@@ -206,7 +206,7 @@ html body dialog.bag-screen{position:fixed;inset:0;width:100%;max-width:none;hei
 .bag-count{margin-left:auto;font:12px "Hiragino Mincho ProN","Yu Mincho",serif;color:#8b94a7;white-space:nowrap}
 .bag-close{width:36px;height:36px;flex:none;border:1px solid rgba(213,201,172,.3);border-radius:50%;background:rgba(15,22,36,.7);color:#ece7dc;font-size:18px;line-height:1;cursor:pointer}
 .bag-preview,.bag-set,.bag-tabs,.bag-msg,.bag-list{max-width:460px;margin-left:auto;margin-right:auto}
-.bag-preview .pc-card{height:276px}
+/* (10.315) The preview is the same card as on the status tab (10.313 made it taller; a shorter preview put Tangon over the numbers). */
 .bag-set{margin-top:6px;margin-bottom:0;text-align:right;font:11px "Hiragino Mincho ProN","Yu Mincho",serif;color:#cbb27c}
 .bag-tabs{display:grid;grid-template-columns:repeat(4,1fr);margin-top:12px;border-bottom:1px solid rgba(236,231,220,.12)}
 .bag-tabs button{padding:9px 4px 8px;border:0;border-bottom:2px solid transparent;background:none;color:#8b94a7;font:600 14px "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.08em;cursor:pointer}
