@@ -588,10 +588,14 @@
     // as your own copy (the one you already made, or a new one), which keeps following the original.
     window.editLibraryBook = function(bookId) {
         if (window.isPersonalTextbook(bookId)) { window.openLibraryBookEditor(bookId); return; }
-        var made = readLibrary().books.find(function(item) { return item.personal && item.copiedFrom === bookId; });
+        var data = readLibrary(), made = data.books.find(function(item) { return item.personal && item.copiedFrom === bookId; });
         if (made) {
             close();
-            window.showToast?.('「' + made.name + '」を開きました。単語を自由に編集できます。', 'ok');
+            // (10.322) A copy taken off the list earlier was opened out of sight: its name was not found (the header
+            // said 共通単語帳) and it could not be seen in the list. It is put back in the list first.
+            var wasHidden = data.hidden.indexOf(made.id) >= 0;
+            if (wasHidden) { setHidden(data, made.id, false); persist(data); }
+            window.showToast?.('「' + made.name + '」を' + (wasHidden ? '一覧に戻して' : '') + '開きました。単語を自由に編集できます。', 'ok');
             window.selectVocabLibraryBook(made.id);
             return;
         }
