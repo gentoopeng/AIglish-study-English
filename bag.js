@@ -102,9 +102,22 @@
     } catch {
       return;
     }
+    // (10.308) The first time the study timer runs in a session, this device reads its collection from the cloud once:
+    // what is worn and each word's time may have changed on another device (worn there, nothing was counted here; the
+    // levels shown here were older — players saw levels not growing, or going back).
+    if (fresh !== id && Date.now() - freshTried > 300000) {
+      freshTried = Date.now();
+      Promise.resolve(G.load?.())
+        .then(() => {
+          if (uid() === id && G.loaded?.() === id) fresh = id;
+        })
+        .catch(() => {});
+    }
     if (!worn(G.mine(id)).length) return;
     pending += dt;
   }
+  let fresh = "",
+    freshTried = 0;
   setInterval(() => {
     if (document.visibilityState !== "visible") {
       lastTick = Date.now();

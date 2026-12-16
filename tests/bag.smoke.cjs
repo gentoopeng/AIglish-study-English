@@ -169,6 +169,25 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     const real = await page.evaluate(() => window.Bag.look({ title: [{ id: "tfu4", lv: 1 }, { id: "tbu4", lv: 0 }], set: null, n: 3 }));
     assert.equal(real.set, "UC", "a real set is found even when the card does not say so");
 
+    // (10.308) Another device: worn on the first device, this one's copy knows nothing. When the study timer runs, it
+    // reads the collection once and the worn words grow here too (and show their levels from the cloud).
+    await page.evaluate(() => {
+      const cloud = window.__docs.get("users/bag-a/collection/main");
+      window.__docs.set("users/bag-c/collection/main", { ...JSON.parse(JSON.stringify(cloud)), items: { tfu4: { at: 1, ms: 3600000 }, tbu4: { at: 1, ms: 3600000 } }, equipped: { front: "tfu4", back: "tbu4", bg: null, fx: null } });
+      localStorage.removeItem("aiglish_collection_bag-c");
+      myId = "bag-c";
+      window.__reads = 0;
+      const get = window.fbGetDoc;
+      window.fbGetDoc = (ref) => (ref === "users/bag-c/collection/main" && window.__reads++, get(ref));
+    });
+    assert.equal(await page.evaluate(() => window.Bag.mine().title), null, "nothing worn known here yet");
+    await page.clock.runFor(200000);
+    await page.clock.runFor(200000);
+    await page.waitForFunction(() => window.__docs.get("users/bag-c/collection/main").items.tfu4.ms > 3600000);
+    assert.equal(await page.evaluate(() => window.__reads), 1, "read once");
+    assert.deepEqual(await page.evaluate(() => window.Bag.mine().title.map((t) => t.level)), [2, 2], "the cloud's levels are shown here");
+    await page.evaluate(() => (myId = "bag-a"));
+
     // The status card shows what is worn.
     await page.evaluate(() => window.switchTab("status"));
     await page.locator("#statusBoard .pc-title").waitFor();
