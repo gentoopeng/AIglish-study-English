@@ -61,7 +61,8 @@
   }
   // (10.313) The startup splash shows the card background this player wears (the owner asked). The splash runs
   // before any script, so it gets the finished CSS (under 100KB; the biggest background is about 90KB).
-  const SPLASH_KEY = "aiglish_splash_card";
+  const SPLASH_KEY = "aiglish_splash_card",
+    SPLASH_ID_KEY = "aiglish_splash_card_id";
   // (Codex, PR #677) A copy kept before 10.316 (only in IndexedDB when large) is moved to the browser's storage as soon as
   // this script runs (after the app's storage has opened), not only when the collection is next read.
   try {
@@ -73,6 +74,11 @@
       const bg = col?.equipped?.bg || "",
         art = bg ? A.item(bg) : null;
       const old = JSON.parse(localStorage.getItem(SPLASH_KEY) || "null");
+      // (10.320) Also just the id, a few bytes: when the CSS cannot stay in the browser's storage (it is nearly full on a
+      // phone with a lot saved), the splash loads gacha-art.js itself and paints the background from the id.
+      const idOld = JSON.parse(localStorage.getItem(SPLASH_ID_KEY) || "null");
+      if (art && !(idOld && idOld.uid === id && idOld.bg === bg)) localStorage.setItem(SPLASH_ID_KEY, JSON.stringify({ uid: id, bg }));
+      if (!art && idOld && idOld.uid === id) localStorage.removeItem(SPLASH_ID_KEY);
       if (!art) {
         if (old && old.uid === id) localStorage.removeItem(SPLASH_KEY);
         return;
