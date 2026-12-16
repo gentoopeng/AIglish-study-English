@@ -217,6 +217,21 @@ html body dialog.bag-screen{position:fixed;inset:0;width:100%;max-width:none;hei
 .bag-grid{display:grid;gap:8px}
 .bag-grid.is-title{grid-template-columns:repeat(2,minmax(0,1fr))}
 .bag-grid.is-bg,.bag-grid.is-fx{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* (10.324) The title tab: 前 / 後 side tabs, a search and a sort, slim rows (rarity, word, level, a thin bar under). */
+.bag-tctl{display:grid;gap:8px;margin-bottom:10px}
+.bag-side{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.bag-side button{padding:8px 6px;border:1px solid rgba(236,231,220,.14);border-radius:6px;background:#0f1729;color:#8b94a7;font:600 14px "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.06em;cursor:pointer}
+.bag-side button[aria-selected="true"]{border-color:#cbb27c;color:#ece7dc;background:#1a2440}
+.bag-ttools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.bag-search,.bag-sort{min-width:0;height:36px;padding:0 10px;border:1px solid rgba(236,231,220,.14);border-radius:6px;background:#0b1222;color:#ece7dc;font:14px "Hiragino Mincho ProN","Yu Mincho",serif}
+.bag-tlist{display:grid;gap:5px}
+.bag-item.bag-trow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:10px;row-gap:5px;padding:9px 12px}
+.bag-trow .bag-bar{grid-column:1/-1}
+.bag-trow .bag-word{font-size:16px}
+.bag-trar{min-width:26px;padding:1px 4px;border:1px solid rgba(236,231,220,.2);border-radius:3px;text-align:center;font:600 10px Georgia,serif;color:#a5adbd}
+.bag-r-uc .bag-trar{color:#a9c2d3;border-color:rgba(169,194,211,.4)}.bag-r-r .bag-trar{color:#e8d6a8;border-color:rgba(232,214,168,.45)}.bag-r-sr .bag-trar{color:#f6f3ff;border-color:rgba(220,200,255,.6)}
+.bag-tlv{font:600 13px Georgia,serif;color:#cbb27c;white-space:nowrap}
+.bag-tworn{position:absolute;top:-7px;right:10px;padding:0 6px;border-radius:99px;background:#cbb27c;color:#0b1120;font:600 10px/1.6 "Hiragino Sans",sans-serif}
 .bag-item{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;padding:9px 10px;border:1px solid rgba(236,231,220,.12);border-radius:6px;background:#111a2d;color:#ece7dc;text-align:left;font:inherit;cursor:pointer}
 .bag-item[aria-pressed="true"]{border-color:#cbb27c;box-shadow:inset 0 0 0 1px #cbb27c}
 .bag-item:focus-visible{outline:2px solid #e1c994;outline-offset:2px}
