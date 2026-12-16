@@ -7038,12 +7038,13 @@ Fix (称号):
 - app.js `__sanitizeForFirestore`：Firestore の値（`_methodName` を持つ FieldValue、Timestamp、ドキュメント参照）はそのまま通す。
 - gacha-model.js `clean`：もう map で書かれてしまった時間は、その中の数（最後に送った分）を読む（0にしない）。
 - gacha-screen.js `load`：map の時間を見つけたら、先にその数で書き戻す（map に increment をすると足す分だけに置き換わるため）。それまでに失われた時間は戻せない。
+- 出荷前の確認で直したこと：時間はコレクションを読み終わってから（書き戻しも済んでから）しか送らない（bag.js `sendTime`、つけ替えのときは先に読む）。読み込みが遅いうちに送って map を足す分で置き換えないように。
 
 Fix (すごろく):
 - sugoroku-model.js：ルーレットのアイテムの枠は、×の数だけアイテムを渡す（×2は2個、倍がけ中はさらに倍）。賭けの×倍の支払いはそのまま。持ちきれない分は今まで通り「持ちきれません」。
-- sugoroku.js / usage-guide-content.js：説明を「×1はアイテム1個と賭けの1倍、×2はアイテム2個と賭けの2倍」に。称号は言葉ごとにレベルと進み具合が残ることを追記。
+- sugoroku.js / usage-guide-content.js：説明を「×1はアイテム1個と賭けの1倍、×2はアイテム2個と賭けの2倍」に。止まったときの表示も「ガード ×2 ゲット！」。称号は言葉ごとにレベルと進み具合が残ることを追記。
 
 Tests:
 - `tests/bag.smoke.cjs`：increment が掃除をそのまま通る（古い掃除では落ちる）。map になった時間は読み込みで数に書き戻される。
 - `tests/gacha-model.test.cjs`：map の時間は中の数として読む。
-- `tests/sugoroku-model.test.cjs`：×2でアイテム2個、×1で1個、上限の1つ手前では1個目だけ入る。
+- `tests/sugoroku-model.test.cjs`：×2でアイテム2個、×1で1個、上限の1つ手前では1個目だけ入る。`tests/sugoroku.smoke.cjs`：ガード×2で2個。

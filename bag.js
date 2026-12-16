@@ -56,6 +56,9 @@
     const id = uid();
     mineNow(id);
     if (!id || pending < 1000 || !root.db || !root.fbSetDoc || !root.fbIncrement) return Promise.resolve();
+    // (10.309) Nothing is added before this device has read (and, if needed, repaired) the collection: an increment on
+    // a time the old bug wrote as a map would replace it with only what is added.
+    if (G.loaded?.() !== id) return Promise.resolve();
     const col = G.mine(id),
       ids = worn(col);
     if (!ids.length) {
@@ -194,6 +197,7 @@
     // Time worn so far belongs to what was worn (a send already going is waited for).
     if (slot === "front" || slot === "back") {
       tick();
+      await G.load?.();
       await sendTime();
       // Could not be sent: the change waits, so that time is not lost (or given to the new word).
       if (uid() === id && pending >= 1000) throw Error("通信できませんでした。少し待って、もう一度お試しください。");

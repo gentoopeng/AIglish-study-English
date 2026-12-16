@@ -424,7 +424,8 @@ const SAVE = "aiglish_sugoroku_GUEST-000_practice",
     assert.equal(await screen.locator(".sg-wheel svg text:has-text('ガード×2')").count(), 1, "the item's slot on the normal wheel");
     assert.equal(await screen.locator(".sg-wheel svg text:has-text('−×')").count(), 0, "no minus slot");
     await settled();
-    assert.deepEqual((await saved()).items, ["guard"]);
+    // (10.309) ×2 gives the item twice.
+    assert.deepEqual((await saved()).items, ["guard", "guard"]);
     assert.equal((await saved()).won - itemBefore.won, 200);
     assert.equal(await screen.locator('.sg-item[data-item="guard"]').count(), 1);
     // (Back to a square before a normal one, with an empty bag, for what follows.)

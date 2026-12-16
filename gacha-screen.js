@@ -75,15 +75,16 @@
     try {
       const snap = await root.fbGetDoc(root.fbDoc(root.db, "users", id, "collection", "main"));
       if (uid() !== id) return mine();
-      loaded = id;
       const raw = snap.exists() ? snap.data() : null,
         col = M.clean(raw);
-      keep(col, id);
       // (10.309) A word's time written as a map by the old bug: written back once as the number read from it, before
-      // anything is added to it (an increment on a map would replace it with only what is added).
+      // anything is added to it (an increment on a map would replace it with only what is added). Read counts as done
+      // (and times are sent) only after this.
       const broken = Object.entries(raw?.items && typeof raw.items === "object" ? raw.items : {}).filter(([x, v]) => col.items[x] && v && typeof v.ms === "object" && v.ms !== null);
-      if (broken.length && root.fbSetDoc)
-        await root.fbSetDoc(root.fbDoc(root.db, "users", id, "collection", "main"), { items: Object.fromEntries(broken.map(([x]) => [x, { ms: col.items[x].ms }])) }, { merge: true }).catch(() => {});
+      if (broken.length && root.fbSetDoc) await root.fbSetDoc(root.fbDoc(root.db, "users", id, "collection", "main"), { items: Object.fromEntries(broken.map(([x]) => [x, { ms: col.items[x].ms }])) }, { merge: true });
+      if (uid() !== id) return mine();
+      loaded = id;
+      keep(col, id);
     } catch {}
     return mine(id);
   }

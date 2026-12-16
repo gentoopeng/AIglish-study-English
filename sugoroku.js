@@ -2110,7 +2110,7 @@
           : e.wheel === "rush"
             ? "連打数 ×" + slot + "！"
           : slot.give
-            ? ITEM_INFO[slot.give].n + " ゲット！　+" + fmt(e.amount) + api.unit()
+            ? ITEM_INFO[slot.give].n + (Math.round(slot.x) > 1 ? " ×" + Math.round(slot.x) : "") + " ゲット！　+" + fmt(e.amount) + api.unit()
           : e.wheel === "item"
             ? slot.miss ? "ハズレ" : slot.twice ? slot.items.map((id) => ITEM_INFO[id].n).join("と") + "！" : ITEM_INFO[slot.item].n
           : e.wheel === "prize"
