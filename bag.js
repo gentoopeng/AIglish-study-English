@@ -210,8 +210,11 @@
         col = M.clean(snap.exists() ? snap.data() : null);
       if (item && (!col.items[item] || M.parse(item)?.kind !== slot)) throw Error("まだ持っていないものです。");
       const eq = { ...col.equipped, [slot]: item || null };
-      tx.set(ref, { equipped: eq }, { merge: true });
-      const out = { ...col, equipped: eq };
+      // (10.311) A set worn for the first time is recorded (the 図鑑 shows the sets ever made).
+      const key = M.setKey(eq.front, eq.back),
+        fresh = key && !col.sets[key] ? { [key]: Date.now() } : null;
+      tx.set(ref, { equipped: eq, ...(fresh ? { sets: fresh } : {}) }, { merge: true });
+      const out = { ...col, equipped: eq, sets: { ...col.sets, ...(fresh || {}) } };
       written = card(out, eq, false);
       tx.set(root.fbDoc(root.db, "users", id), { profileCardV1: written }, { merge: true });
       return out;
@@ -239,10 +242,72 @@
     b.setAttribute("aria-label", label);
     return b;
   }
+  // (10.311) 図鑑: every title word, owned in its colour, the rest as ？？？; front and back words in two lists, each in
+  // kana order (so their places do not tell which go together); the sets ever made, and ✦ on their words.
+  let bookRarity = "SR";
+  const kana = (a, b) => a.name.localeCompare(b.name, "ja");
+  function book(col, host) {
+    const cat = G.catalog(),
+      words = M.RARITIES.flatMap((r) => cat[r].titles),
+      owned = words.filter((x) => col.items[x]).length,
+      setsTotal = M.RARITIES.reduce((n, r) => n + cat[r].titles.length / 2, 0),
+      made = Object.keys(col.sets || {});
+    const inSet = new Set();
+    for (const k of made) inSet.add("tf" + k).add("tb" + k);
+    dlg.querySelector(".bag-count").textContent = "称号 " + owned + " / " + words.length + "　セット " + made.length + " / " + setsTotal;
+    const wrap = node("div", "bag-book");
+    // The sets made
+    const sets = node("section", "book-sets");
+    sets.append(node("h3", "", "達成したセット"));
+    const order = made.slice().sort((a, b) => (col.sets[b] || 0) - (col.sets[a] || 0));
+    if (!order.length) sets.append(node("p", "bag-empty", "まだありません。前と後ろの組み合わせを探してみてください。"));
+    for (const k of order) {
+      const f = G.describe("tf" + k),
+        b = G.describe("tb" + k);
+      if (!f || !b) continue;
+      const row = node("div", "book-set-row book-r-" + R[f.rarity]);
+      row.append(node("span", "book-rar", f.rarity), node("span", "bag-word gt-" + R[f.rarity], f.name + b.name), node("span", "book-fx", A.SET_NAME[f.rarity]));
+      sets.append(row);
+    }
+    // The words, by rarity
+    const chips = node("div", "book-chips");
+    for (const r of M.RARITIES.slice().reverse()) {
+      const b = node("button", "book-chip");
+      b.type = "button";
+      b.textContent = r;
+      b.setAttribute("aria-pressed", String(r === bookRarity));
+      b.onclick = () => {
+        bookRarity = r;
+        list();
+      };
+      chips.append(b);
+    }
+    const lists = node("div", "book-lists");
+    for (const kind of ["front", "back"]) {
+      const ids = cat[bookRarity].titles.filter((x) => M.parse(x).kind === kind),
+        have = ids.filter((x) => col.items[x]).map(G.describe).sort(kana),
+        missing = ids.length - have.length;
+      const colEl = node("section", "book-col");
+      colEl.append(node("h3", "", (kind === "front" ? "前の言葉" : "後ろの言葉") + "　" + have.length + " / " + ids.length));
+      const grid = node("div", "book-grid");
+      for (const it of have) {
+        const cell = node("span", "book-word gt-" + R[it.rarity] + (inSet.has(it.id) ? " is-set" : ""), it.name);
+        if (inSet.has(it.id)) cell.title = "セット達成";
+        cell.append(node("small", "", "Lv" + levelOf(col, it.id)));
+        grid.append(cell);
+      }
+      for (let i = 0; i < missing; i++) grid.append(node("span", "book-word is-missing", "？？？"));
+      colEl.append(grid);
+      lists.append(colEl);
+    }
+    wrap.append(sets, chips, lists);
+    host.append(wrap);
+  }
   function list() {
     const col = G.mine(),
       host = dlg.querySelector(".bag-list");
     host.replaceChildren();
+    if (tab === "book") return book(col, host);
     const owned = Object.keys(col.items)
       .map(G.describe)
       .filter(Boolean)
@@ -348,7 +413,7 @@
       dlg = node("dialog", "bag-screen");
       dlg.setAttribute("aria-label", "カバン");
       dlg.innerHTML =
-        '<header class="bag-top"><h2>カバン</h2><span class="bag-count"></span><button type="button" class="bag-close" aria-label="とじる">×</button></header><div class="bag-preview"></div><p class="bag-set" hidden></p><div class="bag-tabs" role="tablist"><button type="button" role="tab" data-bag-tab="title">称号</button><button type="button" role="tab" data-bag-tab="bg">背景</button><button type="button" role="tab" data-bag-tab="fx">エフェクト</button></div><p class="bag-msg" role="status" hidden></p><div class="bag-list"></div>';
+        '<header class="bag-top"><h2>カバン</h2><span class="bag-count"></span><button type="button" class="bag-close" aria-label="とじる">×</button></header><div class="bag-preview"></div><p class="bag-set" hidden></p><div class="bag-tabs" role="tablist"><button type="button" role="tab" data-bag-tab="title">称号</button><button type="button" role="tab" data-bag-tab="bg">背景</button><button type="button" role="tab" data-bag-tab="fx">エフェクト</button><button type="button" role="tab" data-bag-tab="book">図鑑</button></div><p class="bag-msg" role="status" hidden></p><div class="bag-list"></div>';
       dlg.querySelector(".bag-close").onclick = () => dlg.close();
       for (const t of dlg.querySelectorAll("[data-bag-tab]"))
         t.onclick = () => {
@@ -367,7 +432,25 @@
       msg.textContent = "ゲストでは使えません。ログインすると、ガチャで手に入れたものがここに入ります。";
       msg.hidden = false;
     }
-    G.load().then(draw);
+    G.load().then(() => {
+      // (10.311) A set already worn before sets were recorded: recorded once now.
+      const id = uid(),
+        col = G.mine(id),
+        key = id && M.setKey(col.equipped.front, col.equipped.back);
+      if (key && !col.sets[key] && G.loaded?.() === id && root.fbSetDoc) {
+        const at = Date.now();
+        root
+          .fbSetDoc(colRef(id), { sets: { [key]: at } }, { merge: true })
+          .then(() => {
+            if (uid() !== id) return;
+            const next = G.mine(id);
+            next.sets = { ...next.sets, [key]: at };
+            G.keep(next, id);
+          })
+          .catch(() => {});
+      }
+      draw();
+    });
   }
   root.addEventListener("aiglish-collection", () => dlg?.open && !dlg.classList.contains("is-busy") && draw());
   root.Bag = Object.freeze({ open, wear, look, mine: mineLook, card, sendTime, refreshCard, _pending: () => pending });

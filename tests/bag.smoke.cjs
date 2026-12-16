@@ -90,6 +90,20 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     assert.match(await page.locator(".set-burst").innerText(), /波紋（UC）/);
     assert.equal(await bag.locator(".bag-preview .pc-card.is-set.is-set-uc").count(), 1);
     assert.ok(await bag.locator(".bag-preview .ga-fx .ga-ring").count() >= 3, "rings spreading out");
+    // (10.311) The set is recorded, and the 図鑑 shows it: every word (owned in colour, the rest ？？？), front and back
+    // words in separate lists, the sets made, ✦ on their words.
+    assert.ok((await doc("users/bag-a/collection/main")).sets.u4 > 0, "the set is recorded");
+    await bag.getByRole("tab", { name: "図鑑" }).click();
+    await bag.locator(".bag-book").waitFor();
+    assert.equal(await bag.locator(".bag-count").innerText(), "称号 3 / 996　セット 1 / 498");
+    assert.equal(await bag.locator(".book-set-row").count(), 1);
+    assert.match(await bag.locator(".book-set-row").innerText(), new RegExp(front + back + "[\\s\\S]*波紋"));
+    await bag.locator(".book-chip", { hasText: /^UC$/ }).click();
+    const cols = await bag.locator(".book-col h3").allInnerTexts();
+    assert.deepEqual(cols, ["前の言葉　1 / 150", "後ろの言葉　1 / 150"]);
+    assert.equal(await bag.locator(".book-col .book-word.is-set").count(), 2, "✦ on both words of the set");
+    assert.equal(await bag.locator(".book-col .book-word.is-missing").count(), 298);
+    await bag.getByRole("tab", { name: "称号" }).click();
     let card = (await doc("users/bag-a")).profileCardV1;
     assert.deepEqual(card.title, [{ id: "tfu4", lv: 0 }, { id: "tbu4", lv: 0 }]);
     assert.equal(card.set, "UC");
