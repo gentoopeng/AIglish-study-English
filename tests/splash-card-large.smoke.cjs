@@ -75,7 +75,16 @@ const { chromium } = require("playwright"),
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => typeof window.__splashBg === "string");
     assert.match(await page.evaluate(() => window.__splashBg), /svg/, "after the upgrade start, the splash has it");
-    console.log("PASS: a large card background reaches the startup splash (an old copy is moved at the next start)");
+    // (10.320) The id is kept too; with only the id (the CSS did not fit in a nearly full storage), the splash loads
+    // gacha-art.js and paints the background from it.
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_splash_card_id"))), { uid: "big-u", bg: "bgr0" });
+    await page.evaluate(() => localStorage.removeItem("aiglish_splash_card"));
+    await page.evaluate(() => window.AppStorage.flush());
+    assert.equal(await nativeBg(), null);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.querySelector("#appSplash .splash-bg.splash-card-bg"), null, { timeout: 10000 });
+    assert.match(await page.evaluate(() => document.querySelector("#appSplash .splash-bg").style.background), /svg/);
+    console.log("PASS: a large card background reaches the startup splash (an old copy is moved at the next start; from the id alone too)");
   } finally {
     await browser.close();
   }

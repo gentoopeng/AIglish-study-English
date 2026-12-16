@@ -7202,3 +7202,19 @@ Fix:
 Tests:
 - `tests/loader-retry.smoke.cjs`（新規）：2回失敗するファイルは、3秒後・8秒後の読み込み直しで起動できる。ずっと失敗するときは3回で止まり、ボタンが出る。
 - `tests/script-load-retry.smoke.cjs`：自動の読み込み直しの回数を2回に合わせた。
+
+## 10.320.00.00 — 読み込み画面がまだカード背景にならない
+
+What the owner saw:
+- 10.316・10.318 のあとも、iPhone の読み込み画面が夜の山のままだった。
+
+Cause (推定):
+- 読み込み画面のためのカード背景は、CSS ごと（最大 約90KB）ブラウザの保存場所に書いていた。保存データが多い端末では、その保存場所（iPhone で約5MB）が足りず、書けないことがある（app-storage.js は書けない値を IndexedDB に回すが、読み込み画面はそこを読めない）。保存場所の残りは、ほかのテストでも足りなくなることが確かめられている（storage-quota.smoke）。
+- 本番の端末のデータは見ていないので、これが原因だと確定はしていない。
+
+Fix:
+- gacha-screen.js：CSS とは別に、背景の id だけ（数十バイト）を `aiglish_splash_card_id`（`{uid, bg}`）に書く。外したら消す。
+- index.html の起動 script：CSS が読めないときは、id がこのアカウントのものなら gacha-art.js をその場で読み込み、id から背景を描く（アプリもあとで同じファイルを読むので、2回目はキャッシュ）。
+
+Tests:
+- `tests/splash-card-large.smoke.cjs`：id が書かれる。CSS がなく id だけのとき、読み込み画面が gacha-art.js で背景を描く。
