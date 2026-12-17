@@ -57,6 +57,8 @@ const { chromium } = require("playwright"),
     await answer(true);
     // The results: 75%, one wrong question shown first, no comparison yet.
     await root.locator(".sheet-quiz-pct", { hasText: "75%" }).waitFor();
+    // (10.325) A finished test counts once (its own ○✕ marks are not another practice).
+    assert.deepEqual(await page.evaluate(() => { const t = JSON.parse(localStorage.getItem("aiglish_sheet_tests_GUEST-000")).sheet_t1; return [t.done, t.practice]; }), [1, 0]);
     assert.match(await root.locator(".sheet-section-label").first().innerText(), /間違えた問題（1）/);
     assert.equal(await root.locator(".sheet-quiz-q").count(), 1);
     assert.equal(await root.locator(".sheet-quiz-diff").count(), 0);

@@ -141,3 +141,11 @@
 /* 10.279: back from the word book to the sheet or test where it was */
 .sheet-return-btn { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 1200; display: inline-flex; align-items: center; gap: 4px; padding: 10px 18px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .25); background: rgba(20, 24, 36, .94); color: #fff; font-size: 14px; font-weight: 700; box-shadow: 0 6px 20px rgba(0, 0, 0, .4); cursor: pointer; }
 .sheet-return-btn svg { width: 16px; height: 16px; }
+/* (10.325) The times worked on, at a glance on the right of a sheet's row. */
+.sheet-row:has(.sheet-row-tries) { display: flex; align-items: center; gap: 10px; }
+.sheet-row:has(.sheet-row-tries) .sheet-row-main { flex: 1; min-width: 0; }
+.sheet-row-tries { flex: none; display: grid; justify-items: center; min-width: 46px; line-height: 1; color: var(--cosmic-cyan, #00f0ff); }
+.sheet-row-tries b { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sheet-row-tries small { font-size: 10px; font-weight: 700; margin-top: 2px; }
+.sheet-row-tries .sheet-row-last { margin-top: 4px; font-size: 9.5px; font-weight: 600; color: var(--text-sub); white-space: nowrap; }
+.sheet-row-tries.is-zero { color: var(--text-sub); opacity: .7; }
