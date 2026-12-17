@@ -547,6 +547,7 @@ if (follow) follow.then(function (changed) { if (changed && !quiz && root()) win
 
 function renderList(r, index) {
 r.innerHTML = "";
+practicedOpen = ""; // (10.325) the next opening of a sheet counts again
 var head = el("div", "sheet-head");
 var btnPrompt = el("button", "sheet-btn");
 btnPrompt.type = "button";
@@ -801,6 +802,12 @@ if (g.total) meta.push(gaugeText(g));
 main.append(el("span", "sheet-row-meta", meta.join(" ・ ")));
 if (g.total) main.append(gaugeBar(g));
 row.append(main);
+// (10.325) The times worked on, at a glance on the right; the last time under it.
+var tries = triesOf(s.id), side = el("span", "sheet-row-tries" + (tries.n ? "" : " is-zero"));
+side.append(el("b", "", String(tries.n)), el("small", "", "回"));
+if (tries.last) side.append(el("span", "sheet-row-last", "前回 " + new Date(tries.last).toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" })));
+side.setAttribute("aria-label", "取り組み " + tries.n + " 回" + (tries.last ? "、前回 " + new Date(tries.last).toLocaleDateString("ja-JP") : ""));
+row.append(side);
 row.onclick = function () { openSheetId = s.id; selected = null; window.renderStudySheets();};
 return row;
 }
@@ -1346,13 +1353,14 @@ function markOf(sheet, word) {
 var m = sheet && sheet.marks && !oddKey(word) && Object.prototype.hasOwnProperty.call(sheet.marks, word) && sheet.marks[word];
 return m && (m.s === "ok" || m.s === "so" || m.s === "bad") ? m.s : "none";
 }
-function setMark(sheet, word, status) {
+function setMark(sheet, word, status, fromTest) {
 if (!sheet || oddKey(word)) return;
 var marks = sheet.marks && typeof sheet.marks === "object" ? sheet.marks : {};
 // (10.304) A removed mark stays as { s: "none", at } (markOf reads it as none): a cloud backup's older mark of the word is
 // then not brought back when the two copies are merged (save-system.js mergeSheetMarks).
 marks[word] = { s: status, at: Date.now() };
 sheet.marks = marks;
+if (status !== "none" && !fromTest) notePractice(sheet.id); // (a test counts once, when it ends)
 }
 // The gauge: how many of the sheet's different hidden words are ○, △, ✕ or not rated yet.
 function gaugeOf(sheet) {
@@ -1731,12 +1739,28 @@ try { var v = JSON.parse(localStorage.getItem(testsKey()) || "{}"); return v && 
 function testsOf(sheetId) {
 var all = readTests();
 var t = Object.prototype.hasOwnProperty.call(all, sheetId) && all[sheetId] && typeof all[sheetId] === "object" ? all[sheetId] : {};
-return { run: t.run && Array.isArray(t.run.questions) ? t.run : null, history: Array.isArray(t.history) ? t.history.filter(function (x) { return x && Number.isFinite(x.pct); }) : [] };
+var history = Array.isArray(t.history) ? t.history.filter(function (x) { return x && Number.isFinite(x.pct); }) : [];
+// (10.325) How many times the sheet was worked on, shown in the list: finished tests (`done`, not cut at 30 like the
+// history; a record from before counts its history) and openings in which ○△✕ were given (`practice`); `last` when.
+var lastTest = history.length ? Number(history[history.length - 1].at) || 0 : 0;
+return { run: t.run && Array.isArray(t.run.questions) ? t.run : null, history: history, done: Math.max(Number(t.done) || 0, history.length), practice: Math.max(0, Number(t.practice) || 0), last: Math.max(Number(t.last) || 0, lastTest) };
+}
+// The times worked on, for the list.
+function triesOf(sheetId) { var t = testsOf(sheetId); return { n: t.done + t.practice, last: t.last }; }
+// One more practice for this sheet: once per opening, when the first ○△✕ is given.
+var practicedOpen = "";
+function notePractice(sheetId) {
+if (!sheetId || practicedOpen === sheetId) return;
+practicedOpen = sheetId;
+var t = testsOf(sheetId);
+t.practice = (t.practice || 0) + 1;
+t.last = Date.now();
+writeTests(sheetId, t);
 }
 function writeTests(sheetId, value) {
 if (oddKey(String(sheetId))) return;
 var all = readTests();
-all[sheetId] = { run: value.run || null, history: (value.history || []).slice(-30), at: Date.now() };
+all[sheetId] = { run: value.run || null, history: (value.history || []).slice(-30), done: Number(value.done) || 0, practice: Number(value.practice) || 0, last: Number(value.last) || 0, at: Date.now() };
 // At most 200 sheets' records: the ones touched longest ago go first.
 var ids = Object.keys(all);
 if (ids.length > 200) ids.sort(function (a, b) { return (all[a].at || 0) - (all[b].at || 0); }).slice(0, ids.length - 200).forEach(function (id) { delete all[id]; });
@@ -1784,6 +1808,8 @@ quiz.previous = before.length ? before[before.length - 1] : null;
 quiz.best = before.reduce(function (m, x) { return Math.max(m, x.pct); }, -1);
 quiz.result = { at: Date.now(), ok: quiz.score, total: total, pct: total ? Math.round(quiz.score / total * 100) : 0, ms: Math.round(quiz.ms || 0), mode: quiz.mode, wrong: wrong.slice(0, 100) };
 t.history.push(quiz.result);
+t.done = (t.done || 0) + 1;
+t.last = quiz.result.at;
 t.run = null;
 writeTests(quiz.sheetId, t);
 }
@@ -1863,7 +1889,7 @@ var correct = opt === q.word;
 if (correct) quiz.score++;
 if (q.entry) rateWord(q.entry, correct ? "ok" : "bad");
 var qs = sheetById(quiz.sheetId);
-if (qs) { setMark(qs, q.word, correct ? "ok" : "bad"); persist(qs); }
+if (qs) { setMark(qs, q.word, correct ? "ok" : "bad", true); persist(qs); }
 saveRun();
 }
 function nextQuiz() {
