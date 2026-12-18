@@ -7290,3 +7290,20 @@ Change:
 Tests:
 - `tests/study-sheet-tries.smoke.cjs`（新規）：前の記録2件で「2 回 前回 12/12」、開いて○と△をつけると1回増える、もう一度開いてつけるとまた1回、つけずに開いただけでは増えない。
 - `tests/study-sheet-tests.smoke.cjs`：テストを最後までしたら `done` 1・`practice` 0。
+
+## 10.326.00.00 — ログインの読み込みが88〜89%で止まる
+
+What the owner saw:
+- ログインしている端末でアプリを開くと、ほぼ毎回、読み込みが88〜89%（「ログインしています…」）で止まり、読み込み直さないと進まなかった。
+
+Cause:
+- 認証画面は、起動前の処理（`onBeforeAppLoad`）が全部終わってから閉じる（app.js `loadLocalState`）。その中で2つのクラウドの読み込みを、時間の上限なしに待っていた。
+  - save-system.js `autoLoadOnce` の `LibraryState.loadCloud`（消した単語帳の記録 `users/<id>/libraryDeletions`）
+  - app.js の管理者リセットの確認 `rrFetchCloudGen`（`shared/app_settings`）
+- スマホでは Firestore の読み込みが返ってこないことがあり、そのとき起動がずっと止まった（アカウント確認 `canStart` には4秒の上限があった）。
+
+Fix:
+- 消した単語帳の記録は最大5秒、リセットの確認は最大4秒で先に進む。読めなかった分は次の起動で読み直す（あとから返ってきた記録はそのまま合わせる）。
+
+Tests:
+- `tests/startup-slow-reads.smoke.cjs`（新規）：ログイン済みで、この2つの読み込みが返らなくても、認証画面が閉じてアプリが開く（約9秒）。前のコードでは開かないことを確認。

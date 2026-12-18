@@ -4607,8 +4607,11 @@ function rrSetLocalGen(id, g) { try { localStorage.setItem('__ste_reset_gen_' + 
 function rrFetchCloudGen() {
 if (!window.db || !window.fbGetDoc || !window.fbDoc) return Promise.resolve(0);
 try {
-return Promise.resolve(window.fbGetDoc(window.fbDoc(window.db, 'shared', 'app_settings')))
-.then(function (s) { return (s && s.exists() && s.data() && s.data().resetGeneration) ? (parseInt(s.data().resetGeneration) || 0) : 0; })
+// (10.326) At most 4 seconds (the start waits for this; a read that never answers kept it at 88%). Missed now, the
+// reset is still found at the next start.
+return Promise.race([Promise.resolve(window.fbGetDoc(window.fbDoc(window.db, 'shared', 'app_settings')))
+.then(function (s) { return (s && s.exists() && s.data() && s.data().resetGeneration) ? (parseInt(s.data().resetGeneration) || 0) : 0; }),
+new Promise(function (resolve) { setTimeout(function () { resolve(0); }, 4000); })])
 .catch(function () { return 0; });
 } catch (e) { return Promise.resolve(0); }
 }
