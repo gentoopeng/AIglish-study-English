@@ -527,6 +527,8 @@
         host.append(item);
       }
     }
+    // (10.329) A guest has no list: the search and the refresh button are not shown, only the note.
+    document.querySelector(".users-toolbar")?.toggleAttribute("hidden", uid() === "GUEST-000");
     if (!list.length) {
       const hint = document.createElement("p");
       hint.className = "people-hint";

@@ -49,7 +49,7 @@
     if (count) count.textContent = last.length ? last.length + "人" : "";
     list.replaceChildren();
     if (!people.length) {
-      list.append(node("p", "study-now-empty", "いま勉強中の人はいません。勉強を始めると、ここに出ます。"));
+      list.append(node("p", "study-now-empty", "いま勉強中の人はいません。"));
       return;
     }
     for (const p of people.slice(0, 30)) list.append(figure(p));

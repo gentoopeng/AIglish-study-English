@@ -519,7 +519,7 @@
       host.innerHTML =
         '<section class="casino" aria-label="カジノ"><header class="casino-head"><span class="casino-chip" data-casino-chip>' +
         CHIP_SVG +
-        '</span><div data-casino-balance-box><small data-casino-unit></small><strong data-casino-balance></strong></div><p class="casino-today" data-casino-today></p></header><div class="casino-jackpots" data-casino-jackpots><p class="is-jp"><small>JACKPOT</small><b></b></p><p class="is-sjp"><small>SUPER JACKPOT</small><b></b></p></div><div class="casino-feature"></div><h3 class="casino-sec-title">ミニゲーム<small>横にスワイプ</small></h3><div class="casino-games is-row"></div><p class="casino-note"></p></section>';
+        '</span><div data-casino-balance-box><small data-casino-unit></small><strong data-casino-balance></strong></div><p class="casino-today" data-casino-today></p></header><div class="casino-jackpots" data-casino-jackpots><p class="is-jp"><small>JACKPOT</small><b></b></p><p class="is-sjp"><small>SUPER JACKPOT</small><b></b></p></div><div class="casino-feature"></div><h3 class="casino-sec-title">ミニゲーム</h3><div class="casino-games is-row"></div><p class="casino-note"></p></section>';
       // (10.288) The gacha on top, すごろくビンゴ in the middle, the other games in a row that scrolls sideways.
       const section = host.querySelector(".casino");
       if (window.Gacha?.banner) section.prepend(window.Gacha.banner());
