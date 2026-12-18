@@ -189,7 +189,7 @@
     async function refresh(force,foreground=false){
         ensure();selectCache();const message=document.getElementById('rankingMessage');
         if(!force){render();message.textContent=cacheReady?'':'記録を読み込んでいます…';return;}
-        if(user==='GUEST-000'){render();message.textContent='ログインすると表彰台に参加できます。';return;}
+        if(user==='GUEST-000'){render();message.textContent='';return;} // (10.329) said in the podium itself (study-time.js), not at the page's bottom
         if(inflight&&inflight.id===user&&inflight.group===rankMode&&!inflight.controller.signal.aborted)return inflight.promise;
         inflight?.controller.abort();
         const id=user,group=rankMode,token=++generation,controller=new AbortController();message.textContent=cacheReady?'':'記録を読み込んでいます…';

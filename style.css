@@ -3703,3 +3703,4 @@ input[type="file"]::file-selector-button{margin-right:10px;padding:7px 12px;bord
 .vocab-note-head.has-actions .vocab-card-tail{display:inline-flex;align-items:center;gap:4px;}
 .vocab-note-head.has-actions .vocab-find-uses{margin-left:0;}
 .vocab-note-head.has-actions [data-vocab-history]{margin-left:auto!important;}
+.users-toolbar[hidden]{display:none;}

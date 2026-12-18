@@ -228,7 +228,7 @@
         if(same&&container.dataset.signature===signature)return;container.dataset.signature=signature;
         if(same){top.forEach((record,index)=>{const column=container.querySelector('.place-'+(index+1));if(column){column.querySelector('strong').textContent=format(record.seconds*1000);column.onclick=()=>{if(window.RankingVisuals)window.RankingVisuals.detailStudy(record,index+1);};}});return;}
         const mounted=podiumShape!==null;podiumShape=shape;container.replaceChildren();
-        if(!top.length){const hint=document.createElement('p');hint.className='study-podium-empty';hint.textContent='今日5分以上勉強したユーザーが、ここに登場します。';container.append(hint);return;}
+        if(!top.length){const hint=document.createElement('p');hint.className='study-podium-empty';hint.textContent=uid()==='GUEST-000'?'ログインすると、ランキングに参加できます。':'今日5分以上勉強した人が、ここに出ます。';container.append(hint);return;}
         const podium=document.createElement('div');podium.className='study-podium';
         [1,0,2].forEach(index=>{const record=top[index],place=index+1;const column=document.createElement(record?'button':'div');column.className='study-podium-place place-'+place+(record&&record.self?' is-self':'')+(mounted?' podium-mounted':'');if(!record){column.classList.add('is-empty');column.setAttribute('aria-hidden','true');podium.append(column);return;}
             column.type='button';column.setAttribute('aria-label',place+'位 '+record.name+'のプロフィール');column.onclick=()=>{if(window.RankingVisuals)window.RankingVisuals.detailStudy(record,place);};
@@ -246,6 +246,7 @@
         ensureUser();if(!force){renderRanking();return;}if(rankingLoading||!user||currentActiveTabId!=='titles'||document.visibilityState!=='visible')return;
         const owner=user,controller=new AbortController(),request={owner,controller};rankingRequest=request;rankingLoading=true;const message=document.getElementById('studyRankingMessage');message.textContent='';const timeout=setTimeout(()=>controller.abort('timeout'),15000);
         try {
+            if(owner==='GUEST-000')return; // (10.329) a guest is told to log in (ranking.js), not shown a read error too
             if(!window.db)throw new Error('つながってから、もう一度開いてください。');
             const records=[],today=dateKey(Date.now());
             const visit=(id,remote)=>{
