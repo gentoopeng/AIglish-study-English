@@ -35,7 +35,7 @@
   };
   const deadline = (task, ms = 20000) => {
     let timer;
-    return Promise.race([task, new Promise((_, no) => (timer = setTimeout(() => no(Error("通信に時間がかかっています。接続後にもう一度お試しください。")), ms)))]).finally(() => clearTimeout(timer));
+    return Promise.race([task, new Promise((_, no) => (timer = setTimeout(() => no(Error("通信に時間がかかっています。つながってから、もう一度試してください。")), ms)))]).finally(() => clearTimeout(timer));
   };
   function checksum(text, seed = 2166136261) {
     let h = seed;
@@ -157,7 +157,7 @@
     return out;
   }
   const write = () => {
-    if (!available() || !window.fbSetDoc || !window.fbRunTransaction) throw Error("接続後にお試しください。");
+    if (!available() || !window.fbSetDoc || !window.fbRunTransaction) throw Error("つながってから試してください。");
   };
   async function change(fn, reload = true) {
     write();

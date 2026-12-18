@@ -18,8 +18,8 @@ function readCache(){const raw=localStorage.getItem(cacheKey);if(raw===cachedRaw
 function checksum(raw){let result=2166136261;for(let i=0;i<raw.length;i++){result^=raw.charCodeAt(i);result=Math.imul(result,16777619);}return (result>>>0).toString(16);}
 function ref(...path){return window.fbDoc(window.db,'shared','backgrounds',...path);}
 function available(){return window.db&&window.fbDoc&&window.fbGetDoc;}
-function deadline(task){return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('共有背景の通信が完了しませんでした。接続後に再試行してください。')),12000);Promise.resolve(task).then(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});});}
-async function get(reference){try{return await deadline((window.fbGetDocFromServer||window.fbGetDoc)(reference));}catch(error){if(String(error.code||'').includes('resource-exhausted'))throw Error('共有先の利用上限に達しています。上限の回復後に再試行してください。');throw error;}}
+function deadline(task){return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('共有背景の通信が完了しませんでした。つながってから、もう一度試してください。')),12000);Promise.resolve(task).then(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});});}
+async function get(reference){try{return await deadline((window.fbGetDocFromServer||window.fbGetDoc)(reference));}catch(error){if(String(error.code||'').includes('resource-exhausted'))throw Error('今は共有先が混み合っています。しばらくしてから、もう一度試してください。');throw error;}}
 async function fetchCatalog(){
  const snap=await get(ref());if(!snap.exists())return null;const meta=snap.data();
  if(typeof meta.generation!=='string'||!Number.isInteger(meta.partCount)||meta.partCount<1||meta.partCount>16||meta.rawLength>4500000)throw Error('共有背景の保存情報が不正です。');
@@ -35,7 +35,7 @@ function refresh(force=false){
  inFlight=(async()=>{const value=await fetchCatalog();const now=readCache();if(value&&(value.generation!==now?.generation||JSON.stringify(value.hiddenBundled)!==JSON.stringify(now?.hiddenBundled||[])))await install(value);lastRead=Date.now();retryAfter=0;lastError=null;return value||readCache();})().catch(error=>{lastError=error;retryAfter=Date.now()+30000;throw error;}).finally(()=>inFlight=null);return inFlight;
 }
 async function publish({upserts=[],remove=[]}={}){
- if(!available()||!window.fbSetDoc||!window.fbRunTransaction)throw Error('共有先に接続できません。写真は登録できていません。接続後に再試行してください。');
+ if(!available()||!window.fbSetDoc||!window.fbRunTransaction)throw Error('共有先に接続できません。写真は登録できていません。つながってから、もう一度試してください。');
  if(inFlight)await inFlight;
  for(let attempt=0;attempt<3;attempt++){
   const current=await fetchCatalog()||{backgrounds:[],knownIds:[],generation:''};
@@ -54,7 +54,7 @@ async function publish({upserts=[],remove=[]}={}){
 // made first (the hidden list lives on its manifest).
 async function setBundledHidden(id,hidden){
  if(!/^bundled-[a-z0-9-]{1,40}$/.test(String(id)))throw Error('背景を選べませんでした。');
- if(!available()||!window.fbRunTransaction)throw Error('共有先に接続できません。接続後に再試行してください。');
+ if(!available()||!window.fbRunTransaction)throw Error('共有先に接続できません。つながってから、もう一度試してください。');
  if(inFlight)await inFlight;
  if(!await fetchCatalog())await publish({});
  const done=await deadline(window.fbRunTransaction(window.db,async tx=>{const snap=await tx.get(ref());if(!snap.exists())return false;const list=hiddenOf(snap.data().hiddenBundled).filter(x=>x!==id);if(hidden)list.push(id);tx.set(ref(),{...snap.data(),hiddenBundled:list},{merge:false});return true;}));

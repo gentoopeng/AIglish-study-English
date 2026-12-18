@@ -13,7 +13,7 @@ function query(group,now,cursor){if(group==='daily'){const result={from:[{collec
 async function load(group,{signal,now=Date.now()}={}){
  const project=root.db?.app?.options?.projectId;if(!/^[a-z0-9-]+$/.test(project||''))throw Error('ランキングの接続先を確認できません。');
  const base='https://firestore.googleapis.com/v1/projects/'+project+'/databases/(default)/documents';
- const request=async(path,body)=>{const response=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal});const data=await response.json();if(!response.ok||!Array.isArray(data)){const error=Error(data.error?.message||'記録を取得できませんでした。');error.code=response.status===429?'resource-exhausted':data.error?.status;throw error;}return data;};
+ const request=async(path,body)=>{const response=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal});const data=await response.json();if(!response.ok||!Array.isArray(data)){const error=Error(data.error?.message||'記録を読み込めませんでした。');error.code=response.status===429?'resource-exhausted':data.error?.status;throw error;}return data;};
  const read=root.FirestoreReadGuard?.wrap?.(request)||request;
  const result=[];let cursor;
  do{

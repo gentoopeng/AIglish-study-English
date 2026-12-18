@@ -82,4 +82,24 @@ background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.22);}
 .ug-tip-text{font-size:11.5px;color:rgba(254,243,199,0.92);line-height:1.65;font-weight:600;}
 #usageGuideEntryBtn{color:var(--cosmic-cyan) !important;}
 #usageGuideEntryBtn i{color:var(--cosmic-cyan);filter:drop-shadow(0 0 5px rgba(0,240,255,0.5));}
-#usageGuideEntryBtn:active{background:rgba(0,240,255,0.12) !important;}
+#usageGuideEntryBtn:active{background:rgba(0,240,255,0.12) !important;}/* (10.327) Plainer: no glow, no gradients, no floating sparks, no icon badges (it looked like a generated template). */
+#usageGuideOverlay{background:#0d1424;backdrop-filter:none;-webkit-backdrop-filter:none;}
+.ug-ambient,.ug-spark{display:none;}
+.ug-header{border-bottom:1px solid rgba(255,255,255,0.1);background:none;}
+.ug-header-title{font-family:inherit;font-size:18px;font-weight:800;letter-spacing:0;text-shadow:none;}
+.ug-close{border-radius:50%;}
+.ug-section-title{font-family:inherit;font-size:14px;font-weight:800;letter-spacing:0;text-shadow:none;color:#e2e8f0;}
+.ug-section-title::after{background:rgba(255,255,255,0.1);}
+.ug-step{background:rgba(255,255,255,0.035);box-shadow:none;border-color:rgba(255,255,255,0.1);}
+.ug-step-num{width:24px;height:24px;font-family:inherit;font-size:13px;font-weight:800;color:#0b1120;background:#cbd5e1;box-shadow:none;}
+.ug-step-head i,.ug-step-head svg{display:none;}
+.ug-step-desc,.ug-acc-body li{font-size:12.5px;}
+.ug-acc-body p{font-size:13px;}
+.ug-acc.open{border-color:rgba(255,255,255,0.22);box-shadow:none;}
+.ug-acc-ico{display:none;}
+.ug-acc-title{font-size:14px;}
+.ug-acc-body strong{color:#e2e8f0;}
+.ug-acc-body em{color:#e2e8f0;}
+.ug-acc-body li::before{background:#94a3b8;box-shadow:none;}
+.ug-tip{background:rgba(255,255,255,0.035);border-color:rgba(255,255,255,0.1);}
+.ug-tip-text{font-size:12.5px;color:#e2e8f0;font-weight:500;}

@@ -30,7 +30,7 @@
   function ready() {
     if (uid() === "GUEST-000") throw Error("ポイントの貸し借りはログインしたアカウントで使えます。");
     if (!window.db || !window.fbRunTransaction || !window.fbGetDoc) throw Error("クラウドにつながっていません。");
-    if (window.FirestoreReadGuard?.paused?.()) throw Error("クラウドの利用上限に達しています。時間をおいてお試しください。");
+    if (window.FirestoreReadGuard?.paused?.()) throw Error("今はクラウドが混み合っています。しばらくしてから、もう一度試してください。");
   }
   function walletWrite(tx, id, wallet, balance) {
     const value = { balance, revision: (Number(wallet.revision) || 0) + 1 },
@@ -335,7 +335,7 @@
     if (code === "aborted") made = Error("いま混み合っています。少し待って、もう一度お試しください。" + tag);
     else if (code === "unavailable" || code === "deadline-exceeded" || /network|offline/i.test(String(error?.message))) made = Error("通信できませんでした。電波を確認して、もう一度お試しください。" + tag);
     else if (code === "permission-denied") made = Error("この操作は許可されていません。アプリを開き直してお試しください。" + tag);
-    else if (code === "resource-exhausted") made = Error("クラウドの利用上限に達しています。時間をおいてお試しください。" + tag);
+    else if (code === "resource-exhausted") made = Error("今はクラウドが混み合っています。しばらくしてから、もう一度試してください。" + tag);
     else if (code && !error.message?.match(/[぀-ヿ一-鿿]/)) made = Error("買えませんでした。もう一度お試しください。" + tag);
     // The last failure is kept on this device too (aiglish_last_stamp_error), for finding out later.
     try {

@@ -222,7 +222,7 @@
   };
   function connected() {
     if (window.FirestoreReadGuard?.paused?.())
-      throw Error("クラウドの利用上限に達しています。後で再試行してください。");
+      throw Error("今はクラウドが混み合っています。しばらくしてから、もう一度試してください。");
     if (uid() === "GUEST-000" || !window.db)
       throw Error("グループはログイン後に使えます。");
   }
@@ -239,7 +239,7 @@
       modal?.querySelector("[data-group-status]") ||
       document.querySelector("#groupStatus");
     if (target)
-      target.textContent = e.message || "接続後に再試行してください。";
+      target.textContent = e.message || "つながってから、もう一度試してください。";
   }
   function button(label, fn) {
     const b = document.createElement("button");
@@ -1089,7 +1089,7 @@
     unsubscribe?.();
     unsubscribe = null;
     if (current)
-      error(Error("クラウドの利用上限に達しています。後で更新してください。"));
+      error(Error("今はクラウドが混み合っています。しばらくしてから開き直してください。"));
   });
   window.onTabChange((tab) => {
     if (tab !== "community" && current) {

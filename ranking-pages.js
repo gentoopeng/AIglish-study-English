@@ -104,7 +104,7 @@
       if (body.dataset.state !== state) {
         body.dataset.state = state;
         body.replaceChildren();
-        if (state === "wait") body.append(el("p", "rk-empty", "記録を取得しています…"));
+        if (state === "wait") body.append(el("p", "rk-empty", "記録を読み込んでいます…"));
         if (state === "none") body.append(el("p", "rk-empty", "まだ記録がありません。"));
         if (state === "list") body.append(el("ol", "rk-top"), el("ol", "rk-rest"), el("p", "rk-own"));
       }

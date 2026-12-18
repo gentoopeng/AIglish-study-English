@@ -40,8 +40,7 @@ window.__buildUsageGuideOverlay = function() {
     window.__USAGE_GUIDE_TIPS.forEach(function(t) {
         tipsHtml +=
             '<div class="ug-tip">' +
-            '<i data-lucide="lightbulb" size="15" class="ug-tip-ico"></i>' +
-            '<div class="ug-tip-text">' + t + '</div>' +
+                        '<div class="ug-tip-text">' + t + '</div>' +
             '</div>';
     });
 
@@ -50,18 +49,17 @@ window.__buildUsageGuideOverlay = function() {
     ov.innerHTML =
         '<div class="ug-ambient" id="ugAmbient"></div>' +
         '<div class="ug-header">' +
-        '<div class="ug-header-icon"><i data-lucide="book-open-check" size="20"></i></div>' +
-        '<div class="ug-header-titles">' +
+                '<div class="ug-header-titles">' +
         '<div class="ug-header-title">使い方ガイド</div>' +
         '</div>' +
         '<button type="button" class="ug-close" id="ugCloseBtn" aria-label="閉じる"><i data-lucide="x" size="20"></i></button>' +
         '</div>' +
         '<div class="ug-body" id="ugBody">' +
-        '<div class="ug-section-title"><i data-lucide="rocket" size="16" style="color:var(--cosmic-cyan);"></i>はじめに</div>' +
+        '<div class="ug-section-title">はじめに</div>' +
         '<div class="ug-steps">' + stepsHtml + '</div>' +
-        '<div class="ug-section-title"><i data-lucide="layout-grid" size="16" style="color:var(--cosmic-purple-light);"></i>機能別ガイド</div>' +
+        '<div class="ug-section-title">機能ごとの使い方</div>' +
         '<div class="ug-acc-list">' + accHtml + '</div>' +
-        '<div class="ug-section-title"><i data-lucide="sparkles" size="16" style="color:#FBBF24;"></i>知っておくと得する Tips</div>' +
+        '<div class="ug-section-title">ちょっとしたコツ</div>' +
         '<div class="ug-tips">' + tipsHtml + '</div>' +
         '</div>';
 

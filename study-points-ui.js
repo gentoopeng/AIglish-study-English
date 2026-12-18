@@ -150,7 +150,7 @@
       paint();
       status.textContent = saved
         ? "クラウドの記録を確認しました。"
-        : "端末の記録を表示しています。接続後に再試行してください。";
+        : "この端末の記録を出しています。つながってから、もう一度試してください。";
     } catch {
       if (dialog === current && owner() === id)
         status.textContent =

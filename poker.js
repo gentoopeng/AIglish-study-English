@@ -32,7 +32,7 @@
   function connected() {
     if (uid() === "GUEST-000") throw Error("ポーカーはログインしたアカウントで遊べます。");
     if (!window.db || !window.fbRunTransaction || !window.fbOnSnapshot) throw Error("ポーカーにはクラウドへの接続が必要です。");
-    if (window.FirestoreReadGuard?.paused?.()) throw Error("クラウドの利用上限に達しています。時間をおいてお試しください。");
+    if (window.FirestoreReadGuard?.paused?.()) throw Error("今はクラウドが混み合っています。しばらくしてから、もう一度試してください。");
   }
 
   // ---- Keys and sealed cards -------------------------------------------------------------
@@ -601,7 +601,7 @@
       "permission-denied": "クラウドに書き込めませんでした（許可されていません）。アプリの管理者に伝えてください。",
       unavailable: "クラウドにつながりません。電波のよい場所でもう一度お試しください。",
       "deadline-exceeded": "時間がかかりすぎました。電波のよい場所でもう一度お試しください。",
-      "resource-exhausted": "クラウドの利用上限に達しています。時間をおいてお試しください。",
+      "resource-exhausted": "今はクラウドが混み合っています。しばらくしてから、もう一度試してください。",
       aborted: "混み合っています。もう一度お試しください。",
       "failed-precondition": "混み合っています。もう一度お試しください。",
     };

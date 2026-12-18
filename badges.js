@@ -240,7 +240,7 @@
       root.toggleSidebar?.(false);
     } catch {}
     const t = tiers();
-    dlg.innerHTML = '<header class="bag-top"><h2>バッジ</h2><button type="button" class="bag-close" aria-label="とじる">×</button></header><p class="bdg-rule">手に入れたバッジだけが出ます（銅・銀・金・白金・黒金の順）。押すと今の記録が見られます。カードに出す3つは「設定」で選べます。</p><div class="bdg-list"></div>';
+    dlg.innerHTML = '<header class="bag-top"><h2>バッジ</h2><button type="button" class="bag-close" aria-label="とじる">×</button></header><p class="bdg-rule">押すと今の記録が見られます。カードに出す3つは設定で選べます。</p><div class="bdg-list"></div>';
     dlg.querySelector(".bag-close").onclick = () => dlg.close();
     const list = dlg.querySelector(".bdg-list");
     // (10.295) Only the badges already earned are shown; kinds with none are left out entirely.

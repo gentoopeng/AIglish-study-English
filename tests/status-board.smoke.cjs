@@ -83,8 +83,9 @@ const { chromium } = require("playwright"),
     assert.equal(await board.locator(".sb-rank-note, .sb-rank-badge").count(), 0, "no rank text, the frame says it");
     assert.equal(await board.locator(".sb-spark").count(), 1, "the points line");
     assert.match(await board.locator(".sb-points-foot").innerText(), /累計 4,200 pt/);
-    assert.match(await board.locator(".sb-tone-cyan").innerText(), /2\s*時間/);
-    assert.match(await board.locator(".sb-tone-flame").innerText(), /3\s*日/);
+    // (10.327) 今日・連続 are on the card at the top (the tiles that repeated them are gone); here 今週 and the 14 days.
+    assert.equal(await board.locator(".sb-tile").count(), 0);
+    assert.match(await board.locator(".sb-study-week").innerText(), /^今週 \d/);
     assert.equal(await board.locator(".sb-bar").count(), 14);
     await page.waitForFunction(() => document.querySelector("#statusBoard .sb-donut-center strong span")?.textContent === "21");
     assert.match(await board.locator(".sb-mini").innerText(), /2\s*冊[\s\S]*140[\s\S]*50[\s\S]*321/);

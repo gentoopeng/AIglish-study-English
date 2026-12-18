@@ -277,10 +277,10 @@
         if(window.LibraryState&&window.LibraryState.isDeleted('book',record.id))throw new Error('この単語帳は削除済みです。');
         if (record.visibility === 'public') {
             if (userId() === 'GUEST-000') throw new Error('みんなに公開するにはログインしてください。自分だけの単語帳はゲストでも作れます。');
-            if (!cloudAvailable()) throw new Error('公開先に接続できません。「自分だけ」で保存するか、接続後にもう一度お試しください。');
+            if (!cloudAvailable()) throw new Error('公開先に接続できません。「自分だけ」で保存するか、つながってから、もう一度試してください。');
             await window.fbSetDoc(publicRef(record.id), { ownerId: userId(), name: record.name, cover: record.cover, coverType: record.coverType, masterJson: JSON.stringify(window.stripVocabProgressFromWords(master).map(function(word) { if (!Array.isArray(word.links)) return word; var links = word.links.filter(function(l) { return !l.book; }); var out = Object.assign({}, word); if (links.length) out.links = links; else delete out.links; return out; })), updatedAt: new Date().toISOString() }, { merge: false });
         } else if (previous && previous.visibility === 'public') {
-            if (!cloudAvailable() || !window.fbDeleteDoc) throw new Error('公開の取り消しには接続が必要です。接続後にもう一度お試しください。');
+            if (!cloudAvailable() || !window.fbDeleteDoc) throw new Error('公開の取り消しには接続が必要です。つながってから、もう一度試してください。');
             await window.fbDeleteDoc(publicRef(record.id));
         }
     }
@@ -426,7 +426,7 @@
         var localSaves=[];
         for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k.startsWith('save_studio_'+uid+'_')){var localRaw=localStorage.getItem(k);if(mentions(localRaw,id))localSaves.push([k,JSON.stringify(scrubSave(JSON.parse(localRaw),id,kind,uid))]);}}
         if(uid!=='GUEST-000') {
-            if(!cloudAvailable()||!window.fbDeleteDoc)throw new Error('完全削除にはクラウド接続が必要です。接続後に再度お試しください。');
+            if(!cloudAvailable()||!window.fbDeleteDoc)throw new Error('完全削除にはクラウド接続が必要です。つながってから、もう一度試してください。');
             var saves=await window.fbGetDocs(window.fbCollection(window.db,'users',uid,'saves'));
             var jobs=[];saves.forEach(function(doc){jobs.push(doc);});
             for(var doc of jobs){
@@ -529,7 +529,7 @@
         if (!book) throw new Error('単語帳が見つかりません。');
         var source = await window.__getBookMasterWords(bookId);
         if (userId() !== owner) throw new Error('ユーザーが切り替わりました。単語帳一覧から開き直してください。');
-        if (!Array.isArray(source) || !source.length) throw new Error('単語を読み込めませんでした。接続後にもう一度お試しください。');
+        if (!Array.isArray(source) || !source.length) throw new Error('単語を読み込めませんでした。つながってから、もう一度試してください。');
         var master = window.stripVocabProgressFromWords(source).map(function(w) { return Object.assign({}, w); });
         var id = 'personal_' + crypto.randomUUID();
         var record = { id: id, name: (book.name + '（自分用）').slice(0, 80), cover: book.cover || '📔', coverType: book.coverType === 'image' ? 'image' : 'text', personal: true, visibility: 'private', copiedFrom: bookId };
@@ -800,7 +800,7 @@
         var catalog = open('みんなの単語帳', '<p class="library-editor-hint">公開された単語帳を、自分用に追加できます。</p><div id="libraryCatalog" aria-live="polite">読み込み中…</div><div class="library-editor-actions"><button type="button" data-library-close>閉じる</button></div>');
         var list = catalog.querySelector('#libraryCatalog');
         try {
-            if (!cloudAvailable()) throw new Error('一覧に接続できません。接続後にもう一度お試しください。');
+            if (!cloudAvailable()) throw new Error('一覧に接続できません。つながってから、もう一度試してください。');
             var result = await window.fbGetDocs(window.fbCollection(window.db, 'publicTextbooks'));
             if (!catalog.isConnected) return;
             list.replaceChildren();

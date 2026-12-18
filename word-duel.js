@@ -46,7 +46,7 @@
       throw Error("対戦にはクラウドへの接続が必要です。");
     if (window.FirestoreReadGuard?.paused?.())
       throw Error(
-        "クラウドの利用上限に達しています。今は一人プレイを利用してください。",
+        "今はクラウドが混み合っています。一人プレイで遊んでください。",
       );
   }
   function status(text) {

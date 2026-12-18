@@ -333,7 +333,7 @@
             await restore(backup);
             preview.hidden = true;
             message.textContent =
-              "端末への復元が完了しました。クラウド同期は接続後に行います。";
+              "端末への復元が完了しました。クラウドへの保存は、つながったときに行います。";
           } catch (error) {
             message.textContent = error.message;
           } finally {

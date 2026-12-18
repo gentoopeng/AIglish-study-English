@@ -213,7 +213,7 @@ const { chromium, webkit } = require("playwright"),
       .click();
     await p
       .getByText(
-        "端末への復元が完了しました。クラウド同期は接続後に行います。",
+        "端末への復元が完了しました。クラウドへの保存は、つながったときに行います。",
         { exact: true },
       )
       .waitFor();

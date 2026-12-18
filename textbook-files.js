@@ -217,7 +217,7 @@
           "未ダウンロードの教材があります。一度教材を開いてから書き出してください。",
         );
       if (!window.fbGetDoc || !window.db || window.FirestoreReadGuard?.paused?.())
-        throw Error("教材のダウンロード待ちです。接続後に開き直してください。");
+        throw Error("教材のダウンロード待ちです。つながってから開き直してください。");
       raw = "";
       for (let i = 0; i < ref.partCount; i++) {
         check(owner, book);
@@ -233,7 +233,7 @@
           ),
         );
         if (!snap?.exists() || typeof snap.data()?.d !== "string")
-          throw Error("教材ファイルの一部を取得できませんでした。");
+          throw Error("教材ファイルの一部を読み込めませんでした。");
         raw += snap.data().d;
         if (raw.length > ref.length)
           throw Error("教材ファイルの長さが一致しません。");

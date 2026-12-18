@@ -20,9 +20,9 @@ function setBookEditing(on){
 }
 window.AdminBookEditing=Object.freeze({on:bookEditing,stop:()=>setBookEditing(false)});
 function element(tag,text){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;}
-function deadline(task){let timer;return Promise.race([task,new Promise((_,reject)=>timer=setTimeout(()=>reject(Error('通信に時間がかかっています。接続後に再実行してください。')),15000))]).finally(()=>clearTimeout(timer));}
+function deadline(task){let timer;return Promise.race([task,new Promise((_,reject)=>timer=setTimeout(()=>reject(Error('通信に時間がかかっています。つながってから、もう一度試してください。')),15000))]).finally(()=>clearTimeout(timer));}
 function message(text){dialog.querySelector('[role=status]').textContent=text;}
-function guard(){if(!authorized||!dialog?.open)throw Error('管理者パスワードを入力してください。');if(!window.db||!window.fbRunTransaction)throw Error('接続後にお試しください。');}
+function guard(){if(!authorized||!dialog?.open)throw Error('管理者パスワードを入力してください。');if(!window.db||!window.fbRunTransaction)throw Error('つながってから試してください。');}
 // Backgrounds: the photos every player can pick (the shared catalogue, BackgroundCatalog). The ones shipped with the app are not touched here.
 // Like the stamp tools, the 運営's rights are on only while the admin dialog is open, so this is opened from it and closes with it.
 let backgroundDialog=null;

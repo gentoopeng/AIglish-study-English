@@ -88,7 +88,7 @@
   function connected() {
     if (uid() === "GUEST-000") throw Error("大富豪のテーブルはログインしたアカウントで使えます。");
     if (!window.db || !window.fbRunTransaction || !window.fbOnSnapshot) throw Error("テーブルにはクラウドへの接続が必要です。");
-    if (window.FirestoreReadGuard?.paused?.()) throw Error("クラウドの利用上限に達しています。時間をおいてお試しください。");
+    if (window.FirestoreReadGuard?.paused?.()) throw Error("今はクラウドが混み合っています。しばらくしてから、もう一度試してください。");
   }
   async function update(code, change) {
     if (session?.practice && session.code === code) {
