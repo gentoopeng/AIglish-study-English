@@ -148,11 +148,43 @@
         window.syncFlashcardKindField(bookId);
         document.getElementById('flashcardRangeStart').value = nums.length ? Math.min.apply(null, nums) : 1;
         document.getElementById('flashcardRangeEnd').value = nums.length ? Math.max.apply(null, nums) : 100;
+        // (10.330) The settings of this book's last start come back: direction, ○△✕, units and range (the owner had to set
+        // them again every time to do the same cards once more).
+        restoreFlashcardSetup(bookId, nums);
         settings.style.display = 'block';
         dialog.addEventListener('cancel', function(event) { event.preventDefault(); closeBookSettings(); });
         dialog.addEventListener('click', function(event) { if (event.target === dialog) closeBookSettings(); });
         dialog.showModal();
     };
+
+    // (10.330) The last settings used to start this book's cards, per account and book.
+    function flashcardSetupKey(bookId) { return 'aiglish_flash_setup_' + ((typeof myId !== 'undefined' && myId) || 'GUEST-000') + '_' + bookId; }
+    function saveFlashcardSetup(bookId, start, end) {
+        try {
+            localStorage.setItem(flashcardSetupKey(bookId), JSON.stringify({ dir: flashcardDirectionMode === 'ja2en' ? 'ja2en' : 'en2ja', statuses: Object.assign({}, flashcardSelectedStatuses), units: selectedFlashcardUnitKeys(), start: start, end: end, at: Date.now() }));
+        } catch (e) {}
+    }
+    function restoreFlashcardSetup(bookId, nums) {
+        var saved = null;
+        try { saved = JSON.parse(localStorage.getItem(flashcardSetupKey(bookId)) || 'null'); } catch (e) { saved = null; }
+        if (!saved || typeof saved !== 'object') return;
+        if (saved.dir === 'ja2en' || saved.dir === 'en2ja') window.setFlashcardDirection(saved.dir);
+        if (saved.statuses && typeof saved.statuses === 'object') {
+            var next = { ok: !!saved.statuses.ok, so: !!saved.statuses.so, bad: !!saved.statuses.bad, none: !!saved.statuses.none };
+            if (next.ok || next.so || next.bad || next.none) { flashcardSelectedStatuses = next; updateFlashcardStatusFilterUi(); }
+        }
+        if (Array.isArray(saved.units)) {
+            document.querySelectorAll('#flashcardUnitList input[type="checkbox"]').forEach(function(box) { box.checked = saved.units.indexOf(box.value) >= 0; });
+            updateFlashcardUnitSummary();
+        }
+        // The range only when it is still inside the book (it may have changed since).
+        var lo = nums.length ? Math.min.apply(null, nums) : 1, hi = nums.length ? Math.max.apply(null, nums) : 100;
+        var start = Number(saved.start), end = Number(saved.end);
+        if (Number.isInteger(start) && Number.isInteger(end) && start >= lo && end <= hi && start <= end) {
+            document.getElementById('flashcardRangeStart').value = start;
+            document.getElementById('flashcardRangeEnd').value = end;
+        }
+    }
 
     function closeBookSettings() {
         if (!bookSettingsDialog) return;
@@ -187,6 +219,7 @@
         if (bookSettingsDialog) {
             var activeDialog = bookSettingsDialog;
             var selectedBook = document.getElementById('flashcardSourceSelect').value;
+            saveFlashcardSetup(selectedBook, start, end);
             startingBookSettings = true;
             try {
                 if(await window.selectVocabLibraryBook(selectedBook)===false)return;
