@@ -3685,3 +3685,21 @@ html[data-motion="off"] :root .sound-toggle input[type="checkbox"],html[data-mot
 input[type="file"]::file-selector-button{margin-right:10px;padding:7px 12px;border:1px solid rgba(255,255,255,.2);border-radius:8px;background:rgba(255,255,255,.08);color:#e2e8f0;font:inherit;font-size:13px;font-weight:700;cursor:pointer;}
 /* (10.327) Explanatory notes at a readable size (some were 9–10px grey and hard to read on a phone). */
 .ranking-description,.ranking-hint,.battle-config-hint,.lq-hint,.shared-vocab-notes-hint,.shared-vocab-notes-message,.fbsv-note,.flashcard-status-filter-summary,.reader-title-meta{font-size:11.5px !important;line-height:1.6;}
+/* (10.328) The opened word book: search and range on one row, lower buttons, a slim page bar, so the words start higher. */
+.vocab-find-row{display:flex;align-items:stretch;gap:8px;margin:0 0 10px;}
+.vocab-find-row .search-box{flex:1 1 auto;min-width:0;margin:0;}
+.vocab-find-row .search-input{height:40px;}
+.vocab-find-row .range-box{flex:none;margin:0;padding:0 8px;gap:4px;border-radius:12px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);backdrop-filter:none;color:var(--text-sub);}
+.vocab-find-row .range-input{width:52px;height:30px;font-size:13px;}
+.vocab-hide-modes{margin:0 0 8px;}
+.vocab-hide-modes button{padding:6px 4px;}
+.vocab-filter-scroller .pill-btn{padding-top:5px;padding-bottom:5px;}
+.vocab-pages{min-height:0;}
+.vocab-pages button{padding:6px 14px;min-height:34px;}
+.vocab-find-row .search-input{margin-bottom:0;}
+.vocab-pages{margin:10px 0;}
+/* (10.328) The メモ line also holds the pin / edit buttons and 全単語帳で探す; the history marks at the right, wrapping under when long. */
+.vocab-note-head.has-actions{flex-wrap:wrap;justify-content:flex-start;row-gap:6px;}
+.vocab-note-head.has-actions .vocab-card-tail{display:inline-flex;align-items:center;gap:4px;}
+.vocab-note-head.has-actions .vocab-find-uses{margin-left:0;}
+.vocab-note-head.has-actions [data-vocab-history]{margin-left:auto!important;}
