@@ -29,7 +29,8 @@ const { chromium } = require("playwright"),
       await page.getByRole("button", { name: "単語カード", exact: true }).click();
       await page.locator("dialog[open]").waitFor();
       // Not ○ (a filter that leaves out what is known).
-      await page.evaluate(() => window.toggleFlashcardStatusFilter("ok"));
+      // (10.330: the last settings come back, so ○ is turned off only when it is on.)
+      await page.evaluate(() => { if (document.querySelector('.flashcard-status-filter[data-status="ok"]').getAttribute("aria-pressed") === "true") window.toggleFlashcardStatusFilter("ok"); });
       await page.evaluate(() => window.startFlashcardFromSettings());
       await page.waitForFunction(() => typeof flashcardOriginQueue !== "undefined" && flashcardOriginQueue.length >= 0 && document.getElementById("activeFlashcard") || document.body.classList.contains("in-game-active"));
       return page.evaluate(() => flashcardOriginQueue.map((c) => c.num + ":" + c.termKey).sort());

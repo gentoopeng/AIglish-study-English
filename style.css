@@ -3704,3 +3704,11 @@ input[type="file"]::file-selector-button{margin-right:10px;padding:7px 12px;bord
 .vocab-note-head.has-actions .vocab-find-uses{margin-left:0;}
 .vocab-note-head.has-actions [data-vocab-history]{margin-left:auto!important;}
 .users-toolbar[hidden]{display:none;}
+/* (10.330) 正答率で絞る: a select in the filter row, highlighted while it narrows the list. */
+.vocab-rate-filter{-webkit-appearance:none;appearance:none;text-align:center;text-align-last:center;font:inherit;font-size:12px;font-weight:700;color:#fff;}
+.vocab-rate-filter.active{background:rgba(103,232,249,.16);border-color:rgba(103,232,249,.55);color:#a5f3fc;}
+.vocab-rate-filter option{color:#0b1120;}
+/* (10.330) 正答率 in the same row as the marks: ○△✕ー メモ 付箋 正答率 (and 並び替え when the book can be reordered). */
+.filter-scroller.vocab-filter-scroller{grid-template-columns:repeat(6,minmax(0,1fr)) minmax(62px,1.3fr);}
+.filter-scroller.vocab-filter-scroller:has(.vocab-reorder-toggle:not([hidden])){grid-template-columns:repeat(6,minmax(0,1fr)) minmax(62px,1.3fr) auto;}
+.vocab-rate-tag{font-size:12px;font-weight:800;color:#a5f3fc;white-space:nowrap;}

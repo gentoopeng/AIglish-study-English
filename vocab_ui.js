@@ -504,6 +504,11 @@
     // ================================================================
 
     var selectedUnderstanding=new Set(),selectedExtras=new Set(),noteScope=0,selectedUnit='',selectedUnitNums=null;
+    // (10.330) 正答率で絞る: '' or 'ge70' / 'lt50' (the ○ share of every answer kept for the word's meanings).
+    var rateFilter='';
+    window.vocabAnswerRate=function(w){var ok=0,all=0;var list=(w&&w.meanings&&w.meanings.length)?w.meanings:[w||{}];list.forEach(function(m){(Array.isArray(m&&m.history)?m.history:[]).forEach(function(x){if(x==='ok'||x==='so'||x==='bad'){all++;if(x==='ok')ok++;}});});return all?ok/all:null;};
+    function rateMatches(w){if(!rateFilter)return true;var r=window.vocabAnswerRate(w);if(r===null)return false;var m=/^(ge|lt)(\d+)$/.exec(rateFilter);if(!m)return true;var pct=r*100,n=Number(m[2]);return m[1]==='ge'?pct>=n:pct<n;}
+    window.setVocabRate=function(value){rateFilter=/^(ge|lt)\d+$/.test(String(value||''))?String(value):'';var sel=document.getElementById('vocabRateFilter');if(sel){sel.value=rateFilter;sel.classList.toggle('active',!!rateFilter);}vocabFilter=JSON.stringify([[...selectedUnderstanding],[...selectedExtras],noteScope,rateFilter]);window.renderVocabList();};
     // Units: one chip per unit (an unbroken run of numbers with one name; the same name used again
     // further on is its own unit) with its range, size and how much is ○; choosing one filters the
     // list. 目次 lists them like a book's contents. Editors set a range's unit, and change a unit's
@@ -595,12 +600,12 @@
         container.append(box);
     }
     window.setVocabFilter = function(filter) {
-        if(filter==='all'){selectedUnderstanding.clear();selectedExtras.clear();noteScope=0;}
+        if(filter==='all'){selectedUnderstanding.clear();selectedExtras.clear();noteScope=0;rateFilter='';var rateSel=document.getElementById('vocabRateFilter');if(rateSel){rateSel.value='';rateSel.classList.remove('active');}}
         else if(filter==='note'){noteScope=(noteScope+1)%3;if(noteScope)selectedExtras.add('note');else selectedExtras.delete('note');}
         else {var group=['sticky'].includes(filter)?selectedExtras:selectedUnderstanding;if(group.has(filter))group.delete(filter);else group.add(filter);}
         document.querySelectorAll('.filter-scroller .pill-btn').forEach(function(button){var active=selectedUnderstanding.has(button.id.slice(7))||selectedExtras.has(button.id.slice(7));button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});
         var noteButton=document.getElementById('filter-note');if(noteButton){noteButton.textContent=noteScope===1?'メモ · 自分':noteScope===2?'メモ · 全員':'メモ';noteButton.dataset.scope=String(noteScope);}
-        vocabFilter=JSON.stringify([[...selectedUnderstanding],[...selectedExtras],noteScope]);
+        vocabFilter=JSON.stringify([[...selectedUnderstanding],[...selectedExtras],noteScope,rateFilter]);
         window.renderVocabList();
     };
 
@@ -1593,6 +1598,8 @@
             var noteToggle = noteBox && noteBox.querySelector('.vocab-note-toggle');
             if (noteBox && noteToggle && !noteHead) { noteHead = document.createElement('div'); noteHead.className = 'vocab-note-head'; noteBox.insertBefore(noteHead, noteToggle); noteHead.append(noteToggle); }
             if (noteHead && noteToggle) { noteHead.classList.add('has-actions'); noteToggle.after(tail, uses); }
+            // (10.330) While 正答率 narrows the list, each card says its rate.
+            if (rateFilter && noteHead) { var rate = window.vocabAnswerRate(w); if (rate !== null) { var rateTag = document.createElement('span'); rateTag.className = 'vocab-rate-tag'; rateTag.textContent = '正答率 ' + Math.round(rate * 100) + '%'; uses.after(rateTag); } }
             else linksRow.append(actionsRow);
             var noteSection = cardBody.querySelector('.vocab-note-section') || history || null;
             if (linksRow.childNodes.length) cardBody.insertBefore(linksRow, noteSection && noteSection.parentNode === cardBody ? noteSection : history || null);
@@ -1724,6 +1731,7 @@
             if(vocabStickyNums.has(String(w.num)))return true;
             if(selectedUnderstanding.size && !(w.meanings||[]).some(function(m){return selectedUnderstanding.has(m.status||'none');}))return false;
             if(selectedExtras.has('sticky')&&!w.sticky)return false;
+            if(!rateMatches(w))return false;
             if(selectedExtras.has('note')&&!String(w.note||'').trim()&&!(noteScope===2&&window.SharedVocabNotes?.has(w)))return false;
             if (searchKeyword && !(w.word.toLowerCase().includes(searchKeyword) || w.meaning.includes(searchKeyword) || String(w.note || '').toLowerCase().includes(searchKeyword))) return false;
             return true;
