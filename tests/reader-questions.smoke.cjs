@@ -79,6 +79,8 @@ const { chromium } = require("playwright"), assert = require("node:assert/strict
     await page.locator("#readerQuestionsInput").fill("1. What does Tom like?\n① coffee ② tea");
     await page.locator("#analysisSubmitBtn").click();
     await card.locator(".rq-answer strong", { hasText: "②" }).waitFor({ timeout: 20000 });
+    // (The card can still show the answer of the passage before for a moment: wait for the separate request itself.)
+    for (let i = 0; i < 100 && solves < 1; i++) await page.waitForTimeout(100);
     assert.equal(solves, 1, "asked separately only because the analysis had no answers");
     omitAnswers = false;
 
