@@ -7329,3 +7329,16 @@ Not changed:
 Tests:
 - `tests/status-board.smoke.cjs`：タイルがなく「今週 ○」が出る。`tests/ranking-loading.smoke.cjs`・`tests/firestore-read-guard.test.cjs`・`tests/firestore-read-budget.smoke.cjs`・`tests/file-backups.smoke.cjs`：新しい言い方に合わせた。
 - `tests/reader-questions.smoke.cjs` は main でも落ちる（この変更とは別）。
+
+## 10.328.00.00 — 単語帳の画面を詰める（無駄をなくす）
+
+What the owner asked:
+- もっと使いやすく、無駄をなくして、UIを洗練させてほしい。
+
+Change:
+- index.html / style.css：開いた単語帳の上の「番号範囲」の箱（漏斗のアイコン・「番号範囲:」の文字つき）と検索を1行に（検索が広く、右に小さく「1 〜 120」）。暗記モード・○△✕のボタン・ページ送りを少し低く。1件目の単語が 78px 上に来る（390px 幅で 348 → 270px）。
+- vocab_ui.js：単語カードの「付箋・編集のボタンと全単語帳で探す」の行を「メモ」の行にまとめた（履歴の印は右端、長いときは下に折り返す）。カード1枚が約 40px 短い。リンクがないカードでは、空の行を入れない。
+
+Tests:
+- `tests/word-links.smoke.cjs`：全単語帳で探すがメモの行にある。（このテストは main でもときどき落ちる：前の手順の詳細シートが開いたまま次のボタンを押すことがある）
+- `tests/reader-questions.smoke.cjs`：別に頼む解説のリクエストを待ってから確かめる（タイミングで通ったり落ちたりしていた）。

@@ -63,7 +63,9 @@ const { chromium } = require("playwright"),
     // On the card: the part of speech before the meaning, and the links; a link opens that word's card.
     const card = page.locator('#vocabListContainer .word-row-container[data-word-num="1"]');
     assert.equal(await card.locator(".vocab-meaning-pos").first().innerText(), "動");
-    assert.deepEqual(await card.locator(".vocab-word-links").innerText().then((t) => t.replace(/\s+/g, " ").trim()), "同義語 regard 反意語 ignore 全単語帳で探す");
+    assert.deepEqual(await card.locator(".vocab-word-links").innerText().then((t) => t.replace(/\s+/g, " ").trim()), "同義語 regard 反意語 ignore");
+    // (10.328) 全単語帳で探す is on the メモ line now.
+    assert.equal(await card.locator(".vocab-note-head .vocab-find-uses").count(), 1);
     await card.getByRole("button", { name: "同義語「regard」のカードを開く" }).click();
     await page.locator("#flashcardWordDetails.is-open #flashcardDetailContent .word-row-container").waitFor();
     assert.match(await page.locator("#flashcardDetailContent .word-row-container").innerText(), /regard/);

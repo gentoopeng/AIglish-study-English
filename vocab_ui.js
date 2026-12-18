@@ -1587,9 +1587,15 @@
             if (adminActionButtons) { var adminHost = document.createElement('span'); adminHost.innerHTML = adminActionButtons; tail.append(adminHost.firstChild); }
             actionsRow.append(tail);
             actionsRow.append(uses);
-            linksRow.append(actionsRow);
+            // (10.328) The pin / edit buttons and 全単語帳で探す go on the メモ line (they took a line of their own in every
+            // card); the history marks stay at its right end.
+            var noteBox = cardBody.querySelector('.vocab-note-section'), noteHead = noteBox && noteBox.querySelector('.vocab-note-head');
+            var noteToggle = noteBox && noteBox.querySelector('.vocab-note-toggle');
+            if (noteBox && noteToggle && !noteHead) { noteHead = document.createElement('div'); noteHead.className = 'vocab-note-head'; noteBox.insertBefore(noteHead, noteToggle); noteHead.append(noteToggle); }
+            if (noteHead && noteToggle) { noteHead.classList.add('has-actions'); noteToggle.after(tail, uses); }
+            else linksRow.append(actionsRow);
             var noteSection = cardBody.querySelector('.vocab-note-section') || history || null;
-            cardBody.insertBefore(linksRow, noteSection && noteSection.parentNode === cardBody ? noteSection : history || null);
+            if (linksRow.childNodes.length) cardBody.insertBefore(linksRow, noteSection && noteSection.parentNode === cardBody ? noteSection : history || null);
         }
         return card;
     };
