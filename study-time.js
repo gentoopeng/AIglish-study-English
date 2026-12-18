@@ -246,7 +246,7 @@
         ensureUser();if(!force){renderRanking();return;}if(rankingLoading||!user||currentActiveTabId!=='titles'||document.visibilityState!=='visible')return;
         const owner=user,controller=new AbortController(),request={owner,controller};rankingRequest=request;rankingLoading=true;const message=document.getElementById('studyRankingMessage');message.textContent='';const timeout=setTimeout(()=>controller.abort('timeout'),15000);
         try {
-            if(!window.db)throw new Error('接続後に更新してください。');
+            if(!window.db)throw new Error('つながってから、もう一度開いてください。');
             const records=[],today=dateKey(Date.now());
             const visit=(id,remote)=>{
                 if(remote.deleted||id===owner||id==='GUEST-000')return;
@@ -261,7 +261,7 @@
             if(projected){const rows=await window.RankingQuery.fetch('daily',{signal:controller.signal});for(const row of rows){if(controller.signal.aborted)break;visit(row.id,row.data);await new Promise(resolve=>setTimeout(resolve,0));}}
             else await window.UserDirectory.scan(visit,()=>!controller.signal.aborted&&user===owner&&uid()===owner&&currentActiveTabId==='titles'&&document.visibilityState==='visible');
             if(rankingRequest===request&&!controller.signal.aborted&&user===owner&&uid()===owner&&today===dateKey(Date.now())&&currentActiveTabId==='titles'){ranking=records;rankingLoadedAt=Date.now();rankingDay=today;renderRanking();}
-        }catch(e){if(rankingRequest===request&&uid()===owner&&currentActiveTabId==='titles'){if(controller.signal.reason==='timeout')message.textContent='通信に時間がかかっています。開き直すと再取得します。';else if(!controller.signal.aborted)message.textContent='表彰台を取得できませんでした。'+(e.code==='resource-exhausted'?'クラウドの利用上限に達しています。前回の表示を保持して、後で再試行してください。':e.message);}}
+        }catch(e){if(rankingRequest===request&&uid()===owner&&currentActiveTabId==='titles'){if(controller.signal.reason==='timeout')message.textContent='通信に時間がかかっています。開き直すと、もう一度読み込みます。';else if(!controller.signal.aborted)message.textContent='表彰台を読み込めませんでした。'+(e.code==='resource-exhausted'?'今はクラウドが混み合っているため、前に読んだ内容を出しています。しばらくしてから開き直してください。':e.message);}}
         finally{clearTimeout(timeout);if(rankingRequest===request){rankingRequest=null;rankingLoading=false;}}
     }
     function init(){ensureUser();if(data&&userStats.study_calendar_v2)data=mergeCurrent(data,userStats.study_calendar_v2);tick();chart();renderCalendar();}

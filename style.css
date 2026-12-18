@@ -3674,3 +3674,14 @@ body.fc-wide-active .fc-swipe-hint{display:none !important;}
 .study-now-empty { margin:4px 0; color:var(--text-sub); font-size:12px; }
 .study-now-empty.is-side { flex:1 0 140px; align-self:center; }
 #view-study .study-stats { margin-top:14px; }
+/* (10.327) The settings' on/off items as switches (they were small checkboxes next to rows showing オン/オフ). */
+:root .sound-toggle input[type="checkbox"]{-webkit-appearance:none;appearance:none;position:relative;flex:none;width:44px;height:26px;margin:0;border-radius:13px;background:rgba(148,163,184,.35);border:0;cursor:pointer;transition:background .2s ease;}
+:root .sound-toggle input[type="checkbox"]::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .2s ease;}
+:root .sound-toggle input[type="checkbox"]:checked{background:var(--accent,#22d3ee);}
+:root .sound-toggle input[type="checkbox"]:checked::after{transform:translateX(18px);}
+:root .sound-toggle input[type="checkbox"]:focus-visible{outline:2px solid var(--accent,#22d3ee);outline-offset:2px;}
+html[data-motion="off"] :root .sound-toggle input[type="checkbox"],html[data-motion="off"] .sound-toggle input[type="checkbox"]::after{transition:none;}
+/* (10.327) A file picker's button in the app's look. */
+input[type="file"]::file-selector-button{margin-right:10px;padding:7px 12px;border:1px solid rgba(255,255,255,.2);border-radius:8px;background:rgba(255,255,255,.08);color:#e2e8f0;font:inherit;font-size:13px;font-weight:700;cursor:pointer;}
+/* (10.327) Explanatory notes at a readable size (some were 9–10px grey and hard to read on a phone). */
+.ranking-description,.ranking-hint,.battle-config-hint,.lq-hint,.shared-vocab-notes-hint,.shared-vocab-notes-message,.fbsv-note,.flashcard-status-filter-summary,.reader-title-meta{font-size:11.5px !important;line-height:1.6;}

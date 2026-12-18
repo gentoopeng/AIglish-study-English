@@ -242,7 +242,7 @@
     const card = el("section", "sb-card sb-points");
     const head = el("div", "sb-points-head");
     const left = el("div");
-    left.append(el("p", "sb-label", "POINTS"));
+    left.append(el("p", "sb-label", "ポイント"));
     const value = el("strong", "sb-points-value");
     const n = el("span");
     if (d.points.balance === null) n.textContent = "—";
@@ -252,7 +252,7 @@
     head.append(left);
     if (d.points.week !== null) {
       const up = d.points.week >= 0;
-      head.append(el("span", "sb-delta " + (up ? "is-up" : "is-down"), (up ? "▲ +" : "▼ ") + comma(d.points.week) + " 7d"));
+      head.append(el("span", "sb-delta " + (up ? "is-up" : "is-down"), "7日で " + (up ? "+" : "") + comma(d.points.week)));
     }
     card.append(head);
     // The last 14 days of the balance as a line.
@@ -299,15 +299,10 @@
   function studyCard(d) {
     const s = d.study;
     const card = el("section", "sb-card sb-study");
-    card.append(el("h3", "sb-title", "勉強時間"));
-    const grid = el("div", "sb-tiles");
-    grid.append(
-      tile("⏱", "今日", parts(s.today), "cyan"),
-      tile("📅", "今週", parts(s.week), "violet"),
-      tile("∑", "合計", parts(s.total), "gold"),
-      tile("🔥", "連続", [[String(s.streak), "日"]], "flame"),
-    );
-    card.append(grid);
+    // (10.327) 今日・合計・連続 are on the card above; here only this week and the 14 days (no emoji tiles).
+    const title = el("h3", "sb-title sb-study-title", "勉強時間");
+    title.append(el("span", "sb-study-week", "今週 " + spoken(s.week)));
+    card.append(title);
     // The last 14 days as bars, today glowing.
     const max = Math.max(60000, ...s.recent.map((r) => r.ms));
     const bars = el("div", "sb-bars");

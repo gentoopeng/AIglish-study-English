@@ -86,7 +86,7 @@
             if (!current() || busy) return;
             const request = ++generation; heading.hidden=false;list.hidden=false;show.setAttribute('aria-expanded','true');list.textContent = '読み込み中…'; message.textContent = '';
             try {
-                if (!available()) throw new Error('共有メモに接続できません。接続後にメモを開き直してください。');
+                if (!available()) throw new Error('共有メモに接続できません。つながってから、メモを開き直してください。');
                 const known=presence.get(identity(original));
                 const shared=known&&Date.now()-known.at<300000&&!known.owners.some(id=>id!==openingOwner)?[]:await recordsFor(original);
                 if (!current() || request !== generation) return;
@@ -117,7 +117,7 @@
                     if (enabled && note) throw new Error('共有にはログインが必要です。メモはこの端末に保存しました。');
                     editor.style.display = 'none'; return;
                 }
-                if (!available() || !window.SharedNoteIndex) throw new Error(remove ? '共有の取り消しを確認できません。接続後にもう一度保存してください。' : '共有先に接続できません。接続後にもう一度保存してください。');
+                if (!available() || !window.SharedNoteIndex) throw new Error(remove ? '共有の取り消しを確認できません。つながってから、もう一度保存してください。' : '共有先に接続できません。つながってから、もう一度保存してください。');
                 const topic = await topicKey(original);
                 if (!current()) throw new Error('単語帳またはユーザーが切り替わりました。');
                 const published={ownerId:openingOwner,note,updatedAt:new Date().toISOString()};

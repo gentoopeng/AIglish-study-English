@@ -575,7 +575,7 @@
       showWaiting(host);
       host.querySelector(".casino-note").textContent = real()
         ? "ブラックジャック・ルーレット・ダイスポーカーは1回" + fmt(MAX_BET) + "ptまで賭けられます。"
-        : "ゲストやオフラインのときは練習チップで遊べます（ポイントは増減しません）。";
+        : "ゲストやオフラインのときは練習チップで遊びます。ポイントは減りません。";
     }
     // While the wheel turns the balance already holds the result; it shows once the wheel stops.
     if (!screen?.querySelector(".cs-body.is-spinning")) showBalance(screen?.querySelector("[data-cs-balance]"));
@@ -1282,7 +1282,7 @@
   }
   function duelReady() {
     if (uid() === "GUEST-000") throw Error("フレンドと遊ぶにはログインが必要です（ゲストでは使えません）。");
-    if (window.FirestoreReadGuard?.paused?.()) throw Error("クラウドの利用上限に達しています。時間をおいてお試しください。");
+    if (window.FirestoreReadGuard?.paused?.()) throw Error("今はクラウドが混み合っています。しばらくしてから、もう一度試してください。");
     if (!real() || !window.fbOnSnapshot) throw Error("クラウドにつながっていません。通信を確認してもう一度お試しください。");
   }
   const duelKind = (game) => (game === "dice" ? "dice" : game + "-duel");

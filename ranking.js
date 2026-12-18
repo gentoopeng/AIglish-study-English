@@ -133,7 +133,7 @@
     function detail(entry,rank,context){
         const allCasino=context==='カジノ'&&!!window.CasinoStats,tapKey=context==='連打の最高'&&casinoKeys().includes('sugoroku:t')?'sugoroku:t':null;
         const casinoKey=tapKey||casinoKeys().find(key=>window.CasinoStats.label(key)===context),detailKey=casinoKey||Object.keys(labels).find(key=>labels[key]===context)||'time';
-        const placeText=(context||labels[detailKey])+' · '+(rank?rank+'位':allCasino?'記録なし':hasRecord(entry,detailKey)?'順位未取得':'未計測');
+        const placeText=(context||labels[detailKey])+' · '+(rank?rank+'位':allCasino?'記録なし':hasRecord(entry,detailKey)?'順位はまだありません':'未計測');
         let rows=[];
         if(allCasino){const net=window.RankingPages?.casinoNet?.(entry);rows=[['カジノ全体の増減',net==null?'—':(net>0?'+':net<0?'−':'')+Math.abs(net).toLocaleString('ja-JP')+'pt']].concat(casinoKeys().filter(key=>key.endsWith(':n')).map(key=>[labelOf(key),value(entry,key)]));}
         else if(casinoKey){rows=casinoKeys().filter(key=>key.split(':')[0]===casinoKey.split(':')[0]).map(key=>[metricTitle(key),value(entry,key)]);}
@@ -164,7 +164,7 @@
                 });
             }
             top.forEach((entry,index)=>{const column=podium.querySelector('[data-place="'+(index+1)+'"]'),amount=column.querySelector('strong'),text=value(entry,key);if(amount.textContent!==text)amount.textContent=text;column.setAttribute('aria-label',labelOf(key)+' '+(index+1)+'位 '+entry.name+'の詳細');column.onclick=()=>detail(entry,index+1,labelOf(key));});
-            const ownRank=cacheReady?measured.findIndex(entry=>entry.id===user)+1:0,own=section.querySelector('.ranking-mini-self'),text=(user==='GUEST-000'?'あなた（ゲスト）':'あなた · '+(ownRank?ownRank+'位':hasRecord(local,key)?'順位未取得':'未計測'))+'　'+value(local,key);if(own.textContent!==text)own.textContent=text;own.onclick=()=>detail(local,ownRank,labelOf(key));
+            const ownRank=cacheReady?measured.findIndex(entry=>entry.id===user)+1:0,own=section.querySelector('.ranking-mini-self'),text=(user==='GUEST-000'?'あなた（ゲスト）':'あなた · '+(ownRank?ownRank+'位':hasRecord(local,key)?'順位はまだありません':'未計測'))+'　'+value(local,key);if(own.textContent!==text)own.textContent=text;own.onclick=()=>detail(local,ownRank,labelOf(key));
         });
         renderPointsList(host,rows);
     }
@@ -175,7 +175,7 @@
         const dialog=window.openLibraryDialog(metricTitle(key),'<ol class="ranking-all"></ol><p class="ranking-all-empty" hidden></p><div class="library-editor-actions"><button type="button" data-library-close>閉じる</button></div>');
         dialog.querySelector('.library-editor-eyebrow').textContent='';
         const ol=dialog.querySelector('ol'),empty=dialog.querySelector('.ranking-all-empty');
-        if(!ranked.length){empty.hidden=false;empty.textContent=cacheReady?'まだ記録がありません。':'記録を取得しています…';return;}
+        if(!ranked.length){empty.hidden=false;empty.textContent=cacheReady?'まだ記録がありません。':'記録を読み込んでいます…';return;}
         ranked.slice(0,200).forEach((entry,index)=>{const li=document.createElement('li'),button=document.createElement('button'),place=document.createElement('span'),nickname=document.createElement('span'),amount=document.createElement('strong');button.type='button';if(entry.id===user)button.className='is-self';place.textContent=(index+1)+'位';name(nickname,entry.name,entry.appearance);amount.textContent=value(entry,key);button.append(place,nickname,amount);button.onclick=()=>detail(entry,index+1,labelOf(key));li.append(button);ol.append(li);});
     }
     function renderPointsList(host,rows){
@@ -188,11 +188,11 @@
     function selectCache(){const saved=groupCaches.get(rankMode);cache=saved?.rows||[];cacheAt=saved?.at||0;cacheReady=!!saved;}
     async function refresh(force,foreground=false){
         ensure();selectCache();const message=document.getElementById('rankingMessage');
-        if(!force){render();message.textContent=cacheReady?'':'記録を取得しています…';return;}
+        if(!force){render();message.textContent=cacheReady?'':'記録を読み込んでいます…';return;}
         if(user==='GUEST-000'){render();message.textContent='ログインすると表彰台に参加できます。';return;}
         if(inflight&&inflight.id===user&&inflight.group===rankMode&&!inflight.controller.signal.aborted)return inflight.promise;
         inflight?.controller.abort();
-        const id=user,group=rankMode,token=++generation,controller=new AbortController();message.textContent=cacheReady?'':'記録を取得中…';
+        const id=user,group=rankMode,token=++generation,controller=new AbortController();message.textContent=cacheReady?'':'記録を読み込んでいます…';
         let loading=false;const endLoading=()=>{if(loading){loading=false;window.hidePenguinLoading?.();}};
         const active=()=>!controller.signal.aborted&&owner()===id&&generation===token&&rankMode===group;
         const leave=()=>{if(currentActiveTabId!=='titles'){controller.abort();endLoading();}};
@@ -206,7 +206,7 @@
             const list=docs.filter(doc=>doc.id!==id).map(doc=>row(doc.id,doc.data,group));
             const metrics=group==='learning'?['time','words','flash']:group==='casino'?casinoKeys():group==='all'?['time','words','points','overall','casinoNet','collection','sugoroku:t']:['points'];if(group==='all'&&window.RankingPages){const all=window.RankingPages.overall(list);list.forEach((entry,i)=>{entry.overall=all[i];entry.casinoNet=window.RankingPages.casinoNet(entry)??-Infinity;});}const retained=new Set(metrics.flatMap(key=>list.filter(entry=>hasRecord(entry,key)).sort((a,b)=>b[key]-a[key]||a.id.localeCompare(b.id)).slice(0,group==='all'?7:3)));for(const entry of list)if(!retained.has(entry))entry.avatar='';
             if(active()){groupCaches.set(group,{rows:list,at:Date.now()});selectCache();message.textContent='';render();}
-        }catch(error){if(owner()===id&&generation===token&&rankMode===group&&currentActiveTabId==='titles'){message.textContent=controller.signal.reason==='timeout'?'通信に時間がかかっています。開き直すと再取得します。':controller.signal.aborted?'':'記録を取得できませんでした。開き直すと再取得します。';render();}}
+        }catch(error){if(owner()===id&&generation===token&&rankMode===group&&currentActiveTabId==='titles'){message.textContent=controller.signal.reason==='timeout'?'通信に時間がかかっています。開き直すと、もう一度読み込みます。':controller.signal.aborted?'':'記録を読み込めませんでした。開き直すと、もう一度読み込みます。';render();}}
         finally{clearTimeout(timeout);endLoading();const index=window.__tabChangeHandlers?.indexOf(leave);if(index>=0)window.__tabChangeHandlers.splice(index,1);if(inflight?.token===token)inflight=null;}});
         inflight={id,group,token,controller,promise:task};return task;
     }

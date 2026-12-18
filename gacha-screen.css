@@ -339,3 +339,5 @@ html body dialog.bdg-detail{border:0;padding:0;background:transparent;color:#ece
 .book-word.is-set::before{content:"✦";flex:none;color:#e8d6a8;font-size:11px}
 .book-word.is-missing{color:#3e4659;background:rgba(17,26,45,.5);font-weight:400}
 .book-word.gt-sr{background:#111a2d;-webkit-background-clip:border-box;background-clip:border-box;color:#f6f3ff;animation:none;text-shadow:0 0 5px rgba(255,179,193,.7),0 0 10px rgba(185,220,255,.7)}
+/* (10.327) The close button always at the right end (バッジ has no count, so it sat next to the title). */
+.bag-top h2{margin-right:auto}

@@ -414,7 +414,7 @@ window.selectVocabLibraryBook = function(bookId) {
   catch(error){
     if(window.__vocabSelectionRequest===request&&myId===owner&&currentTextbook===bookId){
       if(selection)selection.hidden=false;if(contents)contents.hidden=true;
-      if(window.showToast)window.showToast("単語を読み込めませんでした。接続後にもう一度開いてください。保存データは変更していません。","err");
+      if(window.showToast)window.showToast("単語を読み込めませんでした。つながってから、もう一度開いてください。保存した内容はそのままです。","err");
     }
     console.warn("[vocab] book load failed",error);
     return false;
@@ -735,7 +735,7 @@ textHistory = textHistory.filter(h => h.text !== rawText);
  window.initLucide();
  englishContainer.innerHTML = ''; let totalSummaryJa = "";
  let fallbackSentences = rawText.replace(/\n/g, ' ').match(/[^.?!]+[.?!]+|[^.?!]+$/g) || [rawText];
- let sentencesData = (aiAnalysisResult && aiAnalysisResult.sentences) ? aiAnalysisResult.sentences : fallbackSentences.map(s => ({ text: s.trim(), translations: "（和訳未取得）", grammarHighlights: [] }));
+ let sentencesData = (aiAnalysisResult && aiAnalysisResult.sentences) ? aiAnalysisResult.sentences : fallbackSentences.map(s => ({ text: s.trim(), translations: "（和訳はまだありません）", grammarHighlights: [] }));
  if (aiAnalysisResult && aiAnalysisResult.fullSummaryAbstract) {
      if (abstractContainer) abstractContainer.innerText = aiAnalysisResult.fullSummaryAbstract;
      if (abstractCard) abstractCard.style.display = 'block';
@@ -821,7 +821,7 @@ textHistory = textHistory.filter(h => h.text !== rawText);
          if (gSpan) { if (gSpan.firstChild) gSpan.append(' '); gSpan.append(span); }
          else mainContent.append(' ', span);
      }
-     let finalJaText = customJaLines[sIdx] || sData.translation || sData.translations || "（和訳未取得）"; 
+     let finalJaText = customJaLines[sIdx] || sData.translation || sData.translations || "（和訳はまだありません）"; 
      totalSummaryJa += `${sIdx+1}. ${String(finalJaText).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}<br>`;
      const jaSpan = document.createElement('span'); jaSpan.className = 'sentence-ja'; jaSpan.innerText = finalJaText; mainContent.appendChild(jaSpan);
      block.appendChild(mainContent); if (window.ReaderSpeech) window.ReaderSpeech.decorate(block, sentenceText);
@@ -1470,11 +1470,11 @@ window.loadCurrentTextbookData = async function(options) {
   if(localDraft)storedWords=localDraft.master;
   else if(currentTextbook){
     // Fetch only the book being opened. Index-only startup does not contain its words.
-    if(!window.db||!window.fbGetDoc||!window.fbDoc)throw new Error("単語データを取得できません。接続後に開き直してください（保存内容は変更していません）。");
+    if(!window.db||!window.fbGetDoc||!window.fbDoc)throw new Error("単語を読み込めません。つながってから開き直してください（保存した内容はそのままです）。");
     const snap=await window.fbGetDoc(window.fbDoc(window.db,"shared","vocab_"+bookKey));
     if(myId!==uid||(currentTextbook||"default")!==bookKey||window.__vocabMasterLoadSequence!==request)return;
     const data=snap&&snap.exists()&&snap.data();
-    if(!data||!Array.isArray(data.custom_words)||(!data.custom_words.length&&data.emptyConfirmed!==true))throw new Error("単語データを確認できません。接続後に開き直してください（保存内容は変更していません）。");
+    if(!data||!Array.isArray(data.custom_words)||(!data.custom_words.length&&data.emptyConfirmed!==true))throw new Error("単語を確かめられません。つながってから開き直してください（保存した内容はそのままです）。");
     storedWords=data.custom_words;
     if(!storedWords.length)window.VocabMaster.confirmEmpty(bookKey);
     textbooksCacheMap[bookKey]=window.stripVocabProgressFromWords(storedWords);
@@ -1959,7 +1959,7 @@ window.__submitAuthForm = async function() {
       console.error("Firebase新規登録エラー:", e);
       const reason = window.LoginIdentity.unavailableReason(e);
       showError(reason === "quota"
-        ? "サーバーの利用上限に達しているため登録できませんでした。\n時間をおいて再度お試しください。"
+        ? "サーバーの利用上限に達しているため登録できませんでした。\nしばらくしてから、もう一度試してください。"
         : "サーバーに保存できなかったため登録できませんでした。\n通信環境を確認して再度お試しください。");
       return;
     }
@@ -2045,7 +2045,7 @@ window.__submitAuthForm = async function() {
     } else if (deleted) {
       showError("このアカウントは管理者により削除されています。");
     } else if (unavailable === "quota") {
-      showError("サーバーの利用上限に達しているため、アカウントを確認できませんでした。\n時間をおいて再度お試しください。");
+      showError("サーバーの利用上限に達しているため、アカウントを確認できませんでした。\nしばらくしてから、もう一度試してください。");
     } else if (unavailable) {
       showError("サーバーに接続できず、アカウントを確認できませんでした。\n通信環境を確認して再度お試しください。");
     } else {

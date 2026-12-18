@@ -610,7 +610,7 @@
         console.warn("ユーザー一覧の取得は次回に再試行します", error);
         const status = document.getElementById("usersStatus");
         if (status)
-          status.textContent = "取得できませんでした。更新で再試行できます。";
+          status.textContent = "読み込めませんでした。更新ボタンでもう一度読み込めます。";
       }
     })();
     // Cleared once the load has really finished. (Clearing it inside the load ran before this

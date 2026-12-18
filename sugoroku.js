@@ -667,7 +667,7 @@
     if (testMode) body.prepend(node("p", "sg-testbanner", "テスト版：練習チップで遊びます。ポイントは動きません。"));
     // Opened on practice chips only because the cloud limit has paused the cloud: the player's own game is kept as it was.
     else if (!bound.real && api.uid() !== "GUEST-000" && window.FirestoreReadGuard?.paused?.())
-      body.prepend(node("p", "sg-testbanner", "クラウドの利用上限のため、いまは練習チップで表示しています。自分のすごろく（位置・アイテム）は消えていません。5分ほどたってから開き直してください。"));
+      body.prepend(node("p", "sg-testbanner", "今はクラウドが混み合っているため、練習チップで出しています。自分のすごろく（位置・アイテム）は消えていません。5分ほどたってから開き直してください。"));
     listen();
     setTimeout(notify, 0);
     // A game played further on another device takes over, if nothing is going on here.

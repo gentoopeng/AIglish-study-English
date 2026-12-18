@@ -414,7 +414,7 @@
         (snap) => receive(snap),
         (e) => {
           if (active()) {
-            status.textContent = "チャットを取得できませんでした。" + e.message;
+            status.textContent = "チャットを読み込めませんでした。" + e.message;
             section.querySelector("[data-chat-reconnect]").hidden = false;
           }
         },

@@ -175,7 +175,7 @@
         if(window.LibraryState&&window.LibraryState.isDeleted('work',work.id,owner))throw new Error('このワークは削除済みです。');
         if (work.visibility === 'public') {
             if (owner === 'GUEST-000') throw new Error('みんなに公開するにはログインしてください。');
-            if (!cloud()) throw new Error('公開先に接続できません。「自分だけ」で保存するか、接続後にお試しください。');
+            if (!cloud()) throw new Error('公開先に接続できません。「自分だけ」で保存するか、つながってから試してください。');
             await window.fbSetDoc(window.fbDoc(window.db, 'publicWorkbooks', work.id), {
                 ownerId: owner, name: work.name, masterJson: JSON.stringify(publicContent(work)), updatedAt: new Date().toISOString()
             }, {merge: false});catalogCache=null;
@@ -518,10 +518,10 @@
             let response = await request('gemini-2.5-flash');
             if ([404, 429, 500, 502, 503, 504].includes(response.status)) response = await request('gemini-flash-latest');
             if (!response.ok) {
-                const problem = window.describeGeminiError ? window.describeGeminiError(response.status) : { title: '解説を取得できませんでした。', detail: '' };
+                const problem = window.describeGeminiError ? window.describeGeminiError(response.status) : { title: '解説を読み込めませんでした。', detail: '' };
                 throw new Error(problem.title + '。' + problem.detail);
             }
-            const data = await response.json(), text = ((data.candidates || [])[0]?.content?.parts || []).map(p => p.text || '').join('\n') || '解説を取得できませんでした。';
+            const data = await response.json(), text = ((data.candidates || [])[0]?.content?.parts || []).map(p => p.text || '').join('\n') || '解説を読み込めませんでした。';
             saveAi(text);
             if (!body.isConnected) return;
             await show(text);
@@ -649,7 +649,7 @@
         const owner = uid(), modal = dialog('みんなのワーク', '<p class="library-editor-hint">自分用に追加できます。学習記録・復習設定は共有されません。</p><div id="workbookCatalog">読み込み中…</div><div class="library-editor-actions"><button type="button" data-library-close>閉じる</button></div>');
         const list = modal.querySelector('#workbookCatalog');
         try {
-            if (!cloud()) throw new Error('一覧に接続できません。接続後にお試しください。');
+            if (!cloud()) throw new Error('一覧に接続できません。つながってから試してください。');
             const records=await catalogRecords();
             if (!modal.isConnected) return; list.replaceChildren();
             const seen = new Set();

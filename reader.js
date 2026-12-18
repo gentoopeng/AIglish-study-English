@@ -147,7 +147,7 @@
             errorDetail: problem.detail,
             fullSummaryAbstract: '',
             sentences: sentences.filter(function(sentence) { return sentence.trim(); }).map(function(sentence) {
-                return { text: sentence.trim(), translation: "（AI和訳を取得できませんでした）", grammarHighlights: [] };
+                return { text: sentence.trim(), translation: "（AIの和訳を読み込めませんでした）", grammarHighlights: [] };
             })
         };
     }

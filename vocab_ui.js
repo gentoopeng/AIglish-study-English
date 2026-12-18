@@ -1701,7 +1701,7 @@
         var searchKeyword = document.getElementById('vocabSearchInput').value.toLowerCase().trim();
         if(noteScope===2&&window.SharedVocabNotes&&!SharedVocabNotes.ready(vocabList)){
             container.textContent='共有メモを確認しています…';var book=currentTextbook;
-            SharedVocabNotes.prepare(vocabList).then(function(){if(currentTextbook===book&&selectedExtras.has('note'))window.renderVocabList();}).catch(function(){if(currentTextbook===book){container.textContent='共有メモを読み込めませんでした。絞り込みを解除するか、接続後にもう一度お試しください。';}});return;
+            SharedVocabNotes.prepare(vocabList).then(function(){if(currentTextbook===book&&selectedExtras.has('note'))window.renderVocabList();}).catch(function(){if(currentTextbook===book){container.textContent='共有メモを読み込めませんでした。絞り込みを解除するか、つながってから、もう一度試してください。';}});return;
         }
         unitContents(container);
         // Resume on a book opening: a different book than last rendered, or an

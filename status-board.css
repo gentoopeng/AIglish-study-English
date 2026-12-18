@@ -263,3 +263,7 @@ html.pwa-recovery-rendering .status-board, html.pwa-recovery-rendering .status-b
 .sb-pick-text small{color:#9aa7bd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .sb-picker-note{margin:0;font-size:12px;color:#9aa7bd;}
 .sb-picker-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+/* (10.327) 勉強時間: the title with this week's time on the right (the tiles that repeated the card are gone). */
+.sb-study-title { display: flex; align-items: center; gap: 8px; }
+.sb-study-week { margin-left: auto; }
+.sb-study-week { font-size: 13px; font-weight: 700; color: var(--sb-text); letter-spacing: .02em; }

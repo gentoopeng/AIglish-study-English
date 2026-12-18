@@ -18,7 +18,7 @@
   const guard = () => {
     if (uid() === "GUEST-000") throw Error("スタンプはログインしたアカウントで使えます。");
     if (!cloud()) throw Error("クラウドにつながっていません。");
-    if (window.FirestoreReadGuard?.paused?.()) throw Error("クラウドの利用上限に達しています。時間をおいてお試しください。");
+    if (window.FirestoreReadGuard?.paused?.()) throw Error("今はクラウドが混み合っています。しばらくしてから、もう一度試してください。");
   };
   const stampRef = (id) => window.fbDoc(window.db, "stamps", id);
   const imageRef = (id) => window.fbDoc(window.db, "stampImages", id);

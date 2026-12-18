@@ -6,7 +6,7 @@ function scan(visit,isCurrent=()=>true){
  const task=queue.then(async()=>{
   const expires=Date.now()+15000;
   const active=()=>isCurrent()&&Date.now()<expires;
-  if(!window.db||!window.fbGetDocs||!window.fbCollection)throw Error('接続後に更新してください。');
+  if(!window.db||!window.fbGetDocs||!window.fbCollection)throw Error('つながってから、もう一度開いてください。');
   const paged=['fbQuery','fbOrderBy','fbDocumentId','fbLimit','fbStartAfter'].every(key=>typeof window[key]==='function');
   let cursor=null;
   do{
@@ -34,7 +34,7 @@ async function recent(since,ids=[],{signal,fields}={}){
  const project=window.db?.app?.options?.projectId,decode=window.RankingQuery?.fields;
  if(!/^[a-z0-9-]+$/.test(project||'')||!decode||typeof fetch!=='function')return null;
  const base='https://firestore.googleapis.com/v1/projects/'+project+'/databases/(default)/documents';
- const request=async(path,body)=>{const response=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal});const data=await response.json();if(!response.ok||!Array.isArray(data)){const error=Error(data.error?.message||'ユーザーを取得できませんでした。');error.code=response.status===429?'resource-exhausted':data.error?.status;throw error;}return data;};
+ const request=async(path,body)=>{const response=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal});const data=await response.json();if(!response.ok||!Array.isArray(data)){const error=Error(data.error?.message||'ユーザーを読み込めませんでした。');error.code=response.status===429?'resource-exhausted':data.error?.status;throw error;}return data;};
  const read=window.FirestoreReadGuard?.wrap?.(request)||request;
  const select={fields:mask.map(fieldPath=>({fieldPath}))},from=new Date(since).toISOString(),found=new Map();
  let cursor;
@@ -62,7 +62,7 @@ async function byIds(ids,{signal,fields}={}){
  if(!/^[a-z0-9-]+$/.test(project||'')||!decode||typeof fetch!=='function'||!Array.isArray(fields)||!fields.length)return null;
  const list=[...new Set(ids)].filter(id=>id&&/^[^/]{1,128}$/.test(id));if(!list.length)return [];
  const base='https://firestore.googleapis.com/v1/projects/'+project+'/databases/(default)/documents',root='projects/'+project+'/databases/(default)/documents/users/';
- const request=async body=>{const response=await fetch(base+':batchGet',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal});const data=await response.json();if(!response.ok||!Array.isArray(data)){const error=Error(data.error?.message||'ユーザーを取得できませんでした。');error.code=response.status===429?'resource-exhausted':data.error?.status;throw error;}return data;};
+ const request=async body=>{const response=await fetch(base+':batchGet',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal});const data=await response.json();if(!response.ok||!Array.isArray(data)){const error=Error(data.error?.message||'ユーザーを読み込めませんでした。');error.code=response.status===429?'resource-exhausted':data.error?.status;throw error;}return data;};
  const read=window.FirestoreReadGuard?.wrap?.(request)||request,out=[];
  for(let i=0;i<list.length;i+=100){const items=await read({documents:list.slice(i,i+100).map(id=>root+encodeURIComponent(id)),mask:{fieldPaths:fields}});for(const item of items)if(item.found){const id=decodeURIComponent(item.found.name.split('/').pop());out.push({id,data:window.SelfIdentity?.patch(id,decode(item.found.fields))??decode(item.found.fields)});}}
  return out;
