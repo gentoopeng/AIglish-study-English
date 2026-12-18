@@ -1631,7 +1631,9 @@ async function autoLoadOnce() {
   var id=loginUid(); if(!id)return;
   if(window.__gameSaveLoadedFor===id)return;
   window.__gameSaveLoadedFor=id;
-  if(window.LibraryState){try{await window.LibraryState.loadCloud(id);if(loginUid()!==id)return;window.LibraryState.cleanLocal(id);}catch(e){console.warn('[save] deletion history sync deferred',e);}}
+  // (10.326) At most 5 seconds: a read that never answers (it happens on a phone) kept the start at 88% for good. The list
+  // of deleted books is read again next time (and this read, if it answers later, still merges in).
+  if(window.LibraryState){var libraryTimer=0,timers=typeof setTimeout==='function';try{var libraryRead=window.LibraryState.loadCloud(id);await (timers?Promise.race([libraryRead,new Promise(function(_,reject){libraryTimer=setTimeout(function(){reject(new Error('削除の記録の読み込みに時間がかかっています'));},5000);})]):libraryRead);if(timers)clearTimeout(libraryTimer);if(loginUid()!==id)return;window.LibraryState.cleanLocal(id);}catch(e){if(timers)clearTimeout(libraryTimer);console.warn('[save] deletion history sync deferred',e);}}
   var cloudSave=null,localSave=null,save=null,cloudMarker=null;
   if(!window.__learningBootReady)window.StartupMonitor?.mark?.('full-save-parse');
   try{localSave=JSON.parse(localStorage.getItem(localKey(id))||'null');}catch(e){}
