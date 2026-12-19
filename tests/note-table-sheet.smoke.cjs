@@ -53,6 +53,9 @@ const { chromium } = require("playwright"),
     assert.equal(await sheetRoot.locator(".sheet-table tr").count(), 4);
     assert.equal(await sheetRoot.locator(".sheet-table td:nth-child(2) .sheet-mask").count(), 3);
     assert.equal(await sheetRoot.locator(".sheet-table td:nth-child(1) .sheet-mask").count(), 0);
+    // (10.336) Short cells stay on one line on a phone (a year was squeezed to one digit per line, masks tall and empty).
+    const rowHeights = await sheetRoot.locator(".sheet-table tr").evaluateAll((rows) => rows.map((r) => r.getBoundingClientRect().height));
+    assert.ok(rowHeights.every((h) => h < 48), rowHeights.join(","));
     // One tap opens that cell only.
     await sheetRoot.locator(".sheet-mask").first().click();
     assert.equal(await sheetRoot.locator(".sheet-mask.open").count(), 1);

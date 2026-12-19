@@ -1550,6 +1550,8 @@ table.appendChild(tr);
 rowOcc = [];
 line.split("｜").forEach(function (cell) {
 lineEl = el(isHead ? "th" : "td");
+// (10.336) A short cell (a year, a name, a heading) stays on one line; long ones wrap in a column of a readable width.
+lineEl.className = cell.replace(/[「」]/g, "").trim().length <= 8 ? "sheet-cell-short" : "sheet-cell-long";
 fillLine(lineEl, cell);
 tr.appendChild(lineEl);
 });

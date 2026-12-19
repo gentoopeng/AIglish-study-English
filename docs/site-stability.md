@@ -7449,3 +7449,18 @@ Fix:
 Tests:
 - 新しく tests/note-table-sheet.smoke.cjs（列を選ぶ・全部の列は断られる・行ごと・切り替え・テストの見出しと選択肢）。
 - study-notes.smoke.cjs は、隠し方の画面で「太字・マーカーの語だけ隠す」を選ぶように更新。
+
+## 10.336.00.00 — 表の暗記シートがスマホで縦に細長くなる
+
+What the owner saw:
+- 5列の表（組・事件・年・主役・見分け方）の暗記シートが、スマホでは列が細く押しつぶされ、「645」が1文字ずつ縦に並び、隠したマスが縦長の空の箱になっていた。
+
+Cause:
+- 10.335 の表のマスに `overflow-wrap: anywhere` を付けていたため、どの列も1文字の幅まで縮められ、表が画面幅に無理やり収められていた。
+
+Fix:
+- study-sheet.css：表は中身の幅（`width: max-content; min-width: 100%`）にして、はみ出す分は横にスクロール。1列目は横にスクロールしても左に残す（sticky）。
+- study-sheet.js：8文字以内のマス（年・名前・見出し）は折り返さない（sheet-cell-short）、長いマスは 9〜15em の幅で折り返す（sheet-cell-long）。
+
+Tests:
+- note-table-sheet.smoke.cjs に、スマホ幅で各行が1行の高さに収まることを追加。
