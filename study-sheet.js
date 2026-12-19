@@ -1015,7 +1015,7 @@ window.renderStudySheets();
 function folderActions(name) {
 var count = loadSheets().filter(function (x) { return folderOf(x) === name; }).length;
 var modal = window.openLibraryDialog("📁 " + name,
-'<div class="library-editor-actions sheet-folder-actions"><button type="button" data-sheet-fa="rename">名前を変える</button>' +
+'<div class="library-editor-actions library-editor-actions-stack note-menu sheet-folder-actions"><button type="button" data-sheet-fa="rename">名前を変える</button>' +
 '<button type="button" data-sheet-fa="remove" class="library-editor-danger">フォルダを消す</button><button type="button" data-library-close>閉じる</button></div>' +
 '<p class="library-editor-hint">' + (count ? "消すと、中のシート" + count + "枚は「未分類」に移ります（シートは消えません）。" : "空のフォルダです。") + '</p>');
 modal.querySelector('[data-sheet-fa="rename"]').onclick = function () {

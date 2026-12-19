@@ -466,7 +466,7 @@
   function menu(note) {
     const modal = window.openLibraryDialog(
       "ノート",
-      '<div class="library-editor-actions sheet-folder-actions"><button type="button" data-note-act="sheet">暗記シートにする</button><button type="button" data-note-act="booksheet">単語帳の単語で暗記シートにする</button><button type="button" data-note-act="ai">AIで表を作る</button><button type="button" class="library-editor-danger" data-note-act="delete">削除</button><button type="button" data-library-close>閉じる</button></div><p class="library-editor-hint">「暗記シートにする」は、太字とマーカーの語を隠した暗記シートを作ります（表は1行ずつ「｜」でつなぎます）。</p>',
+      '<div class="library-editor-actions library-editor-actions-stack note-menu"><button type="button" data-note-act="sheet" aria-label="暗記シートにする">暗記シートにする<small>太字・マーカーの語を隠す</small></button><button type="button" data-note-act="booksheet" aria-label="単語帳の単語で暗記シートにする">単語帳の単語で暗記シートにする<small>選んだ単語帳にある単語を隠す</small></button><button type="button" data-note-act="ai">AIで表を作る</button><button type="button" class="library-editor-danger" data-note-act="delete">削除</button><button type="button" data-library-close>閉じる</button></div>',
     );
     modal.querySelector('[data-note-act="sheet"]').onclick = () => {
       editor.flush && editor.flush();
