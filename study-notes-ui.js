@@ -430,10 +430,43 @@
     editor.flush = flush;
     r.append(bar, chip, box, status);
   }
+  function bookSheetDialog(note) {
+    const books = (typeof textbooksPool !== "undefined" && Array.isArray(textbooksPool) ? textbooksPool : []).filter((b) => b && b.id && !window.LibraryState?.isDeleted?.("book", b.id));
+    if (!books.length) return toast("単語帳がありません。先に単語帳を追加してください。", "error");
+    const modal = window.openLibraryDialog(
+      "単語帳の単語で暗記シート",
+      '<p class="library-editor-hint">ノートの中から、選んだ単語帳にある単語を探して隠します。シートの単語は、その単語帳で開いたり、テストにしたりできます。</p>' +
+        '<label for="noteSheetBook">単語帳</label><select id="noteSheetBook"></select><p class="library-editor-error" role="alert"></p>' +
+        '<div class="library-editor-actions"><button type="button" data-library-close>キャンセル</button><button type="button" class="library-editor-primary" data-note-booksheet-make>作る</button></div>'
+    );
+    const select = modal.querySelector("#noteSheetBook");
+    books.forEach((b) => { const o = document.createElement("option"); o.value = b.id; o.textContent = b.name || b.id; select.append(o); });
+    if (typeof currentTextbook === "string" && books.some((b) => b.id === currentTextbook)) select.value = currentTextbook;
+    const make = modal.querySelector("[data-note-booksheet-make]"), error = modal.querySelector(".library-editor-error");
+    make.onclick = async () => {
+      make.disabled = true;
+      error.textContent = "";
+      try {
+        const book = select.value, name = books.find((b) => b.id === book)?.name || "";
+        const words = window.__getBookMasterWords ? await window.__getBookMasterWords(book) : [];
+        if (!Array.isArray(words) || !words.length) throw new Error("この単語帳の単語を読み込めませんでした。つながってから、もう一度試してください。");
+        const marked = N().markBookWords(N().toSheetText(N().bodyOf(note.id)), words);
+        if (!marked.count) throw new Error("このノートには「" + name + "」の単語が見つかりませんでした。");
+        const id = window.StudySheetsApi?.create?.((note.title || "ノート") + "（" + name + "）", marked.text, { book });
+        if (!id) throw new Error("暗記シートを作れませんでした。");
+        window.closeLibraryDialog();
+        toast("暗記シートを作りました（" + marked.count + "語）。");
+        window.switchReaderSubTab && window.switchReaderSubTab("sheet", "right");
+      } catch (e) {
+        error.textContent = e.message;
+        make.disabled = false;
+      }
+    };
+  }
   function menu(note) {
     const modal = window.openLibraryDialog(
       "ノート",
-      '<div class="library-editor-actions sheet-folder-actions"><button type="button" data-note-act="sheet">暗記シートにする</button><button type="button" data-note-act="ai">AIで表を作る</button><button type="button" class="library-editor-danger" data-note-act="delete">削除</button><button type="button" data-library-close>閉じる</button></div><p class="library-editor-hint">「暗記シートにする」は、太字とマーカーの語を隠した暗記シートを作ります（表は1行ずつ「｜」でつなぎます）。</p>',
+      '<div class="library-editor-actions sheet-folder-actions"><button type="button" data-note-act="sheet">暗記シートにする</button><button type="button" data-note-act="booksheet">単語帳の単語で暗記シートにする</button><button type="button" data-note-act="ai">AIで表を作る</button><button type="button" class="library-editor-danger" data-note-act="delete">削除</button><button type="button" data-library-close>閉じる</button></div><p class="library-editor-hint">「暗記シートにする」は、太字とマーカーの語を隠した暗記シートを作ります（表は1行ずつ「｜」でつなぎます）。</p>',
     );
     modal.querySelector('[data-note-act="sheet"]').onclick = () => {
       editor.flush && editor.flush();
@@ -444,6 +477,13 @@
       if (!id) return toast("暗記シートを作れませんでした。", "error");
       toast("暗記シートを作りました。");
       window.switchReaderSubTab && window.switchReaderSubTab("sheet", "right");
+    };
+    // (10.333) The words of a chosen word book found in the note are hidden: a sheet to learn them (each links to that book
+    // — 単語帳で開く — and can be tested).
+    modal.querySelector('[data-note-act="booksheet"]').onclick = () => {
+      editor.flush && editor.flush();
+      window.closeLibraryDialog();
+      bookSheetDialog(note);
     };
     modal.querySelector('[data-note-act="ai"]').onclick = () => {
       window.closeLibraryDialog();

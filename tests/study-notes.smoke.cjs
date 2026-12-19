@@ -66,7 +66,7 @@ const { chromium } = require("playwright"),
     assert.equal(await root.locator(".note-editor table tr").count(), 4);
     // Turned into a 暗記シート: bold words hidden, rows joined with ｜.
     await root.getByRole("button", { name: "ノートのメニュー" }).click();
-    await dialog.getByRole("button", { name: "暗記シートにする" }).click();
+    await dialog.getByRole("button", { name: "暗記シートにする", exact: true }).click();
     await page.locator("#studySheetRoot .sheet-body").waitFor();
     const sheet = await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_study_sheets_GUEST-000")).pop());
     assert.equal(sheet.title, "北条氏まとめ");

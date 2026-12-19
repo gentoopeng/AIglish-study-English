@@ -227,6 +227,54 @@
     return lines.filter((l) => l).join("\n");
   }
 
+  // (10.333) The words of a word book found in a note's text, hidden as 「…」 (a sheet made from the note). Phrases and
+  // Japanese headwords by their text (the longest first), English words also in their inflected forms (plays, played,
+  // playing, studies, stopped…). Words already in 「」 stay as they are; no word is hidden twice inside another.
+  function markBookWords(text, words) {
+    const src = String(text || "");
+    const used = new Array(src.length).fill(false);
+    // The parts already hidden are taken.
+    src.replace(/「[^」]*」/g, (m, at) => { for (let i = at; i < at + m.length; i++) used[i] = true; return m; });
+    const heads = [...new Set((words || []).map((w) => String((w && w.word) || "").trim()).filter((h) => h && !/[~〜]/.test(h)))];
+    const ranges = [];
+    const take = (from, to) => {
+      for (let i = from; i < to; i++) if (used[i]) return false;
+      for (let i = from; i < to; i++) used[i] = true;
+      ranges.push([from, to]);
+      return true;
+    };
+    const isLetter = (c) => !!c && /[A-Za-z]/.test(c);
+    const lower = src.toLowerCase();
+    // Phrases (with a space) and Japanese headwords: by their text, the longest first.
+    heads.filter((h) => /\s/.test(h) || !/[A-Za-z]/.test(h)).filter((h) => /[A-Za-z]/.test(h) || h.length >= 2).sort((a, b) => b.length - a.length).forEach((h) => {
+      const english = /[A-Za-z]/.test(h), needle = english ? h.toLowerCase() : h, hay = english ? lower : src;
+      for (let at = hay.indexOf(needle); at >= 0; at = hay.indexOf(needle, at + 1)) {
+        if (english && (isLetter(src[at - 1]) || isLetter(src[at + needle.length]))) continue;
+        take(at, at + needle.length);
+      }
+    });
+    // Single English words, in their forms.
+    const single = new Set(heads.filter((h) => /^[A-Za-z][A-Za-z'-]*$/.test(h)).map((h) => h.toLowerCase()));
+    const baseOf = (t) => {
+      if (single.has(t)) return true;
+      const forms = [];
+      if (/ies$/.test(t)) forms.push(t.slice(0, -3) + "y");
+      if (/ied$/.test(t)) forms.push(t.slice(0, -3) + "y");
+      if (/es$/.test(t)) forms.push(t.slice(0, -2));
+      if (/s$/.test(t)) forms.push(t.slice(0, -1));
+      if (/ed$/.test(t)) forms.push(t.slice(0, -1), t.slice(0, -2));
+      if (/ing$/.test(t)) forms.push(t.slice(0, -3), t.slice(0, -3) + "e");
+      if (/([bcdfgklmnprstvz])\1(ed|ing)$/.test(t)) forms.push(t.replace(/([bcdfgklmnprstvz])\1(ed|ing)$/, "$1"));
+      return forms.some((f) => f.length >= 2 && single.has(f));
+    };
+    if (single.size) src.replace(/[A-Za-z][A-Za-z'-]*/g, (m, at) => { if (baseOf(m.toLowerCase())) take(at, at + m.length); return m; });
+    if (!ranges.length) return { text: src, count: 0 };
+    ranges.sort((a, b) => a[0] - b[0]);
+    let out = "", last = 0;
+    for (const [from, to] of ranges) { out += src.slice(last, from) + "「" + src.slice(from, to) + "」"; last = to; }
+    return { text: out + src.slice(last), count: ranges.length };
+  }
+
   const AI_PROMPT = [
     "次の内容を、学習用の一覧表にまとめてください。",
     "",
@@ -244,5 +292,5 @@
   });
   // A short plain preview of a note for the list (no cleaning needed: only its text is shown).
   const preview = (id) => (localStorage.getItem(bodyKey(id)) || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim().slice(0, 60);
-  window.StudyNotes = Object.freeze({ preview, MAX_TOTAL, notes: sorted, create, remove, bodyOf, saveBody, clean, fromMarkdown, looksLikeTable, toSheetText, AI_PROMPT, MAX_HTML, saveList, raw: notes });
+  window.StudyNotes = Object.freeze({ preview, MAX_TOTAL, notes: sorted, create, remove, bodyOf, saveBody, clean, fromMarkdown, looksLikeTable, toSheetText, markBookWords, AI_PROMPT, MAX_HTML, saveList, raw: notes });
 })();
