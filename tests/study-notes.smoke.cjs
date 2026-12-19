@@ -67,6 +67,9 @@ const { chromium } = require("playwright"),
     // Turned into a 暗記シート: bold words hidden, rows joined with ｜.
     await root.getByRole("button", { name: "ノートのメニュー" }).click();
     await dialog.getByRole("button", { name: "暗記シートにする", exact: true }).click();
+    // (10.335) A note with a table asks how to hide: here, the bold words as before.
+    await dialog.getByLabel("太字・マーカーの語だけ隠す").check();
+    await dialog.getByRole("button", { name: "作る", exact: true }).click();
     await page.locator("#studySheetRoot .sheet-body").waitFor();
     const sheet = await page.evaluate(() => JSON.parse(localStorage.getItem("aiglish_study_sheets_GUEST-000")).pop());
     assert.equal(sheet.title, "北条氏まとめ");

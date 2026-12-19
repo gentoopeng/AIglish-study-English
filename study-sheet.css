@@ -149,3 +149,10 @@
 .sheet-row-tries small { font-size: 10px; font-weight: 700; margin-top: 2px; }
 .sheet-row-tries .sheet-row-last { margin-top: 4px; font-size: 9.5px; font-weight: 600; color: var(--text-sub); white-space: nowrap; }
 .sheet-row-tries.is-zero { color: var(--text-sub); opacity: .7; }
+/* (10.335) A note's table kept as a table; its cells hold the masks. */
+.sheet-table-wrap { overflow-x: auto; margin: 6px 0; }
+.sheet-table { border-collapse: collapse; width: 100%; font-size: 14px; line-height: 1.7; }
+.sheet-table td, .sheet-table th { border: 1px solid rgba(255,255,255,0.14); padding: 6px 8px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+.sheet-table th { background: rgba(255,255,255,0.06); font-weight: 700; font-size: 13px; }
+.sheet-table .sheet-mask { max-width: 100%; }
+.sheet-btn.active { background: rgba(120,160,255,0.22); border-color: rgba(120,160,255,0.6); }

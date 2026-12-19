@@ -3715,3 +3715,13 @@ input[type="file"]::file-selector-button{margin-right:10px;padding:7px 12px;bord
 /* (10.334) The note menu: one button per row (they were squeezed side by side into tall, narrow columns). */
 .note-menu button{width:100%;text-align:left;padding:12px 14px;line-height:1.35;}
 .note-menu button small{display:block;margin-top:3px;font-size:11.5px;font-weight:500;opacity:.75;}
+/* (10.335) How a note's table is hidden in its sheet. */
+.note-hide-modes{border:0;margin:6px 0;padding:0;display:grid;gap:8px;}
+.note-hide-modes legend{font-size:12px;opacity:.8;margin-bottom:4px;}
+.note-hide-modes label{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px;}
+.note-hide-modes label small{flex-basis:100%;padding-left:24px;font-size:11.5px;opacity:.75;}
+.note-hide-cols{display:flex;flex-wrap:wrap;gap:6px 14px;padding-left:24px;}
+.note-hide-cols label{font-size:13px;}
+html body dialog .note-hide-modes label{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px;margin:0;text-align:left;}
+html body dialog .note-hide-modes input{width:auto;height:auto;min-height:0;margin:0;padding:0;flex:none;}
+html body dialog .note-hide-modes label small{flex-basis:100%;text-align:left;}

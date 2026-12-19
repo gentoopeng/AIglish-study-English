@@ -463,6 +463,54 @@
       }
     };
   }
+  function makeSheet(note, opts, emptyMessage) {
+    const text = N().toSheetText(N().bodyOf(note.id), opts);
+    if (!/「[^」]+」/.test(text)) { toast(emptyMessage, "error"); return false; }
+    const id = window.StudySheetsApi?.create?.(note.title || "ノート", text, opts.hide && opts.hide.mode === "rows" ? { reveal: "row" } : {});
+    if (!id) { toast("暗記シートを作れませんでした。", "error"); return false; }
+    toast("暗記シートを作りました。");
+    window.switchReaderSubTab && window.switchReaderSubTab("sheet", "right");
+    return true;
+  }
+  // (10.335) How a table is hidden: the bold and marked words (as before), chosen columns (a red sheet over the 意味 column),
+  // or row by row (the first column shown, the rest of the row opened together).
+  function sheetDialog(note, columns) {
+    const modal = window.openLibraryDialog(
+      "暗記シートにする",
+      '<p class="library-editor-hint">表はそのままの形でシートになります。隠し方を選んでください。</p>' +
+        '<fieldset class="note-hide-modes"><legend>隠し方</legend>' +
+        '<label><input type="radio" name="noteHideMode" value="cols" checked> 列を選んで隠す</label>' +
+        '<div class="note-hide-cols"></div>' +
+        '<label><input type="radio" name="noteHideMode" value="rows"> 行ごとに隠す<small>1列目だけ見せて、タップでその行をまとめて出す</small></label>' +
+        '<label><input type="radio" name="noteHideMode" value="bold"> 太字・マーカーの語だけ隠す</label></fieldset>' +
+        '<p class="library-editor-error" role="alert"></p>' +
+        '<div class="library-editor-actions"><button type="button" data-library-close>キャンセル</button><button type="button" class="library-editor-primary" data-note-sheet-make>作る</button></div>'
+    );
+    const colsBox = modal.querySelector(".note-hide-cols");
+    columns.forEach((name, i) => {
+      const label = document.createElement("label");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.value = String(i);
+      box.checked = i > 0; // (the first column — usually the word or name — is shown; the rest hidden)
+      label.append(box, " " + name);
+      colsBox.append(label);
+    });
+    const mode = () => modal.querySelector('input[name="noteHideMode"]:checked').value;
+    const sync = () => colsBox.querySelectorAll("input").forEach((b) => (b.disabled = mode() !== "cols"));
+    modal.querySelectorAll('input[name="noteHideMode"]').forEach((r) => (r.onchange = sync));
+    sync();
+    const error = modal.querySelector(".library-editor-error");
+    modal.querySelector("[data-note-sheet-make]").onclick = () => {
+      const m = mode();
+      const cols = [...colsBox.querySelectorAll("input:checked")].map((b) => Number(b.value));
+      if (m === "cols" && !cols.length) { error.textContent = "隠す列を選んでください。"; return; }
+      if (m === "cols" && cols.length === columns.length) { error.textContent = "全部の列を隠すと答えが分かりません。見せる列を1つ残してください。"; return; }
+      const opts = m === "bold" ? {} : { hide: m === "rows" ? { mode: "rows" } : { mode: "cols", cols } };
+      window.closeLibraryDialog();
+      makeSheet(note, opts, m === "bold" ? "太字かマーカーの語がありません。隠したい語を太字かマーカーにしてください。" : "隠せる中身がありません。表に言葉を入れてください。");
+    };
+  }
   function menu(note) {
     const modal = window.openLibraryDialog(
       "ノート",
@@ -470,13 +518,11 @@
     );
     modal.querySelector('[data-note-act="sheet"]').onclick = () => {
       editor.flush && editor.flush();
-      const text = N().toSheetText(N().bodyOf(note.id));
       window.closeLibraryDialog();
-      if (!/「[^」]+」/.test(text)) return toast("太字かマーカーの語がありません。隠したい語を太字かマーカーにしてください。", "error");
-      const id = window.StudySheetsApi?.create?.(note.title || "ノート", text);
-      if (!id) return toast("暗記シートを作れませんでした。", "error");
-      toast("暗記シートを作りました。");
-      window.switchReaderSubTab && window.switchReaderSubTab("sheet", "right");
+      // (10.335) A note with a table: how to hide is chosen (bold words, columns, or rows); the sheet keeps the table.
+      const columns = N().tableColumns ? N().tableColumns(N().bodyOf(note.id)) : [];
+      if (columns.length) return sheetDialog(note, columns);
+      makeSheet(note, {}, "太字かマーカーの語がありません。隠したい語を太字かマーカーにしてください。");
     };
     // (10.333) The words of a chosen word book found in the note are hidden: a sheet to learn them (each links to that book
     // — 単語帳で開く — and can be tested).

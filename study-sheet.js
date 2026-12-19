@@ -309,6 +309,7 @@ if (!parsed.text || !parsed.masks.length) return null;
 var fromBook = opts && typeof opts.book === "string" ? opts.book : "";
 var sheet = { id: "sheet_" + Date.now().toString(36), title: String(title || parsed.title || "無題のシート").slice(0, 80), text: parsed.text, choices: parsed.choices || {}, kinds: parsed.kinds || {}, createdAt: Date.now(), open: [], folder: "" };
 if (fromBook) sheet.book = fromBook;
+if (opts && opts.reveal === "row") sheet.reveal = "row";
 loadSheets().push(sheet);
 saveSheets();
 openSheetId = sheet.id; selected = null; quiz = null; browsing = false; folderView = null; followView = null;
@@ -317,6 +318,24 @@ return sheet.id;
 // Tells a shared folder (10.251) about a change the player made in it.
 function folderChanged(folder, change) { if (folder && window.StudySheetFollow) window.StudySheetFollow.changed(folder, change); }
 function putChange(sheet) { var c = { put: {} }; c.put[sheet.id] = Number(sheet.updatedAt) || Number(sheet.createdAt) || 0; return c; }
+// (10.335) Which lines are rows of a table: lines with "｜", two or more in a row.
+function tableLines(lines) {
+var row = lines.map(function (l) { return String(l).indexOf("｜") >= 0; });
+return row.map(function (r, i) { return r && (row[i - 1] || row[i + 1]); });
+}
+// (10.335) The column of each hidden word in a table ("first line of the table:column"), by its first place.
+function maskColumns(text) {
+var lines = String(text || "").split(/\r?\n/), tbl = tableLines(lines), out = {}, start = 0;
+lines.forEach(function (line, li) {
+if (!tbl[li]) return;
+if (!tbl[li - 1]) start = li;
+line.split("｜").forEach(function (cell, ci) {
+var re = /「([^」]+)」/g, m;
+while ((m = re.exec(cell))) { var w = m[1].trim(); if (w && !Object.prototype.hasOwnProperty.call(out, w)) out[w] = start + ":" + ci; }
+});
+});
+return out;
+}
 function masksOf(text) {
 var out = [], re = /「([^」]+)」/g, m;
 while ((m = re.exec(String(text || "")))) { var w = m[1].trim(); if (w) out.push(w);}
@@ -1459,6 +1478,14 @@ var btnQuiz = el("button", "sheet-btn sheet-btn-primary", "テスト開始");
 btnQuiz.type = "button";
 btnQuiz.onclick = function () { startQuiz(sheet, index); window.renderStudySheets();};
 bar.append(btnHide, btnShow);
+// (10.335) A sheet with a table: its masks opened one at a time, or a row's together (行ごと).
+if (tableLines(String(sheet.text).split(/\r?\n/)).some(Boolean)) {
+var btnRow = el("button", "sheet-btn" + (sheet.reveal === "row" ? " active" : ""), "行ごとにめくる");
+btnRow.type = "button";
+btnRow.setAttribute("aria-pressed", sheet.reveal === "row" ? "true" : "false");
+btnRow.onclick = function () { if (sheet.reveal === "row") delete sheet.reveal; else sheet.reveal = "row"; persist(sheet); window.renderStudySheets(); };
+bar.append(btnRow);
+}
 // A test stopped half way (10.253): 「続きから」 next to a new one.
 var saved = savedRun(sheet);
 if (saved) {
@@ -1506,8 +1533,36 @@ r.appendChild(bar);
 // 本文
 var body = el("div", "sheet-body");
 var occ = 0;
-String(sheet.text).split(/\r?\n/).forEach(function (line) {
-var lineEl = el("div", "sheet-line");
+// (10.335) Lines with "｜" (two or more together: a note's table) are shown as a table, each cell holding its masks.
+var allLines = String(sheet.text).split(/\r?\n/);
+var inTable = tableLines(allLines);
+var rowMode = sheet.reveal === "row";
+var table = null, rowOcc = null;
+allLines.forEach(function (line, li) {
+var lineEl;
+if (inTable[li]) {
+if (!table || !inTable[li - 1]) { table = el("table", "sheet-table"); var wrap = el("div", "sheet-table-wrap"); wrap.appendChild(table); body.appendChild(wrap); }
+var tr = el("tr");
+// (the first row is a heading when nothing in it is hidden)
+var isHead = !table.rows.length && !/「[^」]+」/.test(line) && inTable[li + 1];
+if (isHead) tr.className = "sheet-table-head";
+table.appendChild(tr);
+rowOcc = [];
+line.split("｜").forEach(function (cell) {
+lineEl = el(isHead ? "th" : "td");
+fillLine(lineEl, cell);
+tr.appendChild(lineEl);
+});
+rowOcc = null;
+return;
+}
+table = null;
+lineEl = el("div", "sheet-line");
+fillLine(lineEl, line);
+if (!lineEl.childNodes.length) lineEl.appendChild(document.createTextNode("　"));
+body.appendChild(lineEl);
+});
+function fillLine(lineEl, line) {
 var last = 0, re = /「([^」]+)」/g, m;
 var addText = function (t) { if (t) lineEl.appendChild(document.createTextNode(t));};
 while ((m = re.exec(line))) {
@@ -1515,31 +1570,32 @@ addText(line.slice(last, m.index));
 last = m.index + m[0].length;
 var word = m[1].trim();
 var idx = occ++;
+if (rowOcc) rowOcc.push(idx);
 var entry = lookupWord(index, word);
 var mask = el("button", "sheet-mask" + (openSet.has(idx)? " open": "") + (entry? " matched": ""));
 mask.type = "button";
 if (openSet.has(idx)) { var mk = markOf(sheet, word); if (mk !== "none") mask.classList.add("st-" + mk); else if (entry) mask.classList.add(overallClass(entry.word)); }
 var inner = el("span", "sheet-mask-word", word);
 mask.appendChild(inner);
-(function (maskEl, occIdx, w, ent) {
+(function (maskEl, occIdx, w, ent, group) {
 maskEl.onclick = function () {
 var s = sheet;
 var set = new Set(s.open || []);
+// 行ごと (10.335): the whole row of a table opens and closes together.
+var all = rowMode && group && group.length ? group : [occIdx];
 // Every word can be rated now (10.251), not only one in a word book.
-if (!set.has(occIdx)) { set.add(occIdx); selected = { word: w, entry: ent};}
+if (!set.has(occIdx)) { all.forEach(function (i) { set.add(i); }); selected = { word: w, entry: ent};}
 else if (!(selected && selected.word === w)) { selected = { word: w, entry: ent};}
-else { set.delete(occIdx); selected = null;}
+else { all.forEach(function (i) { set.delete(i); }); selected = null;}
 s.open = Array.from(set);
 persist(s);
 window.renderStudySheets();
 };
-})(mask, idx, word, entry);
+})(mask, idx, word, entry, rowOcc);
 lineEl.appendChild(mask);
 }
 addText(line.slice(last));
-if (!lineEl.childNodes.length) lineEl.appendChild(document.createTextNode("　"));
-body.appendChild(lineEl);
-});
+}
 r.appendChild(body);
 // 評価バー
 if (selected) {
@@ -1693,7 +1749,9 @@ var fill = [];
 if (need > 0) {
 // The sheet's other words first, then the word book's; each list sorted by likeness (ties in random order).
 var pool = [];
-shuffle(allWords).forEach(function (v) { pool.push({ v: v, s: like(v) + 1 }); });
+// (10.335) In a table, the words of the same column come first (a meaning is asked with other meanings).
+var cols = maskColumns(text), myCol = cols[word];
+shuffle(allWords).forEach(function (v) { pool.push({ v: v, s: like(v) + 1 + (myCol && cols[v] === myCol ? 3 : 0) }); });
 if (entry) shuffle(Array.from(index.byWord.values())).forEach(function (e) { if (e.book === entry.book) pool.push({ v: e.word.word, s: like(e.word.word) }); });
 pool.sort(function (x, y) { return y.s - x.s; });
 for (var i = 0; i < pool.length && fill.length < need; i++) { var u = usable(pool[i].v); if (u) fill.push(u); }
@@ -1830,10 +1888,17 @@ masksOf(sheet.text).forEach(function (w) { if (!seen[w]) { seen[w] = 1; words.pu
 // "間違えた問題だけ": only these words are asked (the choices still come from the whole sheet).
 var asked = only && only.length ? words.filter(function (w) { return only.indexOf(w) >= 0; }) : words;
 var lines = String(sheet.text).split(/\r?\n/);
+// (10.335) A table row is asked with its headings (「単語：apple ／ 意味：＿＿」), and without the row above.
+var tbl = tableLines(lines);
+var rowText = function (li) {
+var s0 = li; while (s0 > 0 && tbl[s0 - 1]) s0--;
+var head = s0 < li && !/「[^」]+」/.test(lines[s0]) ? lines[s0].split("｜") : null;
+return lines[li].split("｜").map(function (c, i) { c = c.trim(); return c && head && head[i] && head[i].trim() ? head[i].trim() + "：" + c : c; }).filter(Boolean).join(" ／ ");
+};
 var questions = asked.map(function (w) {
 var li = lines.findIndex(function (l) { return l.indexOf("「" + w + "」") >= 0;});
-var line = li >= 0 ? lines[li] : "";
-var context = quizContext(line, w, li > 0 ? lines[li - 1] : "");
+var line = li >= 0 ? (tbl[li] ? rowText(li) : lines[li]) : "";
+var context = quizContext(line, w, li > 0 && !tbl[li] ? lines[li - 1] : "");
 var entry = lookupWord(index, w);
 var sentence = String(line).split(/(?<=[。．！？!?])|(?<=\.)\s+/).find(function (t) { return t.indexOf("「" + w + "」") >= 0;}) || "";
 return { word: w, entry: entry, context: context, group: li + ":" + sentence, options: buildOptions(sheet, index, w, entry, count, words), picked: null };
