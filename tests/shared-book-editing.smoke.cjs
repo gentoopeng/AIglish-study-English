@@ -94,7 +94,7 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     // The menu has the same buttons for every book: 編集 first, then the list / delete ones.
     await page.evaluate(() => window.showVocabLibrarySelection());
     await page.getByRole("button", { name: "配信単語の管理", exact: true }).click();
-    assert.deepEqual(await page.locator(".library-editor-actions-stack button").allInnerTexts(), ["ロード画面クイズの設定", "編集", "自分の一覧から外す", "単語帳を完全削除", "閉じる"]);
+    assert.deepEqual(await page.locator(".library-editor-actions-stack button").allInnerTexts(), ["ロード画面クイズの設定", "編集", "配信元の内容に戻す", "自分の一覧から外す", "単語帳を完全削除", "閉じる"]);
     await page.getByRole("button", { name: "閉じる", exact: true }).click();
 
     // A user: copy into their own books, with the understanding, the original leaving the list.
