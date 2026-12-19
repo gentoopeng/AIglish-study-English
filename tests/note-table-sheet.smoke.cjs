@@ -59,6 +59,19 @@ const { chromium } = require("playwright"),
     // One tap opens that cell only.
     await sheetRoot.locator(".sheet-mask").first().click();
     assert.equal(await sheetRoot.locator(".sheet-mask.open").count(), 1);
+    // (10.337) A table scrolled sideways stays where it was when a mask is tapped (the sheet is drawn again).
+    await page.setViewportSize({ width: 300, height: 844 });
+    await page.evaluate(() => window.renderStudySheets());
+    await page.waitForTimeout(150);
+    const wrap = sheetRoot.locator(".sheet-table-wrap");
+    const left = await wrap.evaluate((w) => { w.scrollLeft = 60; return w.scrollLeft; });
+    assert.ok(left > 0, "the table scrolls sideways at this width");
+    // (tapped where it is: Playwright's click would first scroll the table to bring the mask out from under the first column)
+    await sheetRoot.locator(".sheet-table tr").nth(2).locator(".sheet-mask").first().evaluate((m) => m.click());
+    await page.waitForTimeout(150);
+    assert.equal(await sheetRoot.locator(".sheet-mask.open").count(), 2);
+    assert.equal(await sheetRoot.locator(".sheet-table-wrap").evaluate((w) => w.scrollLeft), left);
+    await page.setViewportSize({ width: 390, height: 844 });
 
     // Rows: the first column shown, the rest of a row opened together.
     await openNote();

@@ -1420,6 +1420,9 @@ return "st-none";
 
 function renderDetail(r, sheet, index) {
 preferBook = sheet && sheet.book || "";
+// (10.337) A table's sideways scroll is kept when the sheet is drawn again (a mask tapped, a mark given).
+var keepScroll = r.dataset.sheetId === String(sheet.id) ? Array.prototype.map.call(r.querySelectorAll(".sheet-table-wrap"), function (w) { return w.scrollLeft; }) : [];
+r.dataset.sheetId = String(sheet.id);
 r.innerHTML = "";
 var masks = masksOf(sheet.text);
 var openSet = new Set(sheet.open || []);
@@ -1599,6 +1602,7 @@ lineEl.appendChild(mask);
 addText(line.slice(last));
 }
 r.appendChild(body);
+Array.prototype.forEach.call(body.querySelectorAll(".sheet-table-wrap"), function (w, i) { if (keepScroll[i]) w.scrollLeft = keepScroll[i]; });
 // 評価バー
 if (selected) {
 var barEl = el("div", "sheet-ratebar");
