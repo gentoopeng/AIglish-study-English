@@ -190,7 +190,11 @@
   const looksLikeTable = (text) => (String(text).match(/^\s*\|.*\|\s*$/gm) || []).length >= 2;
 
   // A note as a 暗記シート: bold and marked words become 「…」; each block is a line; a table row is "a｜b｜c".
-  function toSheetText(html) {
+  // (10.335) opts.hide — a table kept as a table, its cells hidden for memorizing: { mode: "cols", cols: [column numbers] }
+  // hides whole columns, { mode: "rows" } every cell but the first of each row. The heading row (th) is never hidden;
+  // bold and marked words in a table are then shown as plain text.
+  function toSheetText(html, opts) {
+    const hide = opts && opts.hide && (opts.hide.mode === "rows" || (opts.hide.mode === "cols" && Array.isArray(opts.hide.cols))) ? opts.hide : null;
     const box = document.createElement("div");
     box.innerHTML = clean(html);
     const marked = (el) => {
@@ -213,8 +217,17 @@
     const walk = (node) => {
       for (const c of node.childNodes) {
         if (c.nodeType === 1 && c.tagName === "TABLE") {
-          // (empty cells and rows, as left by 行・列を足す, are skipped)
-          c.querySelectorAll("tr").forEach((tr) => lines.push([...tr.children].map((td) => textOf(td).trim()).filter(Boolean).join("｜")));
+          // (empty rows and columns, as left by 行・列を足す, are skipped; an empty cell inside keeps its place, so the
+          // columns stay in line)
+          tableRows(c, (td) => textOf(td)).forEach((row) => {
+            const cells = row.cells.map((t, ci) => {
+              if (!hide) return t;
+              const plain = t.replace(/[「」]/g, "").trim();
+              if (!plain || row.head) return plain;
+              return (hide.mode === "rows" ? ci > 0 : hide.cols.includes(ci)) ? "「" + plain + "」" : plain;
+            });
+            lines.push(cells.join("｜"));
+          });
         } else if (c.nodeType === 1 && ["UL", "OL"].includes(c.tagName)) {
           c.querySelectorAll(":scope > li").forEach((li) => lines.push("・" + textOf(li).trim()));
         } else if (c.nodeType === 1 && ["P", "DIV", "H2", "H3", "BLOCKQUOTE", "LI"].includes(c.tagName) && !c.querySelector("table,ul,ol,p,div")) {
@@ -225,6 +238,28 @@
     };
     walk(box);
     return lines.filter((l) => l).join("\n");
+  }
+
+  // The rows of a table as cell texts ("|" and line breaks in a cell made plain), without empty rows and columns.
+  // head: a heading row (th cells).
+  function tableRows(table, cellText) {
+    const rows = [...table.querySelectorAll("tr")].map((tr) => ({
+      head: tr.parentNode.tagName === "THEAD" || [...tr.children].every((td) => td.tagName === "TH"),
+      cells: [...tr.children].map((td) => cellText(td).replace(/\s*\n\s*/g, " ").replace(/｜/g, "/").trim()),
+    })).filter((r) => r.cells.some(Boolean));
+    const width = Math.max(0, ...rows.map((r) => r.cells.length));
+    const cols = [...Array(width).keys()].filter((i) => rows.some((r) => r.cells[i]));
+    return rows.map((r) => ({ head: r.head, cells: cols.map((i) => r.cells[i] || "") }));
+  }
+  // (10.335) The columns of a note's first table, for choosing which to hide: their headings (or the first row's text).
+  function tableColumns(html) {
+    const box = document.createElement("div");
+    box.innerHTML = clean(html);
+    const table = box.querySelector("table");
+    if (!table) return [];
+    const rows = tableRows(table, (td) => td.textContent);
+    if (!rows.length || rows[0].cells.length < 2) return [];
+    return rows[0].cells.map((t, i) => t.replace(/[「」]/g, "") || i + 1 + "列目");
   }
 
   // (10.333) The words of a word book found in a note's text, hidden as 「…」 (a sheet made from the note). Phrases and
@@ -292,5 +327,5 @@
   });
   // A short plain preview of a note for the list (no cleaning needed: only its text is shown).
   const preview = (id) => (localStorage.getItem(bodyKey(id)) || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim().slice(0, 60);
-  window.StudyNotes = Object.freeze({ preview, MAX_TOTAL, notes: sorted, create, remove, bodyOf, saveBody, clean, fromMarkdown, looksLikeTable, toSheetText, markBookWords, AI_PROMPT, MAX_HTML, saveList, raw: notes });
+  window.StudyNotes = Object.freeze({ preview, MAX_TOTAL, notes: sorted, create, remove, bodyOf, saveBody, clean, fromMarkdown, looksLikeTable, toSheetText, tableColumns, markBookWords, AI_PROMPT, MAX_HTML, saveList, raw: notes });
 })();
