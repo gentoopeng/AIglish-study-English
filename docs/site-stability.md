@@ -7419,3 +7419,15 @@ Change:
 Tests:
 - `tests/study-notes.smoke.cjs`：「暗記シートにする」を名前どおりに押す（似た名前のボタンが増えたため）。planner は main でも落ちる（日付による）。
 - `tests/note-book-sheet.smoke.cjs`（新規）：変化形・熟語・長い単語の一部・すでに「」の語・日本語は長いもの優先。ノートから「英単語」を選ぶと played・studied・take off が隠れたシートができ、book が残る。played を押すと「英単語」（同じ単語のある「別の本」ではない）で「単語帳で開く」とテスト開始がある。単語が見つからない単語帳ではシートを作らない。
+
+## 10.334.00.00 — ノートのメニューのボタンが細長い
+
+What the owner saw:
+- ノートの「…」メニューで、5つのボタンが横一列に詰め込まれ、縦に細長い柱のようになっていた（10.333 でボタンが1つ増えた）。
+
+Fix:
+- study-notes-ui.js / style.css：1行に1つの縦並び（`library-editor-actions-stack note-menu`）。左寄せで、2つの暗記シートのボタンには短い説明を下に小さく（太字・マーカーの語を隠す／選んだ単語帳にある単語を隠す）。下の長い説明文は消した。ボタンの名前（読み上げ）は今まで通り。
+- study-sheet.js：暗記シートのフォルダのメニューも同じ並びに。
+
+Tests:
+- study-notes・note-book-sheet・study-sheet-folders と全体のテストで確認。

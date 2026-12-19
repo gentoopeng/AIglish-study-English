@@ -3712,3 +3712,6 @@ input[type="file"]::file-selector-button{margin-right:10px;padding:7px 12px;bord
 .filter-scroller.vocab-filter-scroller{grid-template-columns:repeat(6,minmax(0,1fr)) minmax(62px,1.3fr);}
 .filter-scroller.vocab-filter-scroller:has(.vocab-reorder-toggle:not([hidden])){grid-template-columns:repeat(6,minmax(0,1fr)) minmax(62px,1.3fr) auto;}
 .vocab-rate-tag{font-size:12px;font-weight:800;color:#a5f3fc;white-space:nowrap;}
+/* (10.334) The note menu: one button per row (they were squeezed side by side into tall, narrow columns). */
+.note-menu button{width:100%;text-align:left;padding:12px 14px;line-height:1.35;}
+.note-menu button small{display:block;margin-top:3px;font-size:11.5px;font-weight:500;opacity:.75;}
