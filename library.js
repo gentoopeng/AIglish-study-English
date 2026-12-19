@@ -245,6 +245,7 @@
     var originalMasterSave = window.saveVocabMasterToStorage;
     window.saveVocabMasterToStorage = async function() {
         if (!window.isPersonalTextbook(currentTextbook)) return originalMasterSave.apply(this, arguments);
+        if (window.vocabListIsOtherBook&&window.vocabListIsOtherBook(currentTextbook || 'default')) return false; // (10.331) another book's words
         if(!window.VocabMaster.canCapture(currentTextbook,vocabList))return false;
         var master = window.stripVocabProgressFromWords(vocabList);
         localStorage.setItem('core_v4_custom_words_' + userId() + '_' + currentTextbook, JSON.stringify(master));

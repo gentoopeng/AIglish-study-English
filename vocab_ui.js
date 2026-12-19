@@ -1696,9 +1696,11 @@
         if (!container) return;
         // (10.323) While another book is being opened, the words in memory are still the previous book's: they are not
         // drawn under the new book's name (the owner saw 古文単語315's words under システム英単語 for a moment).
-        if (window.__vocabSelectionRequest && window.__vocabListBook && window.__vocabListBook !== currentTextbook) {
+        // (10.331) Also after a switch that did not finish (or a restore of another book): the words are never drawn under
+        // another book's name; a failed load says so instead of showing them.
+        if (window.vocabListIsOtherBook&&window.vocabListIsOtherBook(currentTextbook || 'default')) {
             container.replaceChildren();
-            container.textContent = '単語を読み込んでいます…';
+            container.textContent = window.__vocabSelectionRequest ? '単語を読み込んでいます…' : 'この単語帳を読み込めませんでした。単語帳の一覧から開き直してください。';
             return;
         }
         syncVocabHideMode();

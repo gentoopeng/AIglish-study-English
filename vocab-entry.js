@@ -162,6 +162,7 @@
     }
     try {
       vocabList = root.migrateVocabData(structuredClone(result.master));
+      root.markVocabListBook&&root.markVocabListBook(vocabList, book || "default");
       currentUserVocabProgress = progress;
       root.applyUserProgressToVocabList();
       userStats.vocab_reg = vocabList.length;
