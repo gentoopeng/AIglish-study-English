@@ -303,10 +303,12 @@ return loadSheets().find(function (s) { return s.id === id;}) || null;
 function ownerName(item) { return (window.SelfIdentity && window.SelfIdentity.name(item.by, item.name)) || item.name || "名前なし"; }
 window.StudySheetsApi = { list: function () { return loadSheets(); }, reload: reloadSheets,
 // A new sheet from text (10.259: a note turned into a sheet); it is opened. Returns its id, or null.
-create: function (title, text) {
+create: function (title, text, opts) {
 var parsed = parseInput(String(text || ""));
 if (!parsed.text || !parsed.masks.length) return null;
+var fromBook = opts && typeof opts.book === "string" ? opts.book : "";
 var sheet = { id: "sheet_" + Date.now().toString(36), title: String(title || parsed.title || "無題のシート").slice(0, 80), text: parsed.text, choices: parsed.choices || {}, kinds: parsed.kinds || {}, createdAt: Date.now(), open: [], folder: "" };
+if (fromBook) sheet.book = fromBook;
 loadSheets().push(sheet);
 saveSheets();
 openSheetId = sheet.id; selected = null; quiz = null; browsing = false; folderView = null; followView = null;
@@ -399,11 +401,16 @@ var lists = await Promise.all(books.map(function (b) { return wordsOf(b.id);}));
 var byWord = new Map();
 var byLower = new Map();
 var byStem = new Map();
+var perBook = {};
 books.forEach(function (b, i) {
+// (10.333) Each book's own words too: a sheet made from one book (ノート → 単語帳の単語で暗記シート) links to that book first.
+var own = perBook[b.id] = { byWord: new Map(), byLower: new Map(), byStem: new Map() };
 lists[i].forEach(function (w) {
 var key = String(w.word || "").trim();
 if (!key) return;
 var entry = { book: b.id, bookName: b.name || b.id, num: String(w.num), word: w};
+if (!own.byWord.has(key)) own.byWord.set(key, entry);
+if (/[A-Za-z]/.test(key)) { var ownLower = key.toLowerCase(); if (!own.byLower.has(ownLower)) own.byLower.set(ownLower, entry); var ownStem = window.stemWord ? window.stemWord(ownLower) : ""; if (ownStem && ownStem.length >= 3 && !own.byStem.has(ownStem)) own.byStem.set(ownStem, entry); }
 if (!byWord.has(key)) byWord.set(key, entry);
 if (/[A-Za-z]/.test(key)) {
 var lower = key.toLowerCase();
@@ -413,11 +420,13 @@ if (stem && stem.length >= 3 &&!byStem.has(stem)) byStem.set(stem, entry);
 }
 });
 });
-indexCache = { byWord: byWord, byLower: byLower, byStem: byStem};
+indexCache = { byWord: byWord, byLower: byLower, byStem: byStem, books: perBook};
 return indexCache;
 }
 // テキスト中の語 → 単語帳の項目。英語は小文字化・語幹・活用形の順に原形を探す。
+var preferBook = ""; // (10.333) the book of the sheet on screen, looked in first
 function lookupWord(index, word) {
+if (preferBook && index && index.books && index.books[preferBook]) { var first = lookupWord(index.books[preferBook], word); if (first) return first; }
 if (!index ||!word) return null;
 if (index.byWord.has(word)) return index.byWord.get(word);
 if (!/[A-Za-z]/.test(word)) return null;
@@ -1391,6 +1400,7 @@ return "st-none";
 }
 
 function renderDetail(r, sheet, index) {
+preferBook = sheet && sheet.book || "";
 r.innerHTML = "";
 var masks = masksOf(sheet.text);
 var openSet = new Set(sheet.open || []);
@@ -1898,6 +1908,7 @@ else if (!quiz.graded) { quiz.graded = true; finishQuiz(); }
 }
 window.StudySheetQuiz = { context: quizContext, spread: spread };
 function renderQuiz(r, sheet, index) {
+preferBook = sheet && sheet.book || "";
 r.innerHTML = "";
 var head = el("div", "sheet-detail-head");
 var back = el("button", "sheet-btn");
