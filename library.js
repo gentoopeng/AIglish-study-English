@@ -226,6 +226,52 @@
         return true;
     }
     window.__refreshSharedMaster = refreshSharedMaster;
+    // (10.332) A distributed book whose words on this device are another book's (the owner found システム英熟語's words in
+    // システム英単語 after the switch bug of 10.314–10.330): its own words come back from the distribution. A player never
+    // edits a distributed book (編集 makes a copy), so the device copy should be the distributed one. Checked once a day per
+    // book when it opens (fewer than half of the headwords in common = another book's words), or on request (force).
+    var checkedKey = function(book) { return 'aiglish_shared_checked_' + userId() + '_' + book; };
+    function headwords(list) { var set = new Set(); (list || []).forEach(function(w) { var k = String(w && w.word || '').trim().toLowerCase(); if (k) set.add(k); }); return set; }
+    async function repairSharedBook(book, force) {
+        if (!book || window.isPersonalTextbook(book) || !window.db || !window.fbGetDoc || !window.fbDoc) return false;
+        // (Not by itself for an admin: their edits of a distributed book may not have reached the distribution yet.)
+        // force === true: the menu button; 'suspect': the ○✕ records did not fit the words (app.js), compared first.
+        if (force !== true && (book === 'default' || window.isAdmin === true || window.__adminBookEditing === true || window.FirestoreReadGuard?.paused?.() || Date.now() - (Number(localStorage.getItem(checkedKey(book))) || 0) < 86400000)) return false;
+        force = force === true;
+        var owner = userId(), timer = 0;
+        var snap = await Promise.race([window.fbGetDoc(window.fbDoc(window.db, 'shared', 'vocab_' + book)), new Promise(function(resolve) { timer = setTimeout(function() { resolve(null); }, 4000); })]);
+        clearTimeout(timer);
+        // No answer in 4 seconds: asked again in an hour (not at every opening).
+        if (!snap && !force) { localStorage.setItem(checkedKey(book), String(Date.now() - 82800000)); return false; }
+        if (userId() !== owner || !snap || !snap.exists()) return false;
+        var words = Array.isArray(snap.data().custom_words) ? window.stripVocabProgressFromWords(snap.data().custom_words) : null;
+        if (!words || !words.length) return false;
+        var mine = window.VocabMaster.resolve(book), local = mine && Array.isArray(mine.master) ? mine.master : null;
+        if (!force && !(local && local.length)) return false; // nothing on this device to repair
+        if (!force) {
+            var theirs = headwords(words), here = headwords(local), common = 0;
+            here.forEach(function(k) { if (theirs.has(k)) common++; });
+            if (common >= Math.min(theirs.size, here.size) * 0.5) { localStorage.setItem(checkedKey(book), String(Date.now())); return false; }
+        }
+        textbooksCacheMap[book] = words;
+        localStorage.setItem('core_v4_cache_' + book, JSON.stringify(words));
+        localStorage.setItem('core_v4_custom_words_' + owner + '_' + book, JSON.stringify(words));
+        var draftKey = window.__manualVocabLocalKey(book), draft = null;
+        try { draft = JSON.parse(localStorage.getItem(draftKey) || 'null'); } catch (e) {}
+        draft = Object.assign({}, draft || {}, { master: words, emptyConfirmed: false, savedAt: new Date().toISOString() });
+        localStorage.setItem(draftKey, JSON.stringify(draft));
+        window.__manualVocabDrafts = window.__manualVocabDrafts || {};
+        window.__manualVocabDrafts[book] = draft;
+        // The cloud copy of the draft is sent again with the next save (so another device gets the right words too).
+        window.__dirtyManualVocabDrafts = window.__dirtyManualVocabDrafts || {};
+        window.__manualVocabDraftRevisions = window.__manualVocabDraftRevisions || {};
+        window.__manualVocabDraftRevisions[book] = (window.__manualVocabDraftRevisions[book] || 0) + 1;
+        window.__dirtyManualVocabDrafts[book] = window.__manualVocabDraftRevisions[book];
+        if (window.queueBackgroundSave) window.queueBackgroundSave();
+        localStorage.setItem(checkedKey(book), String(Date.now()));
+        return true;
+    }
+    window.__repairSharedBook = repairSharedBook;
     // Marks a distributed book as changed, so the copies follow it (above).
     window.__touchSharedBook = async function(bookId) {
         if (!window.db || !window.fbRunTransaction || !window.fbDoc || !bookId) return;
@@ -729,8 +775,22 @@
             (own && window.__adminBookEditing === true && window.isAdmin === true ? '<button type="button" id="libraryPushShared">全員に配信・反映</button>' : '') +
             (!own && window.__adminBookEditing === true && window.isAdmin === true ? '<button type="button" id="librarySharedTermMode">' + (book.termMode === true ? '用語・年号モードをオフにする' : '用語・年号モードにする') + '</button>' : '') +
             (readLibrary().hidden.indexOf(bookId) >= 0 ? '<button type="button" id="libraryRestoreBook">一覧に戻す</button>' : '') +
+            (!own ? '<button type="button" id="libraryResetShared">配信元の内容に戻す</button>' : '') +
             '<button type="button" id="libraryRemoveBook" class="library-editor-danger">' + '自分の一覧から外す' + '</button>' + '<button type="button" id="libraryEraseBook" class="library-editor-danger">' + '単語帳を完全削除' + '</button>' + '<button type="button" data-library-close>閉じる</button></div>');
         modal.querySelector('#libraryEditBook').onclick = function() { window.editLibraryBook(bookId); };
+        // (10.332) The words of this distributed book again from the distribution (○✕, notes and sticky notes stay).
+        var resetShared = modal.querySelector('#libraryResetShared');
+        if (resetShared) resetShared.onclick = async function() {
+            if (!confirm('「' + book.name + '」の単語を、配信されている内容に戻しますか？\n○✕・メモ・付箋はそのまま残ります。')) return;
+            resetShared.disabled = true;
+            try {
+                var done = await repairSharedBook(bookId, true);
+                if (!done) throw new Error('配信元を読み込めませんでした。つながってから、もう一度試してください。');
+                close();
+                if (currentTextbook === bookId) await window.selectVocabLibraryBook(bookId);
+                window.showToast?.('「' + book.name + '」を配信されている内容に戻しました。', 'ok');
+            } catch (error) { resetShared.disabled = false; alert(error.message); }
+        };
         var push = modal.querySelector('#libraryPushShared');
         if (push) push.onclick = function() { openPushShared(bookId); };
         var termSwitch = modal.querySelector('#librarySharedTermMode');

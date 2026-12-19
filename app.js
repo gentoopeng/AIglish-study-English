@@ -1499,7 +1499,12 @@ window.loadCurrentTextbookData = async function(options) {
   vocabList=loadedWords;
   window.markVocabListBook&&window.markVocabListBook(vocabList,bookKey); // (10.323/10.331) whose words this list is (vocab_ui.js renderVocabList, the saves)
   if(window.LearningData)currentUserVocabProgress=window.LearningData.restore(bookKey,currentUserVocabProgress);
+  // (10.332) Another book's words in a distributed book: most of its ○✕ records (each kept with the word it was given to)
+  // no longer fit the words. Then, and only then, its words are read again from the distribution, after it is shown.
+  var suspectOtherBook=false;
+  try{if(typeof window.__repairSharedBook==="function"&&!window.isPersonalTextbook?.(bookKey)&&window.buildWordSignature){var byNum={};loadedWords.forEach(function(w){byNum[String(w.num)]=w;});var rated=0,fit=0;Object.keys(currentUserVocabProgress||{}).forEach(function(k){var p=currentUserVocabProgress[k];if(!p||!p.sig)return;var any=Object.values(p.meanings||{}).some(function(m){return m&&(m.status&&m.status!=="none"||(m.history||[]).length);});if(!any)return;rated++;var w=byNum[k];if(w&&(window.sameWordSignature||Object.is)(p.sig,window.buildWordSignature(w)))fit++;});suspectOtherBook=rated>=10&&fit<rated*0.3;}}catch(e){}
   window.applyUserProgressToVocabList();
+  if(suspectOtherBook)setTimeout(function(){window.__repairSharedBook(bookKey,"suspect").then(function(done){if(!done)return;var pendingOpen=window.__vocabSelectionRequest&&window.__vocabSelectionRequest.task;return Promise.resolve(pendingOpen).then(function(){if((currentTextbook||"default")===bookKey&&myId===uid)return window.selectVocabLibraryBook(bookKey);});}).catch(function(){});},0);
   if (typeof window.rebuildVocabStemIndex === "function") window.rebuildVocabStemIndex();
   userStats.vocab_reg = vocabList.length;
   window.updateFlashcardSourceSelectOptions();
