@@ -76,6 +76,7 @@ window.__gameSaveChecksum = window.__gameSaveChecksum || function(text){
 window.__applyManualVocabDraft = function(bookKey,draft){
   if(!draft||!Array.isArray(draft.master)||(!draft.master.length&&draft.emptyConfirmed!==true))return false;
   vocabList=(typeof window.migrateVocabData==='function')?window.migrateVocabData(draft.master.map(function(word){return Object.assign({},word);})):JSON.parse(JSON.stringify(draft.master));
+  window.markVocabListBook&&window.markVocabListBook(vocabList,bookKey||'default');
   if(draft.progress){
     currentUserVocabProgress=JSON.parse(JSON.stringify(draft.progress));
     if(typeof window.applyUserProgressToVocabList==='function')window.applyUserProgressToVocabList();
@@ -88,6 +89,8 @@ window.__captureManualVocabDraft = function() {
   try {
     var bookKey=(typeof currentTextbook!=='undefined'&&currentTextbook)?currentTextbook:'default';
     if(!currentTextbook&&vocabList.length===0)return;
+    // (10.331) The words in memory are another book's (a switch not finished, a restore): never saved under this one.
+    if(window.vocabListIsOtherBook&&window.vocabListIsOtherBook(bookKey))return;
     if(window.LearningData&&!window.LearningData.canSave(bookKey))return;
     if(window.LibraryState&&window.LibraryState.isDeleted('book',bookKey))return;
     if(window.VocabMaster&&!window.VocabMaster.canCapture(bookKey,vocabList))return;
@@ -1260,7 +1263,7 @@ function applySavedMemory(memory,id,savedAt) {
   try{if(memory.todayStudySeconds!=null)todayStudySeconds=memory.todayStudySeconds;}catch(e){}
   try{if(Array.isArray(memory.weeklyStudyMinutesLog))weeklyStudyMinutesLog=memory.weeklyStudyMinutesLog;}catch(e){}
   try{if(memory.lastAccessDateStr!=null)lastAccessDateStr=memory.lastAccessDateStr;}catch(e){}
-  try{if(Array.isArray(memory.vocabList))vocabList=memory.vocabList;}catch(e){}
+  try{if(Array.isArray(memory.vocabList)){vocabList=memory.vocabList;window.markVocabListBook&&window.markVocabListBook(vocabList,memory.vocabBookKey||memory.currentTextbook||'default');}}catch(e){}
   try{if(memory.wordMemory)wordMemory=memory.wordMemory;}catch(e){}
   try{if(Array.isArray(memory.textHistory))textHistory=memory.textHistory;}catch(e){}
   try{if(Array.isArray(memory.myBookshelf))myBookshelf=memory.myBookshelf;}catch(e){}
@@ -1707,6 +1710,9 @@ function liveMemory(memory,id){
   var words=json('wordMemory');if(words&&typeof words==='object')put('wordMemory',words);
   // (The reader's shelf, folders and history: applySavedMemory decides by their own owner marks.)
   put('currentTextbook',text('core_v4_current_textbook_id'));
+  // (10.331) The backup's word list belongs to the book open at that save. When this device has opened another book since,
+  // that list must not come back as the open book's words (the owner saw one book's words under another's name).
+  if(out.currentTextbook!==memory.currentTextbook){delete out.vocabList;}
   // Today's study time and the week (study-time.js rewrites these keys as it counts).
   var today=text('core_v4_study_today_secs');if(today!==undefined&&isFinite(parseInt(today,10)))put('todayStudySeconds',parseInt(today,10));
   var week=json('core_v4_study_weekly_log');if(Array.isArray(week))put('weeklyStudyMinutesLog',week);
@@ -1800,31 +1806,37 @@ function restorePendingSaveMemory(){
       if(typeof textbooksCacheMap!=='undefined')textbooksCacheMap[bookKey]=restoredMaster;
       localStorage.setItem('core_v4_cache_'+bookKey,JSON.stringify(restoredMaster));
       localStorage.setItem('core_v4_custom_words_'+pending.id+'_'+bookKey,JSON.stringify(restoredMaster));
-      vocabList=(typeof window.migrateVocabData==='function')?window.migrateVocabData(restoredMaster):restoredMaster;
+      // (10.331) Only the open book's list becomes the words in memory; another book's is kept in its own storage above.
+      if(bookKey===((typeof currentTextbook!=='undefined'&&currentTextbook)||'default')){vocabList=(typeof window.migrateVocabData==='function')?window.migrateVocabData(restoredMaster):restoredMaster;window.markVocabListBook&&window.markVocabListBook(vocabList,bookKey);}
     }
     // 保存時に確定した理解度を使う。起動途中で読み込まれた古い vocabList から
     // 再抽出すると巻き戻るため、vocabProgress がある場合は再抽出しない。
+    // (10.331) The save's progress belongs to its book (bookKey). It becomes the progress in memory only when that book is
+    // the open one; for another book it is kept in that book's own storage, and the open book's ○✕ are left alone.
+    var openBook=bookKey===((typeof currentTextbook!=='undefined'&&currentTextbook)||'default'),bookProgress=null;
     if(bookKey&&pending.data.vocabProgress&&typeof pending.data.vocabProgress==='object'){
       var pendingMs=window.__vocabSavedAtMs(pending.savedAt);
       var currentProgressKey=window.getVocabProgressStorageKey(bookKey);
       var currentLocalMs=parseInt(localStorage.getItem(currentProgressKey+'__ts')||'0')||0;
       if(currentLocalMs<=pendingMs){
-        currentUserVocabProgress=window.LearningData?window.LearningData.restore(bookKey,pending.data.vocabProgress):pending.data.vocabProgress;
+        bookProgress=window.LearningData?window.LearningData.restore(bookKey,pending.data.vocabProgress):pending.data.vocabProgress;
       }else{
-        try{currentUserVocabProgress=JSON.parse(localStorage.getItem(currentProgressKey)||'{}')||{};}catch(e){}
+        try{bookProgress=JSON.parse(localStorage.getItem(currentProgressKey)||'{}')||{};}catch(e){bookProgress={};}
       }
-      if(typeof window.applyUserProgressToVocabList==='function')window.applyUserProgressToVocabList();
-    }else if(bookKey&&typeof window.extractUserProgressFromVocabList==='function'){
+      if(openBook){currentUserVocabProgress=bookProgress;if(typeof window.applyUserProgressToVocabList==='function')window.applyUserProgressToVocabList();}
+    }else if(bookKey&&openBook&&typeof window.extractUserProgressFromVocabList==='function'){
       currentUserVocabProgress=window.extractUserProgressFromVocabList();
     }
-    if(bookKey&&typeof window.getVocabProgressStorageKey==='function'){
+    if(openBook)bookProgress=currentUserVocabProgress;
+    if(bookKey&&bookProgress&&typeof window.getVocabProgressStorageKey==='function'){
       var finalProgressKey=window.getVocabProgressStorageKey(bookKey);
       var existingMs=parseInt(localStorage.getItem(finalProgressKey+'__ts')||'0')||0;
       var restoredMs=window.__vocabSavedAtMs(pending.savedAt);
       // 古い統合セーブの日時で、新しい理解度の日時を戻さない。
       if(existingMs<=restoredMs){
-        if(window.LearningData)currentUserVocabProgress=window.LearningData.restore(bookKey,currentUserVocabProgress||{});
-        localStorage.setItem(finalProgressKey,JSON.stringify(currentUserVocabProgress||{}));
+        if(window.LearningData)bookProgress=window.LearningData.restore(bookKey,bookProgress||{});
+        if(openBook)currentUserVocabProgress=bookProgress;
+        localStorage.setItem(finalProgressKey,JSON.stringify(bookProgress||{}));
         if(restoredMs)localStorage.setItem(finalProgressKey+'__ts',String(restoredMs));
       }
     }

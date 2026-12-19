@@ -136,6 +136,10 @@ let myTarget = "未設定";
 let selectedTitle = "称号なし";
 let totalExp = 0;
 let vocabList = [];
+// (10.331) Whose words a word list is: the book is kept on the list itself (not enumerable, not saved). A list from a load
+// or a restore carries its book; the saves and the list view refuse a list of another book than the open one.
+window.markVocabListBook=function(list,book){try{if(Array.isArray(list))Object.defineProperty(list,'__vocabBook',{value:String(book||'default'),configurable:true,enumerable:false,writable:true});}catch(e){}return list;};
+window.vocabListIsOtherBook=function(book){try{var mark=typeof vocabList!=='undefined'&&vocabList&&vocabList.__vocabBook;return !!mark&&mark!==String(book||'default');}catch(e){return false;}};
 let vocabFilter = "all";
 let geminiApiKey = "";
 let currentTextbook = "";
@@ -1143,6 +1147,7 @@ window.extractUserProgressFromVocabList = function() {
 
 window.applyUserProgressToVocabList = function() {
   var progress = currentUserVocabProgress || {};
+  var listBook = vocabList && vocabList.__vocabBook;
   vocabList = vocabList.map(function(w) {
     w = window.migrateVocabData([w])[0];
     var key = String(w.num);
@@ -1166,6 +1171,7 @@ window.applyUserProgressToVocabList = function() {
     }
     return w;
   });
+  if (listBook) window.markVocabListBook&&window.markVocabListBook(vocabList, listBook); // (10.331) the list keeps whose words it is
   if (typeof window.rebuildVocabStemIndex === "function") window.rebuildVocabStemIndex();
   userStats.vocab_fixed = vocabList.filter(function(w) {
     return w.meanings && w.meanings.some(function(m) { return m.status === "ok"; });
@@ -1174,6 +1180,7 @@ window.applyUserProgressToVocabList = function() {
 window.saveVocabMasterToStorage = async function() {
   if (typeof window.rebuildVocabStemIndex === "function") window.rebuildVocabStemIndex();
   const bookKey = currentTextbook || "default";
+  if(window.vocabListIsOtherBook&&window.vocabListIsOtherBook(bookKey))return; // (10.331) another book's words are not saved under this one
   const uid = (typeof myId !== "undefined" && myId) ? myId : "GUEST-000";
   if(window.VocabMaster&&!window.VocabMaster.canCapture(bookKey,vocabList))return false;
   const masterWords = window.stripVocabProgressFromWords(vocabList);
@@ -1490,7 +1497,7 @@ window.loadCurrentTextbookData = async function(options) {
   }
   if(myId!==uid||(currentTextbook||"default")!==bookKey||window.__vocabMasterLoadSequence!==request)return;
   vocabList=loadedWords;
-  window.__vocabListBook=bookKey; // (10.323) whose words vocabList holds (vocab_ui.js renderVocabList)
+  window.markVocabListBook&&window.markVocabListBook(vocabList,bookKey); // (10.323/10.331) whose words this list is (vocab_ui.js renderVocabList, the saves)
   if(window.LearningData)currentUserVocabProgress=window.LearningData.restore(bookKey,currentUserVocabProgress);
   window.applyUserProgressToVocabList();
   if (typeof window.rebuildVocabStemIndex === "function") window.rebuildVocabStemIndex();
