@@ -336,6 +336,17 @@ while ((m = re.exec(cell))) { var w = m[1].trim(); if (w && !Object.prototype.ha
 });
 return out;
 }
+// (10.338) The column kept in view in a sheet's tables: sheet.pin (-1: none), the first one when not chosen.
+function pinColumnOf(sheet) { var n = Number(sheet && sheet.pin); return sheet && sheet.pin !== undefined && isFinite(n) ? n : 0; }
+// The names of the columns of a sheet's first table: its heading row, or 1列目, 2列目… when it has none.
+function tableHeads(text) {
+var lines = String(text || "").split(/\r?\n/), tbl = tableLines(lines);
+var li = tbl.indexOf(true);
+if (li < 0) return [];
+var cells = lines[li].split("｜");
+var head = !/「[^」]+」/.test(lines[li]);
+return cells.map(function (c, i) { c = c.trim(); return head && c ? c : (i + 1) + "列目"; });
+}
 function masksOf(text) {
 var out = [], re = /「([^」]+)」/g, m;
 while ((m = re.exec(String(text || "")))) { var w = m[1].trim(); if (w) out.push(w);}
@@ -1488,6 +1499,20 @@ btnRow.type = "button";
 btnRow.setAttribute("aria-pressed", sheet.reveal === "row" ? "true" : "false");
 btnRow.onclick = function () { if (sheet.reveal === "row") delete sheet.reveal; else sheet.reveal = "row"; persist(sheet); window.renderStudySheets(); };
 bar.append(btnRow);
+// (10.338) Which column stays in view when the table is scrolled sideways (or none).
+var heads = tableHeads(sheet.text), pinLabel = null;
+if (heads.length > 1) {
+pinLabel = el("label", "sheet-pin-pick");
+pinLabel.appendChild(document.createTextNode("固定する列 "));
+var pinSel = el("select");
+pinSel.setAttribute("aria-label", "固定する列");
+[["-1", "なし"]].concat(heads.map(function (h, i) { return [String(i), h]; })).forEach(function (pair) {
+var o = el("option", "", pair[1]); o.value = pair[0]; pinSel.appendChild(o);
+});
+pinSel.value = String(pinColumnOf(sheet));
+pinSel.onchange = function () { sheet.pin = Number(pinSel.value); persist(sheet); window.renderStudySheets(); };
+pinLabel.appendChild(pinSel);
+}
 }
 // A test stopped half way (10.253): 「続きから」 next to a new one.
 var saved = savedRun(sheet);
@@ -1540,6 +1565,7 @@ var occ = 0;
 var allLines = String(sheet.text).split(/\r?\n/);
 var inTable = tableLines(allLines);
 var rowMode = sheet.reveal === "row";
+var pinCol = pinColumnOf(sheet);
 var table = null, rowOcc = null;
 allLines.forEach(function (line, li) {
 var lineEl;
@@ -1551,10 +1577,12 @@ var isHead = !table.rows.length && !/「[^」]+」/.test(line) && inTable[li + 1
 if (isHead) tr.className = "sheet-table-head";
 table.appendChild(tr);
 rowOcc = [];
-line.split("｜").forEach(function (cell) {
+line.split("｜").forEach(function (cell, ci) {
 lineEl = el(isHead ? "th" : "td");
 // (10.336) A short cell (a year, a name, a heading) stays on one line; long ones wrap in a column of a readable width.
 lineEl.className = cell.replace(/[「」]/g, "").trim().length <= 8 ? "sheet-cell-short" : "sheet-cell-long";
+// (10.338) The pinned column (the player's choice; the first one unless chosen) stays in view when scrolled sideways.
+if (ci === pinCol) lineEl.classList.add("sheet-pin");
 fillLine(lineEl, cell);
 tr.appendChild(lineEl);
 });
@@ -1601,6 +1629,7 @@ lineEl.appendChild(mask);
 }
 addText(line.slice(last));
 }
+if (pinLabel) r.appendChild(pinLabel); // (above the table)
 r.appendChild(body);
 Array.prototype.forEach.call(body.querySelectorAll(".sheet-table-wrap"), function (w, i) { if (keepScroll[i]) w.scrollLeft = keepScroll[i]; });
 // 評価バー
