@@ -219,6 +219,235 @@
     tool(icon("list"), "箇条書き", () => run("insertUnorderedList"));
     tool(icon("table"), "表を入れる", (e, b) => tableMenu(b));
     tool(icon("book-open"), "単語帳にリンク", () => linkWord());
+    tool("計算", "表の計算", () => calcButton());
+
+    // ---- (10.339) 表の計算: a cell that starts with "=" shows its result (note-calc.js); tapped, it shows the formula
+    // again with a guide (the cell's address, the columns, what is being typed, quick commands). Only the formula is
+    // saved: the result and the marks on the cell are dropped by clean().
+    const calc = el("div", "note-calc-panel");
+    calc.hidden = true;
+    bar.appendChild(calc);
+    // (null: the day's seed, the same as a 暗記シート made from the note; 引き直す sets a new one)
+    let calcSeed = null,
+      calcOpen = false,
+      calcCell = null;
+    const NC = () => window.NoteCalc;
+    const QUICK = ["合計", "平均", "最大", "最小", "個数", "数える", "もし", "正答率", "順位", "棒"];
+    const findFunc = (name) => {
+      const up = String(name || "").toUpperCase();
+      return NC()?.FUNCS.find((f) => f.name === name || f.alias.some((a) => a.toUpperCase() === up)) || null;
+    };
+    const cellText = (td) => td.textContent.replace(/\u200b/g, "").trim();
+    function tableGrid(table) {
+      const trs = [...table.querySelectorAll("tr")];
+      return { trs, head: trs.filter((tr) => tr.parentNode.tagName === "THEAD").length, grid: trs.map((tr) => [...tr.children].map(cellText)) };
+    }
+    function recalc() {
+      if (!NC()) return;
+      box.querySelectorAll("table").forEach((table) => {
+        const { trs, head, grid } = tableGrid(table);
+        let res = null;
+        if (grid.some((row) => row.some(NC().isFormula))) {
+          try {
+            res = NC().evalGrid(grid, calcSeed == null ? { head } : { head, seed: calcSeed });
+          } catch (e) {
+            res = null;
+          }
+        }
+        trs.forEach((tr, ri) =>
+          [...tr.children].forEach((td, ci) => {
+            const x = res && res[ri] && res[ri][ci];
+            // (written only when changed: this runs on every keystroke)
+            const put = (name, value) => td.getAttribute(name) !== value && td.setAttribute(name, value);
+            if (x) {
+              if (!td.classList.contains("note-calc")) td.classList.add("note-calc");
+              if (td.classList.contains("note-calc-error") !== !!x.error) td.classList.toggle("note-calc-error", !!x.error);
+              // (a short answer — a number, a bar, ○ 達成 — stays on one line)
+              const short = [...x.text].length <= 12;
+              if (td.classList.contains("note-calc-short") !== short) td.classList.toggle("note-calc-short", short);
+              // (an empty answer keeps a space, so the cell can still be tapped)
+              put("data-result", x.text || "\u00a0");
+              put("data-error", x.error || "");
+            } else if (td.classList.contains("note-calc")) {
+              td.classList.remove("note-calc", "note-calc-error", "note-calc-edit", "note-calc-short");
+              td.removeAttribute("data-result");
+              td.removeAttribute("data-error");
+              if (!td.className) td.removeAttribute("class");
+            }
+          })
+        );
+      });
+      markEditing();
+    }
+    function caretCell() {
+      const sel = getSelection();
+      let n = sel.rangeCount && box.contains(sel.anchorNode) ? sel.anchorNode : null;
+      while (n && n !== box) {
+        if (n.nodeType === 1 && /^(TD|TH)$/.test(n.tagName)) return n;
+        n = n.parentNode;
+      }
+      return null;
+    }
+    // The cell with the caret shows its formula; the guide is open while it has one (or 計算 was pressed in it).
+    function markEditing() {
+      const cell = caretCell();
+      box.querySelectorAll(".note-calc-edit").forEach((td) => td !== cell && td.classList.remove("note-calc-edit"));
+      if (cell && cell.classList.contains("note-calc")) cell.classList.add("note-calc-edit");
+      if (!cell) return void (calc.hidden = true);
+      if (cell !== calcCell) calcOpen = false;
+      calcCell = cell;
+      const show = calcOpen || !!NC()?.startsWithEqual(cellText(cell));
+      calc.hidden = !show;
+      if (show) drawCalc();
+    }
+    // The cell's text replaced through the editor (so 元に戻す works, and a word being typed with the keyboard is not
+    // put in twice); the caret at its end.
+    function setCell(cell, text) {
+      if (!cell || !cell.isConnected) return toast("表のマスを選んでから押してください。", "error");
+      box.focus({ preventScroll: true });
+      const sel = getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      if (text) document.execCommand("insertText", false, text);
+      else document.execCommand("delete");
+      // (an editor that did not take it: set directly)
+      if (cellText(cell) !== text) {
+        cell.textContent = text;
+        const end = document.createRange();
+        end.selectNodeContents(cell);
+        end.collapse(false);
+        sel.removeAllRanges();
+        sel.addRange(end);
+      }
+      keep();
+      calcCell = cell;
+      calcOpen = true;
+      changed();
+    }
+    const calcBtn = (label, fn, cls, aria) => {
+      const b = el("button", "note-calc-chip" + (cls ? " " + cls : ""), label);
+      b.type = "button";
+      if (aria) b.setAttribute("aria-label", aria);
+      b.addEventListener("pointerdown", (e) => e.preventDefault());
+      b.addEventListener("mousedown", (e) => e.preventDefault());
+      b.onclick = fn;
+      return b;
+    };
+    // What is being typed: a command's name (its matches are offered), or inside a command's brackets (its help).
+    function typing(text) {
+      const body = String(text).replace(/^\s*[=＝]/, "");
+      const word = /([A-Za-z\u3040-\u30ff\u3400-\u9fff々]+)$/.exec(body);
+      const stack = [];
+      let m;
+      const re = /([A-Za-z\u3040-\u30ff\u3400-\u9fff々]*)\s*([(（])|([)）])/g;
+      while ((m = re.exec(body))) {
+        if (m[3]) stack.pop();
+        else stack.push(m[1]);
+      }
+      return { word: word ? word[1] : "", inside: stack.length ? findFunc(stack[stack.length - 1]) : null };
+    }
+    function drawCalc() {
+      const cell = calcCell;
+      if (!cell || !cell.isConnected || !NC()) return (calc.hidden = true);
+      const { trs, grid } = tableGrid(cell.closest("table"));
+      const r = trs.indexOf(cell.parentNode),
+        c = [...cell.parentNode.children].indexOf(cell),
+        text = cellText(cell),
+        formula = NC().isFormula(text),
+        typingFormula = NC().startsWithEqual(text);
+      calc.replaceChildren();
+      const top = el("div", "note-calc-top");
+      top.append(el("b", "", "このマス " + NC().address(r, c)));
+      if (formula) {
+        const err = cell.getAttribute("data-error");
+        top.append(el("span", err ? "note-calc-err" : "note-calc-res", err ? "⚠ " + err : "答え " + (cell.getAttribute("data-result") || "")));
+      } else top.append(el("span", "note-calc-hint", typingFormula ? "命令の名前を書くと、下に候補が出ます" : "「=」から書くと計算になります（例 =合計）"));
+      calc.append(top);
+      calc.append(el("div", "note-calc-cols", "列 " + (grid[0] || []).map((h, i) => NC().colName(i) + "=" + (h.replace(/^[=＝].*/, "式") || "（空）")).join("　")));
+      const t = typing(text);
+      const row = el("div", "note-calc-chips");
+      const matches = typingFormula && t.word ? NC().FUNCS.filter((f) => [f.name].concat(f.alias).some((n) => n.toUpperCase().startsWith(t.word.toUpperCase()) && n.toUpperCase() !== t.word.toUpperCase())).slice(0, 8) : [];
+      if (matches.length) {
+        // (a name being typed: tapped, it is completed with its bracket)
+        matches.forEach((f) => row.append(calcBtn(f.name, () => setCell(cell, text.slice(0, text.length - t.word.length) + f.name + (f.args ? "(" : "")), "", f.name + "を入れる")));
+      } else if (t.inside) {
+        calc.append(el("div", "note-calc-help", t.inside.name + "(" + t.inside.args + ") … " + t.inside.desc + "　例 " + t.inside.ex));
+        ["上", "左", "列"].forEach((w) => row.append(calcBtn(w, () => setCell(cell, text + w))));
+        (grid[0] || []).forEach((h) => h && !NC().isFormula(h) && row.append(calcBtn("[" + h + "]", () => setCell(cell, text + "[" + h + "]"))));
+        row.append(calcBtn(")", () => setCell(cell, text + ")"), "note-calc-chip-op"));
+      } else {
+        QUICK.map(findFunc).filter(Boolean).forEach((f) => row.append(calcBtn(f.name, () => setCell(cell, f.ex), "", f.name + "の式を入れる")));
+      }
+      calc.append(row);
+      const foot = el("div", "note-calc-chips");
+      foot.append(calcBtn("使い方とぜんぶの命令", () => guideDialog(), "note-calc-chip-more"));
+      if (/選ぶ|ランダム|PICK|RAND/i.test(text)) foot.append(calcBtn("引き直す", () => { calcSeed = String(Math.random()); recalc(); }));
+      if (typingFormula) foot.append(calcBtn("式を消す", () => setCell(cell, "")));
+      calc.append(foot);
+    }
+    function calcButton() {
+      keep();
+      const cell = currentCell();
+      if (!cell) return guideDialog();
+      calcCell = cell;
+      calcOpen = true;
+      calc.hidden = false;
+      drawCalc();
+    }
+    // A sample table with formulas, to see how it works.
+    const SAMPLE =
+      "<table><thead><tr><th>科目</th><th>点数</th><th>目標</th><th>グラフ</th><th>判定</th></tr></thead><tbody>" +
+      "<tr><td>英語</td><td>82</td><td>80</td><td>=棒([点数],100)</td><td>=もし([点数]>=[目標],\"○ 達成\",\"あと\"&[目標]-[点数])</td></tr>" +
+      "<tr><td>数学</td><td>64</td><td>75</td><td>=棒([点数],100)</td><td>=もし([点数]>=[目標],\"○ 達成\",\"あと\"&[目標]-[点数])</td></tr>" +
+      "<tr><td>国語</td><td>91</td><td>85</td><td>=棒([点数],100)</td><td>=もし([点数]>=[目標],\"○ 達成\",\"あと\"&[目標]-[点数])</td></tr>" +
+      "<tr><td>合計</td><td>=合計</td><td>=合計</td><td></td><td>=数える(上,\"○ 達成\")&\"科目 達成\"</td></tr>" +
+      "<tr><td>平均</td><td>=四捨五入(平均([点数]),1)</td><td></td><td></td><td>=偏差値(B2,B2:B4)</td></tr>" +
+      "</tbody></table><p><br></p>";
+    function guideDialog() {
+      const modal = window.openLibraryDialog(
+        "表の計算",
+        '<p class="library-editor-hint">表のマスに「=」から書くと、計算した答えが出ます。答えのマスをタップすると、式に戻って直せます。下の命令を押すと、選んでいたマスに入ります。</p><div class="note-calc-guide"></div><div class="library-editor-actions"><button type="button" data-library-close>閉じる</button><button type="button" class="library-editor-primary" data-note-calc-sample>見本の表を入れる</button></div>'
+      );
+      const g = modal.querySelector(".note-calc-guide");
+      g.append(el("h4", "", "どこの数を使うか"));
+      const places = el("dl", "note-calc-places");
+      NC().PLACES.forEach((p) => places.append(el("dt", "", p.word), el("dd", "", p.desc)));
+      g.append(places);
+      g.append(el("p", "note-calc-tip", "命令だけ（=合計）なら、上の数を使います。+ - × ÷ や >= もそのまま使えます。全角でも大丈夫です。"));
+      let group = "";
+      NC().FUNCS.forEach((f) => {
+        if (f.group !== group) g.append(el("h4", "", (group = f.group)));
+        const b = el("button", "note-calc-item");
+        b.type = "button";
+        b.setAttribute("data-calc-ex", f.ex);
+        b.append(el("b", "", f.name), el("span", "", f.desc), el("code", "", f.ex));
+        b.onclick = () => {
+          if (!calcCell || !calcCell.isConnected) return toast("先に表のマスを選んでから押してください。", "error");
+          window.closeLibraryDialog();
+          setCell(calcCell, f.ex);
+        };
+        g.append(b);
+      });
+      modal.querySelector("[data-note-calc-sample]").onclick = () => {
+        window.closeLibraryDialog();
+        if (savedRange && box.contains(savedRange.startContainer) && !currentCell()) restore();
+        else {
+          // (not inside a table: at the end of the note)
+          box.focus({ preventScroll: true });
+          const range = document.createRange();
+          range.selectNodeContents(box);
+          range.collapse(false);
+          getSelection().removeAllRanges();
+          getSelection().addRange(range);
+        }
+        document.execCommand("insertHTML", false, SAMPLE);
+        keep();
+        changed();
+        toast("見本の表を入れました。答えのマスをタップすると式が見られます。");
+      };
+    }
 
     function currentBlock() {
       const sel = getSelection();
@@ -385,6 +614,7 @@
       if (!box.isConnected) return document.removeEventListener("selectionchange", onSel);
       keep();
       showChip();
+      markEditing();
     });
     // A Markdown table (from an AI) or bold/heading lines become a table and formatting; other pasted HTML is cleaned.
     box.addEventListener("paste", (e) => {
@@ -401,6 +631,7 @@
       changed();
     });
     function changed() {
+      recalc();
       clearTimeout(saveTimer);
       status.textContent = "";
       saveTimer = setTimeout(flush, 600);
@@ -410,10 +641,7 @@
       saveTimer = 0;
       if (!box.isConnected && openId !== note.id) return;
       const html = box.innerHTML;
-      if (html.length > N().MAX_HTML) {
-        status.textContent = "ノートが長すぎます（" + N().MAX_HTML.toLocaleString() + "文字まで）。分けて保存してください。";
-        return;
-      }
+      // (measured as saved: the answers shown in 表の計算 are not saved, so they do not count)
       const cleanLen = N().clean(html).length;
       if (cleanLen > N().MAX_HTML) {
         status.textContent = "ノートが長すぎます（" + N().MAX_HTML.toLocaleString() + "文字まで）。分けて保存してください。";
@@ -429,6 +657,7 @@
     box.addEventListener("blur", () => saveTimer && flush());
     editor.flush = flush;
     r.append(bar, chip, box, status);
+    recalc();
   }
   function bookSheetDialog(note) {
     const books = (typeof textbooksPool !== "undefined" && Array.isArray(textbooksPool) ? textbooksPool : []).filter((b) => b && b.id && !window.LibraryState?.isDeleted?.("book", b.id));

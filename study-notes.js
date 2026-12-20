@@ -242,10 +242,27 @@
 
   // The rows of a table as cell texts ("|" and line breaks in a cell made plain), without empty rows and columns.
   // head: a heading row (th cells).
+  // (10.339) A formula cell (=合計…) gives its result.
   function tableRows(table, cellText) {
-    const rows = [...table.querySelectorAll("tr")].map((tr) => ({
+    const trs = [...table.querySelectorAll("tr")];
+    const calc = window.NoteCalc;
+    let results = null;
+    if (calc) {
+      const grid = trs.map((tr) => [...tr.children].map((td) => td.textContent.replace(/\u200b/g, "").trim()));
+      if (grid.some((row) => row.some(calc.isFormula))) {
+        try {
+          results = calc.evalGrid(grid, { head: trs.filter((tr) => tr.parentNode.tagName === "THEAD").length });
+        } catch (e) {
+          results = null;
+        }
+      }
+    }
+    const rows = trs.map((tr, ri) => ({
       head: tr.parentNode.tagName === "THEAD" || [...tr.children].every((td) => td.tagName === "TH"),
-      cells: [...tr.children].map((td) => cellText(td).replace(/\s*\n\s*/g, " ").replace(/｜/g, "/").trim()),
+      cells: [...tr.children].map((td, ci) => {
+        const x = results && results[ri] && results[ri][ci];
+        return (x && !x.error ? x.text : cellText(td)).replace(/\s*\n\s*/g, " ").replace(/｜/g, "/").trim();
+      }),
     })).filter((r) => r.cells.some(Boolean));
     const width = Math.max(0, ...rows.map((r) => r.cells.length));
     const cols = [...Array(width).keys()].filter((i) => rows.some((r) => r.cells[i]));
