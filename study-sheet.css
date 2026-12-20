@@ -156,7 +156,12 @@
 .sheet-table-wrap { -webkit-overflow-scrolling: touch; }
 .sheet-table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; font-size: 14px; line-height: 1.6; }
 .sheet-table td, .sheet-table th { border-right: 1px solid rgba(255,255,255,0.14); border-bottom: 1px solid rgba(255,255,255,0.14); padding: 6px 8px; vertical-align: middle; text-align: left; }
-.sheet-table tr > :first-child { border-left: 1px solid rgba(255,255,255,0.14); position: sticky; left: 0; z-index: 1; background: #121724; }
+.sheet-table tr > :first-child { border-left: 1px solid rgba(255,255,255,0.14); }
+/* (10.338) The pinned column (chosen in 固定する列) stays at the left edge while the table scrolls. */
+.sheet-table .sheet-pin { position: sticky; left: 0; z-index: 1; background: #121724; box-shadow: 1px 0 0 rgba(255,255,255,0.14), -1px 0 0 rgba(255,255,255,0.14); }
+.sheet-table th.sheet-pin { background: #1b2131; }
+.sheet-pin-pick { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 0 0 6px; font-size: 13px; opacity: .9; }
+.sheet-pin-pick select { font: inherit; color: inherit; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18); border-radius: 8px; padding: 6px 8px; max-width: 9em; }
 .sheet-table tr:first-child > * { border-top: 1px solid rgba(255,255,255,0.14); }
 .sheet-table th { background: #1b2131; font-weight: 700; font-size: 13px; white-space: nowrap; }
 .sheet-table .sheet-cell-short { white-space: nowrap; }

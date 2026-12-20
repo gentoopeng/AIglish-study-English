@@ -3,7 +3,7 @@
 // (10.335) A note's table made into a 暗記シート keeps its table shape: the cells are hidden in place. How to hide is
 // chosen: chosen columns (the first one shown by default), or row by row (the first column shown and the rest of a row
 // opened together, 行ごとにめくる, which can also be switched in the sheet). Hiding every column is refused. A test
-// from a table shows each row with its headings.
+// from a table shows each row with its headings. The column kept in view while scrolling sideways is chosen (10.338).
 const { chromium } = require("playwright"),
   assert = require("node:assert/strict");
 (async () => {
@@ -72,6 +72,20 @@ const { chromium } = require("playwright"),
     assert.equal(await sheetRoot.locator(".sheet-mask.open").count(), 2);
     assert.equal(await sheetRoot.locator(".sheet-table-wrap").evaluate((w) => w.scrollLeft), left);
     await page.setViewportSize({ width: 390, height: 844 });
+    // (10.338) The pinned column is chosen (the first one at first; another one, or none).
+    const pin = sheetRoot.getByLabel("固定する列");
+    assert.deepEqual(await pin.locator("option").allInnerTexts(), ["なし", "単語", "意味", "例文"]);
+    assert.equal(await pin.inputValue(), "0");
+    const pinned = () => sheetRoot.locator(".sheet-table tr").nth(1).locator("td").evaluateAll((tds) => tds.map((td) => getComputedStyle(td).position));
+    assert.deepEqual(await pinned(), ["sticky", "static", "static"]);
+    await pin.selectOption({ label: "意味" });
+    await page.waitForFunction(() => document.querySelector(".sheet-table tr:nth-child(2) td:nth-child(2)").classList.contains("sheet-pin"));
+    assert.deepEqual(await pinned(), ["static", "sticky", "static"]);
+    assert.equal(await sheetRoot.getByLabel("固定する列").inputValue(), "1");
+    assert.equal((await last()).pin, 1);
+    await sheetRoot.getByLabel("固定する列").selectOption({ label: "なし" });
+    await page.waitForFunction(() => !document.querySelector(".sheet-table .sheet-pin"));
+    assert.equal((await last()).pin, -1);
 
     // Rows: the first column shown, the rest of a row opened together.
     await openNote();
