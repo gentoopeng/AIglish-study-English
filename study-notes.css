@@ -31,3 +31,34 @@
 @media (max-width: 360px) { #readerSubTabBar .reader-subtab-btn svg { display: none; } }
 .note-tool { min-width: 34px; padding: 0 6px; }
 .note-toolbar { gap: 3px; }
+
+/* (10.339) 表の計算: a formula cell shows its result; the cell with the caret shows the formula. */
+.note-editor td.note-calc:not(.note-calc-edit), .note-editor th.note-calc:not(.note-calc-edit) { font-size: 0; }
+.note-editor td.note-calc:not(.note-calc-edit)::after, .note-editor th.note-calc:not(.note-calc-edit)::after { content: attr(data-result); font-size: 13px; font-weight: 700; color: #7dd3fc; white-space: pre-wrap; }
+.note-editor .note-calc-error:not(.note-calc-edit)::after { color: #fca5a5; }
+.note-editor .note-calc-edit { background: rgba(56,189,248,.1); box-shadow: inset 0 0 0 1px rgba(56,189,248,.55); }
+.note-calc-panel { flex-basis: 100%; display: grid; gap: 6px; margin-top: 4px; padding: 8px 4px 2px; border-top: 1px solid rgba(255,255,255,.12); font-size: 12px; color: #cbd5e1; }
+.note-calc-panel[hidden] { display: none; }
+.note-calc-top { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.note-calc-top b { color: #fff; font-size: 12.5px; }
+.note-calc-res { color: #7dd3fc; font-weight: 700; }
+.note-calc-err { color: #fca5a5; }
+.note-calc-hint { opacity: .8; }
+.note-calc-cols { opacity: .75; font-size: 11.5px; overflow-x: auto; white-space: nowrap; }
+.note-calc-help { padding: 6px 8px; border-radius: 8px; background: rgba(56,189,248,.1); color: #e0f2fe; line-height: 1.5; }
+.note-calc-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.note-calc-chip { padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); color: #e2e8f0; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.note-calc-chip-op { font-family: ui-monospace, Menlo, monospace; }
+.note-calc-chip-more { font-weight: 500; opacity: .85; }
+.note-calc-guide h4 { margin: 14px 0 6px; font-size: 13px; color: #fff; }
+.note-calc-places { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 0; font-size: 12.5px; }
+.note-calc-places dt { font-weight: 800; color: #7dd3fc; }
+.note-calc-places dd { margin: 0; opacity: .85; }
+.note-calc-tip { font-size: 12px; opacity: .8; margin: 8px 0 0; }
+.note-calc-item { display: grid; grid-template-columns: 5.5em 1fr; gap: 2px 8px; width: 100%; text-align: left; padding: 8px 10px; margin: 0 0 6px; border-radius: 10px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04); color: #e2e8f0; font-size: 12.5px; cursor: pointer; }
+.note-calc-item b { color: #fff; }
+.note-calc-item code { grid-column: 2; font-size: 12px; color: #7dd3fc; overflow-wrap: anywhere; }
+.note-editor td.note-calc.note-calc-short:not(.note-calc-edit)::after, .note-editor th.note-calc.note-calc-short:not(.note-calc-edit)::after { white-space: nowrap; letter-spacing: -.02em; }
+/* (a wide table scrolls inside the note, never the page) */
+.note-editor { overflow-x: auto; }
+.note-editor .note-calc-edit { min-width: 8em; }
