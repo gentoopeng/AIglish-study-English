@@ -303,6 +303,27 @@ return loadSheets().find(function (s) { return s.id === id;}) || null;
 function ownerName(item) { return (window.SelfIdentity && window.SelfIdentity.name(item.by, item.name)) || item.name || "名前なし"; }
 window.StudySheetsApi = { list: function () { return loadSheets(); }, reload: reloadSheets,
 battleQuestions: function (id) { return battleQuestions(sheetById(id)); },
+// (10.343) The sheets to choose from for a 単語バトル, by folder: one's own folders (未分類 last) and the folders one follows.
+// Each sheet: its id, title and number of hidden words; only sheets with a hidden word.
+battleSources: function () {
+var count = function (x) { var seen = {}; masksOf(x.text).forEach(function (w) { seen[w] = 1; }); return Object.keys(seen).length; };
+var item = function (x) { return { id: x.id, title: x.title || "無題のシート", count: count(x) }; };
+var own = loadSheets().filter(function (x) { return x && x.id && count(x); });
+var out = [];
+sheetFolders().forEach(function (name) {
+var list = own.filter(function (x) { return folderOf(x) === name; }).map(item);
+if (list.length) out.push({ key: "own:" + name, name: name, sheets: list });
+});
+var loose = own.filter(function (x) { return !folderOf(x) || sheetFolders().indexOf(folderOf(x)) < 0; }).map(item);
+if (loose.length) out.push({ key: "own:", name: "未分類", sheets: loose });
+var FF = window.StudySheetFollow;
+(FF ? FF.follows() : []).forEach(function (f) {
+var c = FF.cached(f.fid) || { sheets: [] };
+var list = (c.sheets || []).filter(function (x) { return x && x.id && count(x); }).map(item);
+if (list.length) out.push({ key: "follow:" + f.fid, name: c.title || "フォロー中のフォルダ", follow: true, sheets: list });
+});
+return out;
+},
 // (10.341) An answer in a 単語バトル on one's own sheet: like a battle on a word book, it only lowers a ⚪︎ (a wrong answer)
 // and 「わからない」 is ✕. Not one's sheet, or the word no longer in it: nothing.
 battleMark: function (id, word, right, skipped) {
@@ -319,7 +340,10 @@ create: function (title, text, opts) {
 var parsed = parseInput(String(text || ""));
 if (!parsed.text || !parsed.masks.length) return null;
 var fromBook = opts && typeof opts.book === "string" ? opts.book : "";
-var sheet = { id: "sheet_" + Date.now().toString(36), title: String(title || parsed.title || "無題のシート").slice(0, 80), text: parsed.text, choices: parsed.choices || {}, kinds: parsed.kinds || {}, createdAt: Date.now(), open: [], folder: "" };
+// (10.343: never the id of another sheet, even when two are made in the same millisecond)
+var newId = "sheet_" + Date.now().toString(36), n = 0;
+while (loadSheets().some(function (x) { return x.id === newId + (n ? "_" + n : ""); })) n++;
+var sheet = { id: newId + (n ? "_" + n : ""), title: String(title || parsed.title || "無題のシート").slice(0, 80), text: parsed.text, choices: parsed.choices || {}, kinds: parsed.kinds || {}, createdAt: Date.now(), open: [], folder: "" };
 if (fromBook) sheet.book = fromBook;
 if (opts && opts.reveal === "row") sheet.reveal = "row";
 loadSheets().push(sheet);

@@ -7639,3 +7639,33 @@ Tests:
   - 語の数と、選んだ数を出す。
 - casual-lobby・word-duel：一人のボタン名を「スタート」に変えた。
 - term-battle・layout-overflow・vocab-units-order・duel-never-stuck・duel-network・casino-duel：通る。
+
+## 10.343.00.00 — 単語バトルの暗記シートをフォルダごと・何枚でも
+
+What the owner asked:
+- 暗記シートを問題にするとき、10個までしか選べない。フォルダから選べるようにしてほしい（1枚ずつ選ぶのが面倒）。
+
+Cause:
+- 10.341 では暗記シート1枚が単語帳1冊と同じ扱いで、部屋の教材（room.books）に1枚ずつ入っていた。部屋の教材は10個までなので、シートも10枚までだった。
+
+Fix:
+- study-sheet.js：
+  - StudySheetsApi.battleSources() を追加。自分のフォルダ（未分類は最後）とフォローしているフォルダを返す。シートごとに id・題・隠した語の数を出す。
+  - create() の id は、同じミリ秒に作られた他のシートと重ならないようにした（テストで同時に作ったときに重なっていた）。
+- duel-lobby.js：
+  - 暗記シートのタブをフォルダの行で表示する。
+    - 行を押すと、中のシートをまとめて選ぶ／外す（☑・◩・☐）。
+    - ▾で中のシートを1枚ずつ選べる。
+    - 「すべて選ぶ」「選択を外す」も付けた。
+  - 選んだシートは全部まとめて1つの教材「sheets」として部屋に入れる。問題の ref は num に「<シートid>|<番号>」を持つ。シートは何枚でも選べ、単語帳は今まで通り10冊まで。
+  - 選んだシートは端末に覚える（aiglish_battle_sheets_<uid>）。次に開いたときも選ばれたまま。シートだけなら、単語帳を外して暗記シートのタブで開く。
+  - 番号の範囲は「単語帳1冊だけ（シートなし）」のときだけ出す。
+- word-duel.js：答えの記録は、ref.book が "sheets" なら num からシートを、"sheet:<id>"（10.341 の部屋）ならそこからシートを見つける。
+
+Tests:
+- sheet-battle.smoke.cjs：
+  - フォルダの枚数と語数、フォルダでまとめて選ぶ、▾で1枚外すと一部選択になる。
+  - 12枚のシートが1つの教材になり、12枚から出題される。
+  - すべて外す、次に開いたときに選ばれたままで暗記シートのタブが開く。
+  - ⚪︎→✕の記録。
+- バトル関連（casual-lobby・word-duel・term-battle・layout-overflow・duel-never-stuck・casino-duel）と、シート関連（note-book-sheet・note-table-sheet）、sheet-battle.test などのユニットテストが通る。

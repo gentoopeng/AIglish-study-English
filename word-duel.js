@@ -1460,9 +1460,11 @@
       window.StartupMonitor?.event?.("duel:answer");
       // (10.341) A question from a 暗記シート: its ⚪︎△✕ is the sheet's own (one's own sheet only); no word book record and no
       // points for the word (as in the sheet's own テスト).
-      if (String(q.ref?.book || "").startsWith("sheet:")) {
+      // (10.343: every sheet as one source "sheets", the sheet in num "<id>|<index>"; 10.341 rooms: "sheet:<id>")
+      if (q.ref?.book === "sheets" || String(q.ref?.book || "").startsWith("sheet:")) {
         try {
-          window.StudySheetsApi?.battleMark?.(q.ref.book.slice(6), q.meaning, right, skipped);
+          const sheetId = q.ref.book === "sheets" ? String(q.ref.num).slice(0, String(q.ref.num).lastIndexOf("|")) : q.ref.book.slice(6);
+          window.StudySheetsApi?.battleMark?.(sheetId, q.meaning, right, skipped);
         } catch (error) {
           console.warn("[duel] sheet mark", error);
         }

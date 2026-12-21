@@ -169,50 +169,125 @@ ${eventHtml()}
     // sort (人物 with 人物, a table's column with that column).
     // (10.342) Shown under their own tab (単語帳 / 暗記シート), with how many hidden words each has.
     picker.querySelectorAll("label").forEach((label) => (label.dataset.source = "book"));
-    const sheets = (window.StudySheetsApi?.list?.() || []).filter((sheet) => sheet && sheet.id && /「[^」]+」/.test(String(sheet.text || "")));
+    // (10.343) By folder: a folder's button chooses all its sheets at once (and its ▾ shows them, to choose one by one);
+    // the folders one follows too. Sheets do not count in the 10 単語帳: they all go in as one source. The sheets chosen
+    // last time are chosen again.
+    const folders = window.StudySheetsApi?.battleSources?.() || [];
     const note = document.createElement("p");
     note.className = "battle-sheet-note";
     note.dataset.source = "sheet";
-    note.textContent = sheets.length ? "隠した語が、その文の（　　）を埋める問題になります。選択肢は同じ種類の語から出ます。シートの文は部屋の全員に見えます。" : "暗記シートがありません。テキスト →「暗記シート」で作れます（隠した語が10個以上のシートで遊べます）。";
+    note.textContent = folders.length ? "隠した語が、その文の（　　）を埋める問題になります。選択肢は同じ種類の語から出ます。シートの文は部屋の全員に見えます。" : "暗記シートがありません。テキスト →「暗記シート」で作れます（隠した語が10個以上あれば遊べます）。";
     picker.append(note);
-    for (const sheet of sheets) {
-      const label = document.createElement("label"),
-        input = document.createElement("input"),
-        text = document.createElement("span"),
-        count = new Set((String(sheet.text).match(/「[^」]+」/g) || [])).size;
-      label.dataset.source = "sheet";
-      input.type = "checkbox";
-      input.value = "sheet:" + sheet.id;
-      text.textContent = sheet.title || "無題のシート";
-      const small = document.createElement("small");
-      small.textContent = count + "語";
-      text.append(small);
-      label.append(input, text);
-      picker.append(label);
+    if (folders.length) {
+      const all = document.createElement("div");
+      all.className = "battle-sheet-all";
+      all.dataset.source = "sheet";
+      const pickAll = document.createElement("button"),
+        clearAll = document.createElement("button");
+      pickAll.type = clearAll.type = "button";
+      pickAll.textContent = "すべて選ぶ";
+      clearAll.textContent = "選択を外す";
+      pickAll.onclick = () => { picker.querySelectorAll('.battle-folder-sheets input').forEach((i) => (i.checked = true)); picker.onchange?.(); };
+      clearAll.onclick = () => { picker.querySelectorAll('.battle-folder-sheets input').forEach((i) => (i.checked = false)); picker.onchange?.(); };
+      all.append(pickAll, clearAll);
+      picker.append(all);
     }
+    for (const folder of folders) {
+      const box = document.createElement("div"),
+        head = document.createElement("div"),
+        choose = document.createElement("button"),
+        open = document.createElement("button"),
+        list = document.createElement("div");
+      box.className = "battle-sheet-folder";
+      box.dataset.source = "sheet";
+      head.className = "battle-folder-head";
+      choose.type = open.type = "button";
+      choose.className = "battle-folder-choose";
+      choose.dataset.folder = folder.key;
+      const words = folder.sheets.reduce((n, x) => n + x.count, 0);
+      choose.innerHTML = '<i aria-hidden="true"></i><span></span>';
+      choose.querySelector("span").textContent = (folder.follow ? "📂 " : "📁 ") + folder.name;
+      const meta = document.createElement("small");
+      meta.textContent = folder.sheets.length + "枚・" + words + "語" + (folder.follow ? "・フォロー中" : "");
+      choose.querySelector("span").append(meta);
+      open.className = "battle-folder-open";
+      open.setAttribute("aria-expanded", "false");
+      open.setAttribute("aria-label", folder.name + "のシートを見る");
+      open.textContent = "▾";
+      list.className = "battle-folder-sheets";
+      list.hidden = true;
+      for (const sheet of folder.sheets) {
+        const label = document.createElement("label"),
+          input = document.createElement("input"),
+          text = document.createElement("span"),
+          small = document.createElement("small");
+        input.type = "checkbox";
+        input.value = "sheet:" + sheet.id;
+        text.textContent = sheet.title;
+        small.textContent = sheet.count + "語";
+        text.append(small);
+        label.append(input, text);
+        list.append(label);
+      }
+      const inputs = () => [...list.querySelectorAll("input")];
+      choose.onclick = () => {
+        const on = !inputs().every((i) => i.checked);
+        inputs().forEach((i) => (i.checked = on));
+        picker.onchange?.();
+      };
+      open.onclick = () => {
+        list.hidden = !list.hidden;
+        open.setAttribute("aria-expanded", String(!list.hidden));
+      };
+      head.append(choose, open);
+      box.append(head, list);
+      picker.append(box);
+    }
+    const lastKey = "aiglish_battle_sheets_" + ((typeof myId !== "undefined" && myId) || "GUEST-000");
+    try {
+      const last = JSON.parse(localStorage.getItem(lastKey) || "[]");
+      if (Array.isArray(last)) picker.querySelectorAll(".battle-folder-sheets input").forEach((i) => (i.checked = last.includes(i.value.slice(6))));
+    } catch {}
     let source = "book";
     const showSource = (next) => {
       source = next;
       screen.querySelectorAll("[data-source-tab]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.sourceTab === next)));
       picker.querySelectorAll("[data-source]").forEach((el) => (el.hidden = el.dataset.source !== next));
       screen.querySelector("[data-source-hint]").textContent = next === "sheet" ? "出題する暗記シートを選ぶ" : "出題する単語帳を選ぶ";
+      picker.onchange?.();
     };
     screen.querySelectorAll("[data-source-tab]").forEach((b) => (b.onclick = () => showSource(b.dataset.sourceTab)));
-    showSource("book");
+    // (last time 暗記シート only: they come back alone, on their tab)
+    const restored = picker.querySelectorAll(".battle-folder-sheets input:checked").length;
+    if (restored) picker.querySelectorAll('[data-source="book"] input').forEach((input) => (input.checked = false));
+    showSource(restored ? "sheet" : "book");
     screen.__showSource = showSource;
     function update() {
-      const count = picker.querySelectorAll("input:checked").length;
-      screen.querySelector("[data-book-count]").textContent = count ? "選択中 " + count + "（10まで）" : "10まで選べます";
-      for (const kind of ["book", "sheet"]) {
-        const n = picker.querySelectorAll('[data-source="' + kind + '"] input:checked').length;
-        screen.querySelector('[data-source-count="' + kind + '"]').textContent = n ? String(n) : "";
-      }
-      // (the number range and units are a word book's: not for a 暗記シート)
-      const onlySheet = count === 1 && String(picker.querySelector("input:checked")?.value || "").startsWith("sheet:");
-      screen.querySelector(".battle-range").hidden = count !== 1 || onlySheet;
+      const bookCount = picker.querySelectorAll('[data-source="book"] input:checked').length,
+        sheetCount = picker.querySelectorAll(".battle-folder-sheets input:checked").length,
+        count = bookCount + sheetCount;
+      screen.querySelector("[data-book-count]").textContent = source === "sheet"
+        ? sheetCount ? "選択中 " + sheetCount + "枚" : "何枚でも選べます"
+        : bookCount ? "選択中 " + bookCount + "冊（10冊まで）" : "10冊まで選べます";
+      screen.querySelector('[data-source-count="book"]').textContent = bookCount ? String(bookCount) : "";
+      screen.querySelector('[data-source-count="sheet"]').textContent = sheetCount ? String(sheetCount) : "";
+      // A folder's button: all chosen ☑, some ◩, none ☐.
+      picker.querySelectorAll(".battle-sheet-folder").forEach((box) => {
+        const all = [...box.querySelectorAll(".battle-folder-sheets input")], on = all.filter((i) => i.checked).length;
+        const state = on === 0 ? "none" : on === all.length ? "all" : "some";
+        const button = box.querySelector(".battle-folder-choose");
+        button.dataset.state = state;
+        button.setAttribute("aria-pressed", state === "all" ? "true" : state === "some" ? "mixed" : "false");
+      });
+      try {
+        localStorage.setItem(lastKey, JSON.stringify([...picker.querySelectorAll(".battle-folder-sheets input:checked")].map((i) => i.value.slice(6))));
+      } catch {}
+      // (the number range and units are a word book's: one word book alone, no 暗記シート)
+      const onlySheet = bookCount !== 1 || sheetCount > 0;
+      screen.querySelector(".battle-range").hidden = onlySheet;
       // One book: its units (from the local copy, no cloud read) can narrow the questions.
       const unitSelect = screen.querySelector("[data-range-unit]"),
-        chosen = count === 1 && !onlySheet ? picker.querySelector("input:checked")?.value : null;
+        chosen = !onlySheet ? picker.querySelector('[data-source="book"] input:checked')?.value : null;
       if (unitSelect && unitSelect.dataset.book !== String(chosen)) {
         unitSelect.dataset.book = String(chosen);
         let words = [];
@@ -234,7 +309,7 @@ ${eventHtml()}
         mode === "weak"
           ? "過去の×・△を優先し、○の単語も混ぜます。"
           : count > 1
-            ? "複数選択時は単語番号の指定はありません。"
+            ? "複数選んだときは単語番号の指定はありません。"
             : "異なる意味を持つ10語以上が必要です。";
     }
     picker.onchange = update;
@@ -390,23 +465,32 @@ ${eventHtml()}
     screen.querySelector(".battle-event-list").dispatchEvent(new Event("change"));
     const books = room.books || [room.book],
       picker = screen.querySelector(".battle-book-picker");
+    // (a rematch of a 暗記シート battle opens on the sheets, chosen as last time)
+    if (books.every((id) => id === "sheets" || String(id).startsWith("sheet:"))) {
+      picker.querySelectorAll('[data-source="book"] input').forEach((input) => (input.checked = false));
+      screen.__showSource?.("sheet");
+    }
     if (books.some((id) => picker.querySelector('input[value="' + CSS.escape(id) + '"]'))) {
       picker
         .querySelectorAll("input")
         .forEach((input) => (input.checked = books.includes(input.value)));
       picker.onchange?.();
-      // (a rematch of a 暗記シート battle opens on the sheets)
-      if (books.every((id) => String(id).startsWith("sheet:"))) screen.__showSource?.("sheet");
+
     }
   }
   async function words(screen, seed) {
     // A fixed word list (みんなの苦手) replaces the book choice.
     if (typeof screen.__presetWords === "function") return screen.__presetWords(seed);
-    const ids = [
+    const picked = [
       ...screen.querySelectorAll(".battle-book-picker input:checked"),
     ].map((el) => el.value);
-    if (!ids.length) throw Error("単語帳を選んでください。");
-    if (ids.length > 10) throw Error("一度に選べる単語帳は10冊までです。");
+    // (10.343) The 暗記シート chosen go in as one source, "sheets" (any number of them); the 単語帳 stay 10 at most.
+    const sheetIds = picked.filter((id) => id.startsWith("sheet:")).map((id) => id.slice(6)).filter((id) => id.length <= 70),
+      bookIds = picked.filter((id) => !id.startsWith("sheet:")),
+      ids = bookIds.concat(sheetIds.length ? ["sheets"] : []),
+      one = bookIds.length === 1 && !sheetIds.length;
+    if (!ids.length) throw Error("単語帳か暗記シートを選んでください。");
+    if (bookIds.length > 10) throw Error("一度に選べる単語帳は10冊までです。");
     const mode = screen.querySelector("[data-question-mode]").value,
       statuses = [
         ...screen.querySelectorAll(".battle-status-picker input:checked"),
@@ -415,31 +499,32 @@ ${eventHtml()}
       to = Number(screen.querySelector("[data-range-end]").value) || Infinity,
       unitField = screen.querySelector(".battle-unit"),
       unit =
-        ids.length === 1 && unitField && !unitField.hidden
+        one && unitField && !unitField.hidden
           ? screen.querySelector("[data-range-unit]").value
           : "";
-    if (ids.length === 1 && from > to && !ids[0].startsWith("sheet:"))
+    if (one && from > to)
       throw Error("単語番号の範囲を確認してください。");
     const sampler = m.poolSampler(seed, mode === "weak");
     for (const book of ids) {
       // (10.341) A 暗記シート: each hidden word is a 「」 question (kind blank) with its group; its record is the sheet's own.
-      if (book.startsWith("sheet:")) {
-        const id = book.slice(6),
-          questions = window.StudySheetsApi?.battleQuestions?.(id) || [];
-        if (!questions.length) throw Error("暗記シートに隠した語がありません。");
-        const sig = "sheet:" + questions.length + ":" + questions.map((q) => q.answer).join("|").length;
-        questions.forEach((q, index) => {
-          if (mode === "status" && !statuses.includes(q.status)) return;
-          sampler.add({
-            word: q.prompt,
-            meaning: q.answer,
-            kind: "blank",
-            group: q.group,
-            duelStatus: q.status,
-            duelHistory: q.status === "bad" ? ["bad"] : q.status === "so" ? ["so"] : [],
-            duelRef: { book, num: String(index), mid: "0", sig, count: 1 },
+      // Its ref: book "sheets", num "<sheet id>|<index>" (the sheet whose ⚪︎△✕ an answer records).
+      if (book === "sheets") {
+        for (const id of sheetIds) {
+          const questions = window.StudySheetsApi?.battleQuestions?.(id) || [];
+          const sig = "sheet:" + questions.length + ":" + questions.map((q) => q.answer).join("|").length;
+          questions.forEach((q, index) => {
+            if (mode === "status" && !statuses.includes(q.status)) return;
+            sampler.add({
+              word: q.prompt,
+              meaning: q.answer,
+              kind: "blank",
+              group: q.group,
+              duelStatus: q.status,
+              duelHistory: q.status === "bad" ? ["bad"] : q.status === "so" ? ["so"] : [],
+              duelRef: { book, num: id + "|" + index, mid: "0", sig, count: 1 },
+            });
           });
-        });
+        }
         continue;
       }
       let source = window.TextbookFiles
@@ -460,7 +545,7 @@ ${eventHtml()}
       const unitNums = unit && window.VocabOrder ? new Set((window.VocabOrder.findUnit(normalized, unit) || { nums: [] }).nums) : null;
       for (const word of normalized) {
         if (
-          ids.length === 1 &&
+          one &&
           ((window.VocabOrder ? window.VocabOrder.no(word) : Number(word.num)) < from ||
             (window.VocabOrder ? window.VocabOrder.no(word) : Number(word.num)) > to ||
             (unitNums && !unitNums.has(String(word.num))))
