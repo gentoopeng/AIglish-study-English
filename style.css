@@ -3768,3 +3768,9 @@ html body dialog .note-hide-modes label small{flex-basis:100%;text-align:left;}
 .battle-folder-sheets{padding:0 8px 8px 36px;}
 .battle-folder-sheets[hidden]{display:none!important;}
 .battle-book-picker .battle-folder-sheets label{background:transparent;padding:8px 6px;margin:0;border-top:1px solid #ffffff10;border-radius:0;box-shadow:none;}
+/* (10.344) A 暗記シート's question in a battle: its few choices as a list, as in the sheet's テスト */
+.word-duel-screen.is-playing .duel-options.is-few{display:flex;flex-direction:column;justify-content:flex-start;gap:8px;}
+.word-duel-screen.is-playing .duel-options.is-few button{flex:0 0 auto;min-height:54px;padding:10px 14px;font-size:16px;text-align:left;border-radius:14px;}
+.word-duel-screen.is-playing .duel-options.is-few .duel-pass{min-height:40px;text-align:center;margin-top:4px;}
+.battle-sheet-choices{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 8px;font-size:12px;color:#c4cede;}
+.battle-sheet-choices select{width:auto!important;min-width:90px;}

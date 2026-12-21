@@ -24,6 +24,11 @@
     const g = typeof word?.group === "string" ? word.group.trim().slice(0, 40) : "";
     return g;
   }
+  // (10.344) A question asked as in a 暗記シート's テスト: this many choices (2–6), and no 「選択肢の中にはない」.
+  function choicesOf(word) {
+    const n = Number(word?.choices);
+    return Number.isInteger(n) && n >= 2 && n <= 6 ? n : 0;
+  }
   function pool(words, seed = 0) {
     const seen = new Set(),
       prompts = new Set(),
@@ -42,12 +47,14 @@
       seen.add(key);
       prompts.add(prompt.toLowerCase());
       count++;
-      const group = groupOf(word);
+      const group = groupOf(word),
+        choices = choicesOf(word);
       const item = {
         prompt,
         meaning,
         ...(kind ? { kind } : {}),
         ...(group ? { group } : {}),
+        ...(choices ? { choices } : {}),
         ...(word.duelRef ? { ref: word.duelRef } : {}),
       };
       if (result.length < 120) result.push(item);
@@ -129,8 +136,10 @@
         options: [],
         correct: null,
       };
-    const position = answerPosition(seed, index),
-      absent = position === 9,
+    // (a 暗記シート's question: a few choices, the answer always among them)
+    const few = choicesOf(word),
+      position = few ? Math.floor(random() * few) : answerPosition(seed, index),
+      absent = !few && position === 9,
       others = [],
       taken = new Set([word.meaning]),
       // Distractors of the same kind first (headwords for headwords, terms for terms), then any.
@@ -146,16 +155,30 @@
             () => true,
           ]
         : [(item) => !item.group, () => true];
+    const want = few ? few - 1 : 9;
     for (const fits of passes)
-      for (let i = 0; i < choices.length && others.length < 9; i++) {
+      for (let i = 0; i < choices.length && others.length < want; i++) {
         const item = choices[(index * 9 + i) % choices.length];
         if (fits(item) && !taken.has(item.meaning)) {
           taken.add(item.meaning);
           others.push(item.meaning);
         }
       }
-    if (others.length < 9)
+    if (others.length < want)
       throw Error("異なる意味を持つ単語が10個以上必要です。");
+    if (few) {
+      const options = shuffle(others, random);
+      options.splice(position, 0, word.meaning);
+      return {
+        prompt: word.prompt,
+        meaning: word.meaning,
+        ...(word.kind ? { kind: word.kind } : {}),
+        ...(word.ref ? { ref: word.ref } : {}),
+        few: true,
+        options,
+        correct: position,
+      };
+    }
     const options = shuffle(absent ? others : others.slice(0, 8), random);
     if (!absent) options.splice(position, 0, word.meaning);
     return {
@@ -891,6 +914,7 @@
             meaning,
             ...(kind ? { kind } : {}),
             ...(groupOf(word) ? { group: groupOf(word) } : {}),
+            ...(choicesOf(word) ? { choices: choicesOf(word) } : {}),
             ...(word.duelRef ? { duelRef: word.duelRef } : {}),
           },
         });
@@ -942,6 +966,8 @@
   function versionFor(pool, rules) {
     // 12: questions with a group (10.341, 暗記シート). An app from before cannot play them the same way, so it does not
     // take such a room.
+    // 13: questions with their own number of choices (10.344, a 暗記シート asked as in its テスト).
+    if ((pool || []).some((word) => word.choices)) return 13;
     if ((pool || []).some((word) => word.group)) return 12;
     return (pool || []).some((word) => word.kind) ||
       (rules?.eventEvery !== undefined && rules.eventEvery !== 15)
@@ -952,7 +978,7 @@
     try {
       if (
         !(
-          [7, 8, 9, 10, 11, 12].includes(room?.version) &&
+          [7, 8, 9, 10, 11, 12, 13].includes(room?.version) &&
           (room.version < 8 ||
             (room.matchType === "casual" &&
               validRules(room.rules) &&
@@ -991,6 +1017,11 @@
               // Term questions exist from version 11 on; a year is 1–4 digits.
               (word.kind === undefined ||
                 (room.version >= 11 && kinds.includes(word.kind))) &&
+              (word.choices === undefined ||
+                (room.version >= 13 &&
+                  Number.isInteger(word.choices) &&
+                  word.choices >= 2 &&
+                  word.choices <= 6)) &&
               (word.group === undefined ||
                 (room.version >= 12 &&
                   typeof word.group === "string" &&

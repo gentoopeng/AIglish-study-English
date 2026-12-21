@@ -179,6 +179,24 @@ ${eventHtml()}
     note.textContent = folders.length ? "隠した語が、その文の（　　）を埋める問題になります。選択肢は同じ種類の語から出ます。シートの文は部屋の全員に見えます。" : "暗記シートがありません。テキスト →「暗記シート」で作れます（隠した語が10個以上あれば遊べます）。";
     picker.append(note);
     if (folders.length) {
+      // (10.344) Asked as in the sheet's テスト: this many choices (the テスト's own setting at first), no 「選択肢の中にはない」.
+      const few = document.createElement("label");
+      few.className = "battle-sheet-choices";
+      few.dataset.source = "sheet";
+      few.textContent = "選択肢の数";
+      const select = document.createElement("select");
+      select.setAttribute("aria-label", "暗記シートの選択肢の数");
+      select.dataset.sheetChoices = "";
+      let saved = 4;
+      try { saved = parseInt(localStorage.getItem("aiglish_sheet_quiz_count") || "4", 10); } catch {}
+      for (let n = 2; n <= 6; n++) select.append(new Option(n + "択", String(n), false, n === (saved >= 2 && saved <= 6 ? saved : 4)));
+      // (the number chosen is the sheet テスト's too, next time)
+      select.onchange = (event) => {
+        event.stopPropagation();
+        try { localStorage.setItem("aiglish_sheet_quiz_count", select.value); } catch {}
+      };
+      few.append(select);
+      picker.append(few);
       const all = document.createElement("div");
       all.className = "battle-sheet-all";
       all.dataset.source = "sheet";
@@ -508,7 +526,9 @@ ${eventHtml()}
     for (const book of ids) {
       // (10.341) A 暗記シート: each hidden word is a 「」 question (kind blank) with its group; its record is the sheet's own.
       // Its ref: book "sheets", num "<sheet id>|<index>" (the sheet whose ⚪︎△✕ an answer records).
+      // (10.344) choices: asked as in the sheet's テスト.
       if (book === "sheets") {
+        const few = Number(screen.querySelector("[data-sheet-choices]")?.value) || 4;
         for (const id of sheetIds) {
           const questions = window.StudySheetsApi?.battleQuestions?.(id) || [];
           const sig = "sheet:" + questions.length + ":" + questions.map((q) => q.answer).join("|").length;
@@ -519,6 +539,7 @@ ${eventHtml()}
               meaning: q.answer,
               kind: "blank",
               group: q.group,
+              choices: few >= 2 && few <= 6 ? few : 4,
               duelStatus: q.status,
               duelHistory: q.status === "bad" ? ["bad"] : q.status === "so" ? ["so"] : [],
               duelRef: { book, num: id + "|" + index, mid: "0", sig, count: 1 },
