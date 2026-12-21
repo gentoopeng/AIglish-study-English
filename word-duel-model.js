@@ -19,6 +19,11 @@
     const key = kind === "year" ? "year\n" + prompt : kind + "\n" + meaning;
     return { kind, meaning, prompt, key };
   }
+  // (10.341) The sort of answer (a 暗記シート's 人物 / 出来事 / a table's column…): wrong choices are of the same sort first.
+  function groupOf(word) {
+    const g = typeof word?.group === "string" ? word.group.trim().slice(0, 40) : "";
+    return g;
+  }
   function pool(words, seed = 0) {
     const seen = new Set(),
       prompts = new Set(),
@@ -37,10 +42,12 @@
       seen.add(key);
       prompts.add(prompt.toLowerCase());
       count++;
+      const group = groupOf(word);
       const item = {
         prompt,
         meaning,
         ...(kind ? { kind } : {}),
+        ...(group ? { group } : {}),
         ...(word.duelRef ? { ref: word.duelRef } : {}),
       };
       if (result.length < 120) result.push(item);
@@ -127,13 +134,18 @@
       others = [],
       taken = new Set([word.meaning]),
       // Distractors of the same kind first (headwords for headwords, terms for terms), then any.
+      // (a group only in rooms of version 12: in a pool without groups these passes take exactly what they did before.
+      // A sheet mixed with a word book: a word book's question takes its choices from the word book first, and the other
+      // way round, so a 人物 is never the odd one out among English meanings.)
+      sameGroup = (item) => (item.group || "") === (word.group || ""),
       passes = word.kind
         ? [
+            (item) => item.kind === word.kind && sameGroup(item),
             (item) => item.kind === word.kind,
             (item) => item.kind !== "year",
             () => true,
           ]
-        : [() => true];
+        : [(item) => !item.group, () => true];
     for (const fits of passes)
       for (let i = 0; i < choices.length && others.length < 9; i++) {
         const item = choices[(index * 9 + i) % choices.length];
@@ -878,6 +890,7 @@
             word: prompt,
             meaning,
             ...(kind ? { kind } : {}),
+            ...(groupOf(word) ? { group: groupOf(word) } : {}),
             ...(word.duelRef ? { duelRef: word.duelRef } : {}),
           },
         });
@@ -927,6 +940,9 @@
   // Rooms with term questions need version 11; others stay at 10 so older apps can still join.
   // Older apps would place events every 15 seconds, so another interval also needs version 11.
   function versionFor(pool, rules) {
+    // 12: questions with a group (10.341, 暗記シート). An app from before cannot play them the same way, so it does not
+    // take such a room.
+    if ((pool || []).some((word) => word.group)) return 12;
     return (pool || []).some((word) => word.kind) ||
       (rules?.eventEvery !== undefined && rules.eventEvery !== 15)
       ? 11
@@ -936,7 +952,7 @@
     try {
       if (
         !(
-          [7, 8, 9, 10, 11].includes(room?.version) &&
+          [7, 8, 9, 10, 11, 12].includes(room?.version) &&
           (room.version < 8 ||
             (room.matchType === "casual" &&
               validRules(room.rules) &&
@@ -975,6 +991,11 @@
               // Term questions exist from version 11 on; a year is 1–4 digits.
               (word.kind === undefined ||
                 (room.version >= 11 && kinds.includes(word.kind))) &&
+              (word.group === undefined ||
+                (room.version >= 12 &&
+                  typeof word.group === "string" &&
+                  word.group.length > 0 &&
+                  word.group.length <= 40)) &&
               (word.kind !== "year" || /^[0-9]{1,4}$/.test(word.meaning)) &&
               word.prompt.length <= (word.kind ? 400 : 160) &&
               (word.ref?.term === undefined ||

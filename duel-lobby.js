@@ -164,13 +164,37 @@ ${eventHtml()}
       label.append(input, text);
       picker.append(label);
     }
+    // (10.341) 暗記シート too: their hidden words are asked in the line they are in, and the wrong choices are of the same
+    // sort (人物 with 人物, a table's column with that column).
+    const sheets = (window.StudySheetsApi?.list?.() || []).filter((sheet) => sheet && sheet.id && /「[^」]+」/.test(String(sheet.text || "")));
+    if (sheets.length) {
+      const heading = document.createElement("div");
+      heading.className = "battle-sheet-heading";
+      heading.textContent = "暗記シート";
+      const note = document.createElement("small");
+      note.textContent = "シートの文は、部屋の全員に見えます";
+      heading.append(note);
+      picker.append(heading);
+      for (const sheet of sheets) {
+        const label = document.createElement("label"),
+          input = document.createElement("input"),
+          text = document.createElement("span");
+        input.type = "checkbox";
+        input.value = "sheet:" + sheet.id;
+        text.textContent = "📝 " + (sheet.title || "無題のシート");
+        label.append(input, text);
+        picker.append(label);
+      }
+    }
     function update() {
       const count = picker.querySelectorAll("input:checked").length;
       screen.querySelector("[data-book-count]").textContent = count + "/10冊";
-      screen.querySelector(".battle-range").hidden = count !== 1;
+      // (the number range and units are a word book's: not for a 暗記シート)
+      const onlySheet = count === 1 && String(picker.querySelector("input:checked")?.value || "").startsWith("sheet:");
+      screen.querySelector(".battle-range").hidden = count !== 1 || onlySheet;
       // One book: its units (from the local copy, no cloud read) can narrow the questions.
       const unitSelect = screen.querySelector("[data-range-unit]"),
-        chosen = count === 1 ? picker.querySelector("input:checked")?.value : null;
+        chosen = count === 1 && !onlySheet ? picker.querySelector("input:checked")?.value : null;
       if (unitSelect && unitSelect.dataset.book !== String(chosen)) {
         unitSelect.dataset.book = String(chosen);
         let words = [];
@@ -374,10 +398,30 @@ ${eventHtml()}
         ids.length === 1 && unitField && !unitField.hidden
           ? screen.querySelector("[data-range-unit]").value
           : "";
-    if (ids.length === 1 && from > to)
+    if (ids.length === 1 && from > to && !ids[0].startsWith("sheet:"))
       throw Error("単語番号の範囲を確認してください。");
     const sampler = m.poolSampler(seed, mode === "weak");
     for (const book of ids) {
+      // (10.341) A 暗記シート: each hidden word is a 「」 question (kind blank) with its group; its record is the sheet's own.
+      if (book.startsWith("sheet:")) {
+        const id = book.slice(6),
+          questions = window.StudySheetsApi?.battleQuestions?.(id) || [];
+        if (!questions.length) throw Error("暗記シートに隠した語がありません。");
+        const sig = "sheet:" + questions.length + ":" + questions.map((q) => q.answer).join("|").length;
+        questions.forEach((q, index) => {
+          if (mode === "status" && !statuses.includes(q.status)) return;
+          sampler.add({
+            word: q.prompt,
+            meaning: q.answer,
+            kind: "blank",
+            group: q.group,
+            duelStatus: q.status,
+            duelHistory: q.status === "bad" ? ["bad"] : q.status === "so" ? ["so"] : [],
+            duelRef: { book, num: String(index), mid: "0", sig, count: 1 },
+          });
+        });
+        continue;
+      }
       let source = window.TextbookFiles
         ? await window.TextbookFiles.getWords(book)
         : window.VocabMaster.resolve(book)?.master;

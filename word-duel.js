@@ -1456,7 +1456,15 @@
         );
       chosen.setAttribute("aria-pressed", "true");
       window.StartupMonitor?.event?.("duel:answer");
-      try {
+      // (10.341) A question from a 暗記シート: its ⚪︎△✕ is the sheet's own (one's own sheet only); no word book record and no
+      // points for the word (as in the sheet's own テスト).
+      if (String(q.ref?.book || "").startsWith("sheet:")) {
+        try {
+          window.StudySheetsApi?.battleMark?.(q.ref.book.slice(6), q.meaning, right, skipped);
+        } catch (error) {
+          console.warn("[duel] sheet mark", error);
+        }
+      } else try {
         // The meaning's rating before this answer can lower it: the line's other questions go by it.
         let inherited;
         if (q.ref.term && (!right || skipped))

@@ -302,6 +302,18 @@ return loadSheets().find(function (s) { return s.id === id;}) || null;
 // (10.261) The name shown with something shared: one's own is one's name now, not the one when it was shared.
 function ownerName(item) { return (window.SelfIdentity && window.SelfIdentity.name(item.by, item.name)) || item.name || "名前なし"; }
 window.StudySheetsApi = { list: function () { return loadSheets(); }, reload: reloadSheets,
+battleQuestions: function (id) { return battleQuestions(sheetById(id)); },
+// (10.341) An answer in a 単語バトル on one's own sheet: like a battle on a word book, it only lowers a ⚪︎ (a wrong answer)
+// and 「わからない」 is ✕. Not one's sheet, or the word no longer in it: nothing.
+battleMark: function (id, word, right, skipped) {
+var sheet = sheetById(id);
+if (!sheet || masksOf(sheet.text).indexOf(word) < 0) return false;
+if (skipped) setMark(sheet, word, "bad", true);
+else if (!right && markOf(sheet, word) === "ok") setMark(sheet, word, "bad", true);
+else return false;
+persist(sheet);
+return true;
+},
 // A new sheet from text (10.259: a note turned into a sheet); it is opened. Returns its id, or null.
 create: function (title, text, opts) {
 var parsed = parseInput(String(text || ""));
@@ -346,6 +358,33 @@ if (li < 0) return [];
 var cells = lines[li].split("｜");
 var head = !/「[^」]+」/.test(lines[li]);
 return cells.map(function (c, i) { c = c.trim(); return head && c ? c : (i + 1) + "列目"; });
+}
+function rowTextOf(lines, tbl, li) {
+var s0 = li; while (s0 > 0 && tbl[s0 - 1]) s0--;
+var head = s0 < li && !/「[^」]+」/.test(lines[s0]) ? lines[s0].split("｜") : null;
+return lines[li].split("｜").map(function (c, i) { c = c.trim(); return c && head && head[i] && head[i].trim() ? head[i].trim() + "：" + c : c; }).filter(Boolean).join(" ／ ");
+}
+// (10.341) A sheet's hidden words as 単語バトル questions: the line with the word blanked (as in its テスト), the word as
+// the answer, and a group so the wrong choices are words of the same sort (the same column of a table; else 人物 with
+// 人物, 出来事 with 出来事…; else English with English, numbers with numbers). status: the sheet's own ⚪︎△✕.
+function battleQuestions(sheet) {
+if (!sheet) return [];
+var lines = String(sheet.text).split(/\r?\n/), tbl = tableLines(lines), cols = maskColumns(sheet.text);
+var tags = sheet.kinds && typeof sheet.kinds === "object" ? sheet.kinds : {};
+var seen = {}, out = [];
+masksOf(sheet.text).forEach(function (w) {
+if (seen[w] || oddKey(w)) return;
+seen[w] = 1;
+var li = lines.findIndex(function (l) { return l.indexOf("「" + w + "」") >= 0; });
+if (li < 0) return;
+var line = tbl[li] ? rowTextOf(lines, tbl, li) : lines[li];
+var context = quizContext(line, w, li > 0 && !tbl[li] ? lines[li - 1] : "");
+if (!context || context.indexOf("（") < 0) return;
+var tag = Object.prototype.hasOwnProperty.call(tags, w) && typeof tags[w] === "string" ? tags[w] : "";
+var kind = cols[w] ? "col" + cols[w] : kindOf(w, line, tag) || (/^[A-Za-z]/.test(w) ? "en" : /^[0-9０-９]/.test(w) ? "num" : "ja");
+out.push({ prompt: context, answer: w, group: String(kind).slice(0, 40), status: markOf(sheet, w) });
+});
+return out;
 }
 function masksOf(text) {
 var out = [], re = /「([^」]+)」/g, m;
@@ -1925,11 +1964,7 @@ var asked = only && only.length ? words.filter(function (w) { return only.indexO
 var lines = String(sheet.text).split(/\r?\n/);
 // (10.335) A table row is asked with its headings (「単語：apple ／ 意味：＿＿」), and without the row above.
 var tbl = tableLines(lines);
-var rowText = function (li) {
-var s0 = li; while (s0 > 0 && tbl[s0 - 1]) s0--;
-var head = s0 < li && !/「[^」]+」/.test(lines[s0]) ? lines[s0].split("｜") : null;
-return lines[li].split("｜").map(function (c, i) { c = c.trim(); return c && head && head[i] && head[i].trim() ? head[i].trim() + "：" + c : c; }).filter(Boolean).join(" ／ ");
-};
+var rowText = function (li) { return rowTextOf(lines, tbl, li); };
 var questions = asked.map(function (w) {
 var li = lines.findIndex(function (l) { return l.indexOf("「" + w + "」") >= 0;});
 var line = li >= 0 ? (tbl[li] ? rowText(li) : lines[li]) : "";
