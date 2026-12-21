@@ -345,7 +345,7 @@
           { book, books, pool } = await words(seed);
         if (dialog !== screen || uid() !== account) return;
         if (new TextEncoder().encode(JSON.stringify(pool)).length > 320000)
-          throw Error("出題データが大きすぎます。別の単語帳を選んでください。");
+          throw Error("出題データが大きすぎます。選ぶ単語帳や暗記シートを減らしてください。");
         const code = await window.fbRunTransaction(window.db, async (tx) => {
           const groupRef = window.fbDoc(window.db, "studyGroups", groupId),
             gs = await tx.get(groupRef);
@@ -444,7 +444,7 @@
           screen = dialog,
           { book, books, pool } = await words(seed);
         if (new TextEncoder().encode(JSON.stringify(pool)).length > 320000)
-          throw Error("出題データが大きすぎます。別の単語帳を選んでください。");
+          throw Error("出題データが大きすぎます。選ぶ単語帳や暗記シートを減らしてください。");
         if (dialog !== screen || uid() !== account) return;
         let code;
         const room = {

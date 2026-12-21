@@ -29,6 +29,19 @@
     const n = Number(word?.choices);
     return Number.isInteger(n) && n >= 2 && n <= 6 ? n : 0;
   }
+  // (10.345) A 暗記シート question's own wrong choices, as its テスト makes them (the word's 【選択肢】, then the words most
+  // like it): asked first, before any other answer of the battle.
+  function altsOf(word) {
+    const meaning = String(word?.meanings?.[0]?.text || word?.meaning || "").trim();
+    if (!Array.isArray(word?.alts)) return null;
+    const out = [];
+    for (const alt of word.alts) {
+      const text = typeof alt === "string" ? alt.trim().slice(0, 240) : "";
+      if (text && text !== meaning && !out.includes(text)) out.push(text);
+      if (out.length === 5) break;
+    }
+    return out.length ? out : null;
+  }
   function pool(words, seed = 0) {
     const seen = new Set(),
       prompts = new Set(),
@@ -55,6 +68,7 @@
         ...(kind ? { kind } : {}),
         ...(group ? { group } : {}),
         ...(choices ? { choices } : {}),
+        ...(choices && altsOf(word) ? { alts: altsOf(word) } : {}),
         ...(word.duelRef ? { ref: word.duelRef } : {}),
       };
       if (result.length < 120) result.push(item);
@@ -156,6 +170,13 @@
           ]
         : [(item) => !item.group, () => true];
     const want = few ? few - 1 : 9;
+    // (its own wrong choices first, 10.345)
+    if (few && Array.isArray(word.alts))
+      for (const alt of word.alts)
+        if (others.length < want && typeof alt === "string" && !taken.has(alt)) {
+          taken.add(alt);
+          others.push(alt);
+        }
     for (const fits of passes)
       for (let i = 0; i < choices.length && others.length < want; i++) {
         const item = choices[(index * 9 + i) % choices.length];
@@ -915,6 +936,7 @@
             ...(kind ? { kind } : {}),
             ...(groupOf(word) ? { group: groupOf(word) } : {}),
             ...(choicesOf(word) ? { choices: choicesOf(word) } : {}),
+            ...(choicesOf(word) && altsOf(word) ? { alts: altsOf(word) } : {}),
             ...(word.duelRef ? { duelRef: word.duelRef } : {}),
           },
         });
@@ -967,6 +989,8 @@
     // 12: questions with a group (10.341, 暗記シート). An app from before cannot play them the same way, so it does not
     // take such a room.
     // 13: questions with their own number of choices (10.344, a 暗記シート asked as in its テスト).
+    // 14: questions with their own wrong choices (10.345).
+    if ((pool || []).some((word) => word.alts)) return 14;
     if ((pool || []).some((word) => word.choices)) return 13;
     if ((pool || []).some((word) => word.group)) return 12;
     return (pool || []).some((word) => word.kind) ||
@@ -978,7 +1002,7 @@
     try {
       if (
         !(
-          [7, 8, 9, 10, 11, 12, 13].includes(room?.version) &&
+          [7, 8, 9, 10, 11, 12, 13, 14].includes(room?.version) &&
           (room.version < 8 ||
             (room.matchType === "casual" &&
               validRules(room.rules) &&
@@ -1017,6 +1041,13 @@
               // Term questions exist from version 11 on; a year is 1–4 digits.
               (word.kind === undefined ||
                 (room.version >= 11 && kinds.includes(word.kind))) &&
+              (word.alts === undefined ||
+                (room.version >= 14 &&
+                  word.choices !== undefined &&
+                  Array.isArray(word.alts) &&
+                  word.alts.length >= 1 &&
+                  word.alts.length <= 5 &&
+                  word.alts.every((alt) => typeof alt === "string" && alt.length > 0 && alt.length <= 240 && alt !== word.meaning))) &&
               (word.choices === undefined ||
                 (room.version >= 13 &&
                   Number.isInteger(word.choices) &&

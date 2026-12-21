@@ -646,6 +646,22 @@ ${eventHtml()}
       }
     }
     const pool = sampler.result();
+    // (10.345) The questions from 暗記シート that are used get the wrong choices of the sheet's テスト (the word's 【選択肢】,
+    // then the words most like it), made here once, so every player is shown the same. The word book index is loaded
+    // once, and not waited for more than 3 seconds.
+    if (pool.some((w) => w.choices && w.ref?.book === "sheets") && window.StudySheetsApi?.battleAlts) {
+      const index = await window.StudySheetsApi.battleIndex?.().catch(() => null);
+      for (const w of pool) {
+        if (!w.choices || w.ref?.book !== "sheets") continue;
+        const id = String(w.ref.num).slice(0, String(w.ref.num).lastIndexOf("|"));
+        const alts = [];
+        for (const alt of window.StudySheetsApi.battleAlts(id, w.meaning, w.choices, index || null) || []) {
+          const text = String(alt).trim().slice(0, 240);
+          if (text && text !== w.meaning && !alts.includes(text)) alts.push(text);
+        }
+        if (alts.length) w.alts = alts.slice(0, 5);
+      }
+    }
     if (pool.length < 10 || new Set(pool.map((word) => word.meaning)).size < 10)
       throw Error("条件に合う異なる意味の単語を10個以上選んでください。");
     return { pool, book: ids[0], books: ids };
