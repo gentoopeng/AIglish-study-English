@@ -1,0 +1,103 @@
+// Requires Playwright, Chromium and a running local HTTP server.
+// Run: node tests/sheet-battle.smoke.cjs
+// (10.341) 単語バトル from a 暗記シート: the sheet is in the battle's list; each hidden word is asked in its line with a blank;
+// the wrong choices are words of the same sort (人物 for a 人物, 出来事 for a 出来事), not any word of the sheet. Such a room is
+// version 12 and only an app that knows groups accepts it. An answer records on one's own sheet only: a ⚪︎ word answered
+// wrong drops to ✕ (as on a word book), a right answer leaves it; no word book record, no error.
+const { chromium } = require("playwright"),
+  assert = require("node:assert/strict");
+(async () => {
+  const browser = await chromium.launch({ executablePath: require("fs").existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined, args: ["--no-sandbox"] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 393, height: 852 } }),
+      errors = [];
+    page.setDefaultTimeout(10000);
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.route("https://**/*", (r) => r.abort());
+    await page.addInitScript(() => {
+      localStorage.setItem("b3_tutorial_done", "1");
+      localStorage.setItem("aiglish_sound_settings", JSON.stringify({ enabled: false }));
+    });
+    await page.goto("http://127.0.0.1:8000");
+    await page.waitForFunction(() => window.BattleLobby && window.StudySheetsApi);
+    await page.getByRole("button", { name: "ゲストで試す" }).click();
+    await page.waitForFunction(() => window.__learningBootReady === true);
+    const people = ["源頼朝", "北条政子", "足利尊氏", "織田信長", "豊臣秀吉", "徳川家康", "平清盛", "藤原道長", "後醍醐天皇", "聖徳太子"],
+      events = ["承久の乱", "応仁の乱", "壬申の乱", "保元の乱", "平治の乱", "島原の乱", "本能寺の変", "桶狭間の戦い", "関ヶ原の戦い", "長篠の戦い"];
+    const id = await page.evaluate(([people, events]) => {
+      const text = people.map((p, i) => "「" + p + "」が「" + events[i] + "」にかかわった。").join("\n");
+      const id = window.StudySheetsApi.create("日本史の人と出来事", text);
+      // (源頼朝 and 承久の乱 were ⚪︎)
+      const all = JSON.parse(localStorage.getItem("aiglish_study_sheets_GUEST-000"));
+      const sheet = all.find((s) => s.id === id);
+      sheet.marks = { 源頼朝: { s: "ok", at: 1 }, 承久の乱: { s: "ok", at: 1 } };
+      localStorage.setItem("aiglish_study_sheets_GUEST-000", JSON.stringify(all));
+      window.StudySheetsApi.reload && window.StudySheetsApi.reload();
+      return id;
+    }, [people, events]);
+    const qs = await page.evaluate((id) => window.StudySheetsApi.battleQuestions(id), id);
+    assert.equal(qs.length, 20);
+    assert.deepEqual([...new Set(qs.map((q) => q.group))].sort(), ["event", "person"]);
+    assert.ok(qs.every((q) => q.prompt.includes("（　　）") && !q.prompt.includes(q.answer)), JSON.stringify(qs[0]));
+
+    await page.locator("#nav-community").click();
+    await page.locator("#communitySegments button", { hasText: "単語バトル" }).click();
+    await page.locator(".mode-casual").click();
+    await page.locator("[data-battle-route=solo]").click();
+    const sheetBox = page.locator(`.battle-book-picker input[value="sheet:${id}"]`);
+    await page.locator(".battle-sheet-heading", { hasText: "暗記シート" }).waitFor();
+    await sheetBox.check();
+    const others = page.locator(`.battle-book-picker input:checked:not([value="sheet:${id}"])`);
+    for (let i = await others.count(); i > 0; i--) await others.first().uncheck();
+    assert.equal(await page.locator(".battle-range").isHidden(), true, "no number range for a sheet");
+    const pool = await page.evaluate(() => BattleLobby.words(document.querySelector("#wordDuelScreen"), 9));
+    assert.equal(pool.pool.length, 20);
+    assert.ok(pool.pool.every((w) => w.kind === "blank" && (w.group === "person" || w.group === "event") && w.ref.book === "sheet:" + pool.pool[0].ref.book.slice(6)));
+    assert.equal(await page.evaluate((p) => WordDuelModel.versionFor(p), pool.pool), 12);
+    // A room with groups: valid at version 12, refused at 11 (an older app's checks).
+    const room = await page.evaluate((r) => {
+      const base = { version: 12, matchType: "casual", rules: WordDuelModel.defaultRules, books: r.books, book: r.book, missPenalty: 0, duration: 60000, capacity: 2, seed: 9, pool: r.pool, players: { a: { name: "a", score: 0, answers: [] } }, host: "a", status: "waiting" };
+      return [WordDuelModel.validRoom(base), WordDuelModel.validRoom({ ...base, version: 11 })];
+    }, pool);
+    assert.deepEqual(room, [true, false]);
+
+    await page.locator("[data-duel-solo]").click();
+    await page.locator(".duel-prompt").waitFor();
+    const byPrompt = new Map(qs.map((q) => [q.prompt, q]));
+    let checked = 0, droppedOk = false;
+    for (let n = 0; n < 30 && (checked < 6 || !droppedOk); n++) {
+      await page.waitForFunction(() => document.querySelector(".duel-options button:not(:disabled)"));
+      const prompt = (await page.locator(".duel-prompt").textContent()).trim(),
+        q = byPrompt.get(prompt);
+      assert.ok(q, prompt);
+      const choices = (await page.locator(".duel-options button").allTextContents()).slice(0, 9).map((t) => t.trim());
+      const same = q.group === "person" ? people : events;
+      assert.ok(choices.every((c) => same.includes(c)), q.answer + ": " + choices.join(","));
+      checked++;
+      const at = choices.indexOf(q.answer);
+      // 源頼朝 (⚪︎) is answered wrong once; the rest right.
+      const wrong = q.answer === "源頼朝" && !droppedOk;
+      const pick = wrong ? (at === 0 ? 1 : 0) : at < 0 ? 9 : at;
+      await page.locator(".duel-options button").nth(pick).click();
+      if (wrong) {
+        droppedOk = true;
+        await page.locator("[data-duel-next]").waitFor({ state: "visible" }).catch(() => {});
+        if (await page.locator("[data-duel-next]").isVisible()) { await page.waitForTimeout(3100); await page.locator("[data-duel-next]").click(); }
+      }
+      await page.waitForFunction((p) => document.querySelector(".duel-prompt").textContent.trim() !== p, prompt);
+    }
+    assert.ok(checked >= 6);
+    const marks = await page.evaluate((id) => JSON.parse(localStorage.getItem("aiglish_study_sheets_GUEST-000")).find((s) => s.id === id).marks, id);
+    assert.ok(droppedOk, "源頼朝 was asked");
+    assert.equal(marks["源頼朝"].s, "bad", "a ⚪︎ answered wrong drops to ✕");
+    assert.equal(marks["承久の乱"].s, "ok", "a right answer (or none) leaves ⚪︎");
+    assert.doesNotMatch(await page.locator(".duel-status").textContent().catch(() => ""), /保存を確認できません/);
+    assert.deepEqual(errors, []);
+    console.log("PASS: a 暗記シート in 単語バトル: blanks in its lines, same-sort choices, version 12, the sheet's own marks");
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
