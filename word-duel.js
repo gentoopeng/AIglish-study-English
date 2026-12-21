@@ -1249,6 +1249,7 @@
     dialog.querySelector(".duel-correction").hidden = true;
     host.replaceChildren();
     host.classList.toggle("is-typed", !!q.typed);
+    host.classList.toggle("is-few", !!q.few);
     if (q.typed) {
       // A year is typed: digits only, checked when 答える is pressed.
       const form = document.createElement("form"),
@@ -1284,11 +1285,12 @@
       input.focus({ preventScroll: true });
       return;
     }
+    // (10.344) A 暗記シート's question (is-few, set above): its few choices as a list, as in the sheet's テスト.
     q.options.forEach((text, index) => {
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = text;
-      button.className = index === 9 ? "duel-none" : "";
+      button.className = index === 9 && !q.few ? "duel-none" : "";
       button.onclick = () => answer(index);
       host.append(button);
     });
@@ -1350,11 +1352,12 @@
     if (scores) opponent(scores);
     const buttons = dialog.querySelectorAll(".duel-options button"),
       typedInput = dialog.querySelector(".duel-typed input"),
-      chosen = q.typed
-        ? skipped
-          ? dialog.querySelector(".duel-options .duel-pass")
-          : dialog.querySelector(".duel-typed button")
-        : buttons[choice];
+      // (10.344: わからない is found by itself: on a few-choice question it is not button 10)
+      chosen = skipped
+        ? dialog.querySelector(".duel-options .duel-pass")
+        : q.typed
+          ? dialog.querySelector(".duel-typed button")
+          : buttons[choice];
     // 10.266: everything below up to the next question (the combo, sounds, effects, the progress and points saved) is
     // only shown or kept on the side. An error in it must never stop the battle: the answer is already recorded, and the
     // step to the next question (or the 3 seconds after a miss) is set up after it whatever happens.

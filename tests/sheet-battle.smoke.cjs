@@ -2,7 +2,7 @@
 // Run: node tests/sheet-battle.smoke.cjs
 // (10.341) 単語バトル from a 暗記シート (10.343: chosen by folder, any number, remembered): the sheet is in the battle's list; each hidden word is asked in its line with a blank;
 // the wrong choices are words of the same sort (人物 for a 人物, 出来事 for a 出来事), not any word of the sheet. Such a room is
-// version 12 and only an app that knows groups accepts it. An answer records on one's own sheet only: a ⚪︎ word answered
+// version 13 (10.344: asked as in the sheet's テスト, 4 choices and no 「選択肢の中にはない」) and only an app that knows it accepts it. An answer records on one's own sheet only: a ⚪︎ word answered
 // wrong drops to ✕ (as on a word book), a right answer leaves it; no word book record, no error.
 const { chromium } = require("playwright"),
   assert = require("node:assert/strict");
@@ -77,11 +77,13 @@ const { chromium } = require("playwright"),
     const pool = await page.evaluate(() => BattleLobby.words(document.querySelector("#wordDuelScreen"), 9));
     assert.equal(pool.pool.length, 20);
     assert.ok(pool.pool.every((w) => w.kind === "blank" && (w.group === "person" || w.group === "event") && w.ref.book === "sheets" && w.ref.num.startsWith(id + "|")));
-    assert.equal(await page.evaluate((p) => WordDuelModel.versionFor(p), pool.pool), 12);
-    // A room with groups: valid at version 12, refused at 11 (an older app's checks).
+    // (10.344) Asked as in the sheet's テスト: 4 choices by default (the setting in the sheet tab), version 13.
+    assert.ok(pool.pool.every((w) => w.choices === 4));
+    assert.equal(await page.evaluate((p) => WordDuelModel.versionFor(p), pool.pool), 13);
+    // A room with groups and choices: valid at version 13, refused at 12 (an older app's checks).
     const room = await page.evaluate((r) => {
-      const base = { version: 12, matchType: "casual", rules: WordDuelModel.defaultRules, books: r.books, book: r.book, missPenalty: 0, duration: 60000, capacity: 2, seed: 9, pool: r.pool, players: { a: { name: "a", score: 0, answers: [] } }, host: "a", status: "waiting" };
-      return [WordDuelModel.validRoom(base), WordDuelModel.validRoom({ ...base, version: 11 })];
+      const base = { version: 13, matchType: "casual", rules: WordDuelModel.defaultRules, books: r.books, book: r.book, missPenalty: 0, duration: 60000, capacity: 2, seed: 9, pool: r.pool, players: { a: { name: "a", score: 0, answers: [] } }, host: "a", status: "waiting" };
+      return [WordDuelModel.validRoom(base), WordDuelModel.validRoom({ ...base, version: 12 })];
     }, pool);
     assert.deepEqual(room, [true, false]);
 
@@ -94,17 +96,30 @@ const { chromium } = require("playwright"),
     await page.locator("[data-duel-solo]").click();
     await page.locator(".duel-prompt").waitFor();
     const byPrompt = new Map(qs.map((q) => [q.prompt, q]));
-    let checked = 0, droppedOk = false;
-    for (let n = 0; n < 30 && (checked < 6 || !droppedOk); n++) {
+    let checked = 0, droppedOk = false, passed = false;
+    for (let n = 0; n < 40 && (checked < 6 || !droppedOk || !passed); n++) {
       await page.waitForFunction(() => document.querySelector(".duel-options button:not(:disabled)"));
       const prompt = (await page.locator(".duel-prompt").textContent()).trim(),
         q = byPrompt.get(prompt);
       assert.ok(q, prompt);
-      const choices = (await page.locator(".duel-options button").allTextContents()).slice(0, 9).map((t) => t.trim());
+      const choices = (await page.locator(".duel-options button:not(.duel-pass)").allTextContents()).map((t) => t.trim());
+      // 4 choices, the answer always among them, no 「選択肢の中にはない」
+      assert.equal(choices.length, 4, choices.join(","));
+      assert.ok(choices.includes(q.answer));
+      assert.equal(await page.locator(".duel-options.is-few").count(), 1);
       const same = q.group === "person" ? people : events;
       assert.ok(choices.every((c) => same.includes(c)), q.answer + ": " + choices.join(","));
       checked++;
       const at = choices.indexOf(q.answer);
+      // (10.344) わからない on a 4-choice question: recorded ✕ on the sheet (it used to stop half way).
+      if (q.answer === "北条政子" && !passed) {
+        passed = true;
+        await page.locator(".duel-options .duel-pass").click();
+        await page.locator("[data-duel-next]").waitFor({ state: "visible" }).catch(() => {});
+        if (await page.locator("[data-duel-next]").isVisible()) { await page.waitForTimeout(3100); await page.locator("[data-duel-next]").click(); }
+        await page.waitForFunction((p) => document.querySelector(".duel-prompt").textContent.trim() !== p, prompt);
+        continue;
+      }
       // 源頼朝 (⚪︎) is answered wrong once; the rest right.
       const wrong = q.answer === "源頼朝" && !droppedOk;
       const pick = wrong ? (at === 0 ? 1 : 0) : at < 0 ? 9 : at;
@@ -119,11 +134,13 @@ const { chromium } = require("playwright"),
     assert.ok(checked >= 6);
     const marks = await page.evaluate((id) => JSON.parse(localStorage.getItem("aiglish_study_sheets_GUEST-000")).find((s) => s.id === id).marks, id);
     assert.ok(droppedOk, "源頼朝 was asked");
+    assert.ok(passed, "北条政子 was asked");
+    assert.equal(marks["北条政子"].s, "bad", "わからない is ✕ on the sheet");
     assert.equal(marks["源頼朝"].s, "bad", "a ⚪︎ answered wrong drops to ✕");
     assert.equal(marks["承久の乱"].s, "ok", "a right answer (or none) leaves ⚪︎");
     assert.doesNotMatch(await page.locator(".duel-status").textContent().catch(() => ""), /保存を確認できません/);
     assert.deepEqual(errors, []);
-    console.log("PASS: a 暗記シート in 単語バトル: blanks in its lines, same-sort choices, version 12, the sheet's own marks");
+    console.log("PASS: a 暗記シート in 単語バトル: blanks in its lines, same-sort choices (4, as in its テスト), version 13, the sheet's own marks");
   } finally {
     await browser.close();
   }

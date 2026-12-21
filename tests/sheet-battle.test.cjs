@@ -37,3 +37,31 @@ test("rooms with groups are version 12; pools without groups choose exactly as b
   assert.equal(m.validRoom({ ...base, version: 11 }), false);
   assert.equal(m.validRoom({ ...base, pool: base.pool.map((w, i) => (i ? w : { ...w, group: "x".repeat(41) })) }), false);
 });
+
+test("(10.344) a sheet's questions as in its テスト: a few choices, the answer always among them, version 13", () => {
+  for (const n of [2, 4, 6]) {
+    const pool = m.pool(sheet.map((w) => ({ ...w, choices: n })), 9);
+    assert.ok(pool.every((w) => w.choices === n));
+    assert.equal(m.versionFor(pool), 13);
+    const positions = new Set();
+    for (let i = 0; i < 40; i++) {
+      const q = m.question(pool, 9, i);
+      assert.equal(q.options.length, n);
+      assert.ok(!q.options.includes("選択肢の中にはない"));
+      assert.equal(q.options[q.correct], q.meaning);
+      positions.add(q.correct);
+      const group = people.includes(q.meaning) ? people : events;
+      assert.ok(q.options.every((o) => group.includes(o)));
+      assert.equal(m.isRight(pool, 9, i, { choice: q.correct }), true);
+      assert.equal(m.isRight(pool, 9, i, { choice: (q.correct + 1) % n }), false);
+    }
+    assert.equal(positions.size, n, "the answer is in every place now and then");
+  }
+  const pool = m.pool(sheet.map((w) => ({ ...w, choices: 4 })), 1);
+  const base = { version: 13, matchType: "casual", rules: { ...m.defaultRules }, books: ["sheets"], book: "sheets", missPenalty: 0, duration: 60000, capacity: 2, seed: 1, pool: pool.map((w) => ({ ...w, ref: { ...w.ref, book: "sheets" } })), players: { a: { name: "a", score: 0, answers: [] } }, host: "a", status: "waiting" };
+  assert.equal(m.validRoom(base), true);
+  assert.equal(m.validRoom({ ...base, version: 12 }), false);
+  assert.equal(m.validRoom({ ...base, pool: base.pool.map((w, i) => (i ? w : { ...w, choices: 9 })) }), false);
+  // (a pool without choices is asked exactly as before: 9 + 「選択肢の中にはない」)
+  assert.equal(m.question(m.pool(sheet, 1), 1, 0).options.length, 10);
+});
