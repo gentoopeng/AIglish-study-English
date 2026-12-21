@@ -266,7 +266,7 @@ const { chromium, webkit } = require("playwright"),
     await a.getByLabel("制限時間の分").selectOption("2");
     assert.equal(await a.getByLabel("ミス時の減点").inputValue(), "100");
     await a.getByLabel("ミス時の減点").fill("0");
-    await a.getByRole("button", { name: "一人プレイ", exact: true }).click();
+    await a.getByRole("button", { name: "スタート", exact: true }).click();
     await a.locator(".duel-options button").first().waitFor();
     assert.equal(await a.locator(".duel-clock").textContent(), "120");
     assert.equal(await a.locator(".duel-player").count(), 1);

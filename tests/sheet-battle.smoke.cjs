@@ -45,8 +45,12 @@ const { chromium } = require("playwright"),
     await page.locator(".mode-casual").click();
     await page.locator("[data-battle-route=solo]").click();
     const sheetBox = page.locator(`.battle-book-picker input[value="sheet:${id}"]`);
-    await page.locator(".battle-sheet-heading", { hasText: "暗記シート" }).waitFor();
+    // (10.342) 暗記シート under their own tab, with the number of hidden words
+    assert.equal(await sheetBox.isVisible(), false);
+    await page.locator("[data-source-tab=sheet]").click();
+    assert.match(await page.locator(".battle-book-picker label", { hasText: "日本史の人と出来事" }).innerText(), /20語/);
     await sheetBox.check();
+    assert.equal(await page.locator('[data-source-count="sheet"]').textContent(), "1");
     const others = page.locator(`.battle-book-picker input:checked:not([value="sheet:${id}"])`);
     for (let i = await others.count(); i > 0; i--) await others.first().uncheck();
     assert.equal(await page.locator(".battle-range").isHidden(), true, "no number range for a sheet");

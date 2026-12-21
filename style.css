@@ -3725,5 +3725,28 @@ input[type="file"]::file-selector-button{margin-right:10px;padding:7px 12px;bord
 html body dialog .note-hide-modes label{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px;margin:0;text-align:left;}
 html body dialog .note-hide-modes input{width:auto;height:auto;min-height:0;margin:0;padding:0;flex:none;}
 html body dialog .note-hide-modes label small{flex-basis:100%;text-align:left;}
-/* (10.341) 暗記シート in the battle's book list */
-.battle-sheet-heading{font-size:12px;color:#d8c69e;padding:12px 0 2px;border-bottom:1px solid #ffffff12;display:flex;justify-content:space-between;gap:8px;}.battle-sheet-heading small{color:#9eacc1;font-size:11px;}
+/* (10.342) 単語バトル, refined: the card says it can be tapped; the three ways in sit at the top alike; the settings
+   name what they are for, show 単語帳 and 暗記シート under their own tabs, mark what is chosen and make the start button
+   the one to press. */
+.battle-mode-card>span.battle-mode-tags{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin-top:14px;font:inherit;letter-spacing:0;}
+.battle-mode-tags i{font:500 11px/1 system-ui,sans-serif;font-style:normal;padding:5px 10px;border-radius:999px;border:1px solid #d5bd8555;color:#e3cfa3;}
+.battle-mode-card>span.battle-mode-go{display:inline-block;margin-top:18px;padding:10px 26px;border-radius:999px;background:linear-gradient(180deg,#e7d3a6,#c9ac6c);color:#1b1407;font:800 14px/1 system-ui,sans-serif;letter-spacing:.1em;}
+.battle-entry-screen .duel-content{justify-content:flex-start;}
+.battle-entry{margin:10px auto 0;gap:12px;}
+.word-duel-screen .battle-entry>button{padding:18px 16px;gap:14px;}
+.battle-entry button>span:nth-child(2){font-size:18px;}
+.battle-join-card{margin:10px auto auto;}
+.is-configuring .duel-screen-badge{display:none;}
+.battle-source-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;border-radius:12px;background:#0d1626;border:1px solid #ffffff18;flex-shrink:0;}
+.word-duel-screen .battle-source-tabs button{border:0;background:transparent;padding:9px 4px;color:#b9c3d4;border-radius:9px;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px;}
+.word-duel-screen .battle-source-tabs button[aria-pressed=true]{background:#d5bd8526;color:#f0dfb6;box-shadow:inset 0 0 0 1px #d5bd8566;}
+.battle-source-tabs b{min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:999px;background:#d5bd85;color:#1b1407;font-size:11px;line-height:18px;}
+.battle-source-tabs b:empty{display:none;}
+.battle-book-picker [hidden]{display:none!important;}
+.battle-book-picker label{padding:10px 10px;border-radius:10px;border-bottom:0;margin-bottom:4px;background:#ffffff08;}
+.battle-book-picker label:has(input:checked){background:#d5bd851f;box-shadow:inset 0 0 0 1px #d5bd8566;}
+.battle-book-picker span small{display:block;font-size:11px;color:#9eacc1;margin-top:2px;}
+.battle-sheet-note{font-size:11px;line-height:1.6;color:#a8b4c6;margin:2px 2px 8px;}
+.word-duel-screen .battle-config-footer .duel-lobby-actions button:not([hidden]){background:linear-gradient(180deg,#e7d3a6,#c9ac6c);color:#1b1407;border:0;font-weight:800;font-size:15px;padding:14px;border-radius:14px;letter-spacing:.08em;}
+.battle-time-wheels{justify-content:center;padding:6px 12px;border:1px solid #ffffff1f;border-radius:14px;background:#0f1a2c;}
+.battle-capacity[hidden]{display:none!important;}

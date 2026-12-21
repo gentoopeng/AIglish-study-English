@@ -232,7 +232,7 @@ const { chromium, webkit } = require("playwright"),
       path: "/tmp/battle-rules-" + type.name() + ".png",
     });
     const penalty = Number(await page.getByLabel("ミス時の減点").inputValue());
-    await page.getByRole("button", { name: "一人プレイ", exact: true }).click();
+    await page.getByRole("button", { name: "スタート", exact: true }).click();
     await page.locator(".duel-options button").first().waitFor();
     assert.equal(await page.locator(".duel-clock").textContent(), "45");
     const prompt = await page.locator(".duel-prompt").textContent(),
