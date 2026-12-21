@@ -6,7 +6,8 @@
       m.eventCatalog.map((event) => [event.id, event.name]),
     );
   function entryHtml() {
-    return '<div class="battle-entry"><p>遊び方を選ぶ</p><button type="button" data-battle-route="create"><span class="battle-route-symbol">＋</span><span>部屋を作る<small>教材とルールを決める</small></span><span>›</span></button><button type="button" data-battle-route="join"><span class="battle-route-symbol">＃</span><span>部屋に入る<small>4桁の部屋番号で参加</small></span><span>›</span></button><button type="button" data-battle-route="solo" class="battle-solo-link">一人プレイ</button></div>';
+    // (10.342) Three ways in, all alike (一人で練習 was a small text link under the two cards).
+    return '<div class="battle-entry"><p>遊び方を選ぶ</p><button type="button" data-battle-route="create"><span class="battle-route-symbol">＋</span><span>部屋を作る<small>教材とルールを決めて、友だちと対戦</small></span><span>›</span></button><button type="button" data-battle-route="join"><span class="battle-route-symbol">＃</span><span>部屋に入る<small>4桁の部屋番号で参加</small></span><span>›</span></button><button type="button" data-battle-route="solo"><span class="battle-route-symbol">１</span><span>一人で練習<small>制限時間内に何問とれるか</small></span><span>›</span></button></div>';
   }
   function joinHtml() {
     return '<div class="battle-join-card"><p>部屋に入る</p><div class="duel-join"><label>部屋番号<input aria-label="部屋番号" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="0000"></label><button type="button" data-duel-join>参加</button></div><small>教材・ルールは部屋の設定が適用されます。</small></div>';
@@ -32,12 +33,12 @@
     const host = document.getElementById("view-battle");
     if (!host || host.childElementCount) return;
     host.innerHTML =
-      '<div class="battle-mode-grid"><button type="button" class="battle-mode-card mode-casual"><span>単語バトル<small>単語の意味を早く当てた人が勝ち。2〜4人か、一人で</small></span></button></div>';
+      '<div class="battle-mode-grid"><button type="button" class="battle-mode-card mode-casual"><span>単語バトル<small>単語の意味をすばやく当てる対戦です。2〜4人でも、一人でも遊べます。</small></span><span class="battle-mode-tags"><i>単語帳</i><i>暗記シート</i><i>イベント</i></span><span class="battle-mode-go">遊ぶ ›</span></button></div>';
     host.querySelector(".mode-casual").onclick = () => window.openWordDuel();
   }
   function html() {
     return `<nav class="battle-config-tabs" aria-label="バトル設定"><button type="button" data-config-tab="books" aria-pressed="true">教材</button><button type="button" data-config-tab="rules" aria-pressed="false">ルール</button><button type="button" data-config-tab="events" aria-pressed="false">イベント</button></nav>
-<section data-config-panel="books" class="battle-config-panel"><div class="battle-book-heading">出題する単語帳 <span data-book-count></span></div><div class="battle-book-picker"></div><div class="battle-range"><label>単語番号<input type="number" aria-label="最初の単語番号" data-range-start min="1" placeholder="最初"></label><span>—</span><label>まで<input type="number" aria-label="最後の単語番号" data-range-end min="1" placeholder="最後"></label><label class="battle-unit" hidden>単元<select aria-label="出題する単元" data-range-unit><option value="">すべて</option></select></label></div><label class="battle-field">出題内容<select data-question-mode aria-label="出題内容"><option value="random">全範囲ランダム</option><option value="status">理解度を選ぶ</option><option value="weak">苦手な傾向のある単語</option></select></label><div class="battle-status-picker" hidden>${[
+<section data-config-panel="books" class="battle-config-panel"><nav class="battle-source-tabs" aria-label="出題するもの"><button type="button" data-source-tab="book" aria-pressed="true">単語帳<b data-source-count="book"></b></button><button type="button" data-source-tab="sheet" aria-pressed="false">暗記シート<b data-source-count="sheet"></b></button></nav><div class="battle-book-heading"><span data-source-hint>出題する単語帳を選ぶ</span><span data-book-count></span></div><div class="battle-book-picker"></div><div class="battle-range"><label>単語番号<input type="number" aria-label="最初の単語番号" data-range-start min="1" placeholder="最初"></label><span>—</span><label>まで<input type="number" aria-label="最後の単語番号" data-range-end min="1" placeholder="最後"></label><label class="battle-unit" hidden>単元<select aria-label="出題する単元" data-range-unit><option value="">すべて</option></select></label></div><label class="battle-field">出題内容<select data-question-mode aria-label="出題内容"><option value="random">全範囲ランダム</option><option value="status">理解度を選ぶ</option><option value="weak">苦手な傾向のある単語</option></select></label><div class="battle-status-picker" hidden>${[
       ["ok", "○"],
       ["so", "△"],
       ["bad", "×"],
@@ -50,9 +51,9 @@
       .join(
         "",
       )}</div><p class="battle-config-hint" data-selection-hint>複数の単語帳をまとめて選べます。</p></section>
-<section data-config-panel="rules" class="battle-config-panel" hidden><div class="battle-time"><span>制限時間</span><div class="battle-time-wheels"><label><select aria-label="制限時間の分" data-time-minutes>${Array.from({ length: 11 }, (_, i) => `<option value="${i}" ${i === 1 ? "selected" : ""}>${String(i).padStart(2, "0")}</option>`).join("")}</select>分</label><b>:</b><label><select aria-label="制限時間の秒" data-time-seconds>${Array.from({ length: 12 }, (_, i) => `<option value="${i * 5}">${String(i * 5).padStart(2, "0")}</option>`).join("")}</select>秒</label></div></div><div class="battle-rule-grid"><label>正解の得点<input type="number" data-points aria-label="正解の得点" min="1" max="10000" step="1" value="100"></label><label>ミスの失点<input type="number" data-duel-penalty aria-label="ミス時の減点" min="0" max="1000" step="1" value="100"></label><label>コンボ倍率<input type="number" data-combo aria-label="コンボ倍率" min="1" max="3" step=".01" value="1.1"></label><label>回答数 × 点<input type="number" data-answer-bonus aria-label="問題数ボーナス" min="0" max="1000" step="1" value="10"></label></div><label class="battle-field">対戦人数<select data-duel-capacity aria-label="対戦人数"><option value="2">2人</option><option value="3">3人</option><option value="4">4人</option></select></label><p class="battle-config-hint">1.1倍：100 → 110 → 120点…<br>終了時に回答数×設定点を加算。ミス後は3秒休み。</p></section>
+<section data-config-panel="rules" class="battle-config-panel" hidden><div class="battle-time"><span>制限時間</span><div class="battle-time-wheels"><label><select aria-label="制限時間の分" data-time-minutes>${Array.from({ length: 11 }, (_, i) => `<option value="${i}" ${i === 1 ? "selected" : ""}>${String(i).padStart(2, "0")}</option>`).join("")}</select>分</label><b>:</b><label><select aria-label="制限時間の秒" data-time-seconds>${Array.from({ length: 12 }, (_, i) => `<option value="${i * 5}">${String(i * 5).padStart(2, "0")}</option>`).join("")}</select>秒</label></div></div><div class="battle-rule-grid"><label>正解の得点<input type="number" data-points aria-label="正解の得点" min="1" max="10000" step="1" value="100"></label><label>ミスの失点<input type="number" data-duel-penalty aria-label="ミス時の減点" min="0" max="1000" step="1" value="100"></label><label>コンボ倍率<input type="number" data-combo aria-label="コンボ倍率" min="1" max="3" step=".01" value="1.1"></label><label>回答数 × 点<input type="number" data-answer-bonus aria-label="問題数ボーナス" min="0" max="1000" step="1" value="10"></label></div><label class="battle-field battle-capacity">対戦人数<select data-duel-capacity aria-label="対戦人数"><option value="2">2人</option><option value="3">3人</option><option value="4">4人</option></select></label><p class="battle-config-hint">1.1倍：100 → 110 → 120点…<br>終了時に回答数×設定点を加算。ミス後は3秒休み。</p></section>
 ${eventHtml()}
-<footer class="battle-config-footer"><p class="duel-status" role="status"></p><div class="duel-lobby-actions"><button type="button" data-duel-solo>一人プレイ</button><button type="button" data-duel-create>部屋を作る</button></div></footer>`;
+<footer class="battle-config-footer"><p class="duel-status" role="status"></p><div class="duel-lobby-actions"><button type="button" data-duel-solo>スタート</button><button type="button" data-duel-create>部屋を作る</button></div></footer>`;
   }
   function timeWheel(select) {
     const wheel = document.createElement("div");
@@ -166,29 +167,46 @@ ${eventHtml()}
     }
     // (10.341) 暗記シート too: their hidden words are asked in the line they are in, and the wrong choices are of the same
     // sort (人物 with 人物, a table's column with that column).
+    // (10.342) Shown under their own tab (単語帳 / 暗記シート), with how many hidden words each has.
+    picker.querySelectorAll("label").forEach((label) => (label.dataset.source = "book"));
     const sheets = (window.StudySheetsApi?.list?.() || []).filter((sheet) => sheet && sheet.id && /「[^」]+」/.test(String(sheet.text || "")));
-    if (sheets.length) {
-      const heading = document.createElement("div");
-      heading.className = "battle-sheet-heading";
-      heading.textContent = "暗記シート";
-      const note = document.createElement("small");
-      note.textContent = "シートの文は、部屋の全員に見えます";
-      heading.append(note);
-      picker.append(heading);
-      for (const sheet of sheets) {
-        const label = document.createElement("label"),
-          input = document.createElement("input"),
-          text = document.createElement("span");
-        input.type = "checkbox";
-        input.value = "sheet:" + sheet.id;
-        text.textContent = "📝 " + (sheet.title || "無題のシート");
-        label.append(input, text);
-        picker.append(label);
-      }
+    const note = document.createElement("p");
+    note.className = "battle-sheet-note";
+    note.dataset.source = "sheet";
+    note.textContent = sheets.length ? "隠した語が、その文の（　　）を埋める問題になります。選択肢は同じ種類の語から出ます。シートの文は部屋の全員に見えます。" : "暗記シートがありません。テキスト →「暗記シート」で作れます（隠した語が10個以上のシートで遊べます）。";
+    picker.append(note);
+    for (const sheet of sheets) {
+      const label = document.createElement("label"),
+        input = document.createElement("input"),
+        text = document.createElement("span"),
+        count = new Set((String(sheet.text).match(/「[^」]+」/g) || [])).size;
+      label.dataset.source = "sheet";
+      input.type = "checkbox";
+      input.value = "sheet:" + sheet.id;
+      text.textContent = sheet.title || "無題のシート";
+      const small = document.createElement("small");
+      small.textContent = count + "語";
+      text.append(small);
+      label.append(input, text);
+      picker.append(label);
     }
+    let source = "book";
+    const showSource = (next) => {
+      source = next;
+      screen.querySelectorAll("[data-source-tab]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.sourceTab === next)));
+      picker.querySelectorAll("[data-source]").forEach((el) => (el.hidden = el.dataset.source !== next));
+      screen.querySelector("[data-source-hint]").textContent = next === "sheet" ? "出題する暗記シートを選ぶ" : "出題する単語帳を選ぶ";
+    };
+    screen.querySelectorAll("[data-source-tab]").forEach((b) => (b.onclick = () => showSource(b.dataset.sourceTab)));
+    showSource("book");
+    screen.__showSource = showSource;
     function update() {
       const count = picker.querySelectorAll("input:checked").length;
-      screen.querySelector("[data-book-count]").textContent = count + "/10冊";
+      screen.querySelector("[data-book-count]").textContent = count ? "選択中 " + count + "（10まで）" : "10まで選べます";
+      for (const kind of ["book", "sheet"]) {
+        const n = picker.querySelectorAll('[data-source="' + kind + '"] input:checked').length;
+        screen.querySelector('[data-source-count="' + kind + '"]').textContent = n ? String(n) : "";
+      }
       // (the number range and units are a word book's: not for a 暗記シート)
       const onlySheet = count === 1 && String(picker.querySelector("input:checked")?.value || "").startsWith("sheet:");
       screen.querySelector(".battle-range").hidden = count !== 1 || onlySheet;
@@ -377,6 +395,8 @@ ${eventHtml()}
         .querySelectorAll("input")
         .forEach((input) => (input.checked = books.includes(input.value)));
       picker.onchange?.();
+      // (a rematch of a 暗記シート battle opens on the sheets)
+      if (books.every((id) => String(id).startsWith("sheet:"))) screen.__showSource?.("sheet");
     }
   }
   async function words(screen, seed) {

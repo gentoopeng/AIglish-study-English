@@ -297,7 +297,7 @@
       window.openWordDuel(groupId);
     };
     if (intent === "menu") {
-      view("カジュアル", window.BattleLobby.entryHtml());
+      view("単語バトル", window.BattleLobby.entryHtml());
       dialog.classList.add("battle-entry-screen");
       dialog.querySelector(".duel-screen-badge").hidden = true;
       dialog.querySelectorAll("[data-battle-route]").forEach(
@@ -321,15 +321,17 @@
       wireJoin();
       return;
     }
-    view("カジュアル", window.BattleLobby.html());
+    // (10.342) The title says what this screen is for; one alone needs no number of players.
+    view(intent === "solo" ? "一人で練習" : "部屋を作る", window.BattleLobby.html());
     window.BattleLobby.init(dialog);
     dialog.querySelector("[data-duel-back]").onclick = goBack;
     dialog.querySelector("[data-duel-solo]").hidden = intent !== "solo";
     dialog.querySelector("[data-duel-create]").hidden = intent === "solo";
+    dialog.querySelector(".battle-capacity")?.toggleAttribute("hidden", intent === "solo");
     dialog.querySelector(".duel-content > .duel-status")?.remove();
     if (typeof groupId === "string") {
       dialog.querySelector("#duelScreenTitle").textContent =
-        "グループでカジュアル";
+        "グループで対戦";
 
       dialog.querySelector("[data-duel-solo]").hidden = true;
       const groupButton = dialog.querySelector("[data-duel-create]");
