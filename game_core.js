@@ -96,6 +96,20 @@
         var picked = selectedFlashcardUnitKeys().length;
         summary.textContent = !total ? '' : picked === 0 ? 'すべての単元を出題' : picked + 'つの単元を出題';
     }
+    // (10.340) The number range follows the ticked units: it covers them (none ticked: the whole book). A range kept
+    // from before (1〜650 of a book that has grown to 675) cut a unit to some of its words, or to none at all.
+    function syncFlashcardRangeToUnits() {
+        var startEl = document.getElementById('flashcardRangeStart'), endEl = document.getElementById('flashcardRangeEnd');
+        if (!startEl || !endEl) return;
+        var ticked = Array.from(document.querySelectorAll('#flashcardUnitList input[type="checkbox"]:checked'));
+        var lo = Number(startEl.dataset.bookLo), hi = Number(endEl.dataset.bookHi);
+        if (ticked.length) {
+            var froms = ticked.map(function(box) { return Number(box.dataset.from); }).filter(Number.isFinite);
+            var tos = ticked.map(function(box) { return Number(box.dataset.to); }).filter(Number.isFinite);
+            if (froms.length && tos.length) { lo = Math.min.apply(null, froms); hi = Math.max.apply(null, tos); }
+        }
+        if (Number.isFinite(lo) && Number.isFinite(hi)) { startEl.value = lo; endEl.value = hi; }
+    }
     window.resetFlashcardUnits = function() {
         document.querySelectorAll('#flashcardUnitList input[type="checkbox"]').forEach(function(box) { box.checked = false; });
         updateFlashcardUnitSummary();
@@ -138,7 +152,9 @@
                 var box = document.createElement('input');
                 box.type = 'checkbox';
                 box.value = unit.key;
-                box.onchange = updateFlashcardUnitSummary;
+                box.dataset.from = unit.from;
+                box.dataset.to = unit.to;
+                box.onchange = function() { updateFlashcardUnitSummary(); syncFlashcardRangeToUnits(); };
                 row.append(box, document.createTextNode(unit.name + '（#' + unit.from + '–' + unit.to + '・' + unit.count + '語）'));
                 unitList.append(row);
             });
@@ -148,6 +164,8 @@
         window.syncFlashcardKindField(bookId);
         document.getElementById('flashcardRangeStart').value = nums.length ? Math.min.apply(null, nums) : 1;
         document.getElementById('flashcardRangeEnd').value = nums.length ? Math.max.apply(null, nums) : 100;
+        document.getElementById('flashcardRangeStart').dataset.bookLo = document.getElementById('flashcardRangeStart').value;
+        document.getElementById('flashcardRangeEnd').dataset.bookHi = document.getElementById('flashcardRangeEnd').value;
         // (10.330) The settings of this book's last start come back: direction, ○△✕, units and range (the owner had to set
         // them again every time to do the same cards once more).
         restoreFlashcardSetup(bookId, nums);
@@ -161,7 +179,9 @@
     function flashcardSetupKey(bookId) { return 'aiglish_flash_setup_' + ((typeof myId !== 'undefined' && myId) || 'GUEST-000') + '_' + bookId; }
     function saveFlashcardSetup(bookId, start, end) {
         try {
-            localStorage.setItem(flashcardSetupKey(bookId), JSON.stringify({ dir: flashcardDirectionMode === 'ja2en' ? 'ja2en' : 'en2ja', statuses: Object.assign({}, flashcardSelectedStatuses), units: selectedFlashcardUnitKeys(), start: start, end: end, at: Date.now() }));
+            // full: the range was the whole book (10.340), so it is the whole book next time too, words added since included.
+            var lo = Number(document.getElementById('flashcardRangeStart').dataset.bookLo), hi = Number(document.getElementById('flashcardRangeEnd').dataset.bookHi);
+            localStorage.setItem(flashcardSetupKey(bookId), JSON.stringify({ dir: flashcardDirectionMode === 'ja2en' ? 'ja2en' : 'en2ja', statuses: Object.assign({}, flashcardSelectedStatuses), units: selectedFlashcardUnitKeys(), start: start, end: end, full: start === lo && end === hi, at: Date.now() }));
         } catch (e) {}
     }
     function restoreFlashcardSetup(bookId, nums) {
@@ -177,7 +197,11 @@
             document.querySelectorAll('#flashcardUnitList input[type="checkbox"]').forEach(function(box) { box.checked = saved.units.indexOf(box.value) >= 0; });
             updateFlashcardUnitSummary();
         }
-        // The range only when it is still inside the book (it may have changed since).
+        // The range: with units ticked, theirs; a whole-book range, the whole book as it is now; a range set by hand, when it
+        // is still inside the book. (A save from before 10.340 does not say whether it was the whole book, so its range is
+        // not brought back: a 1〜650 kept from a 650-word book hid every word added since.)
+        if (selectedFlashcardUnitKeys().length) { syncFlashcardRangeToUnits(); return; }
+        if (saved.full !== false) return;
         var lo = nums.length ? Math.min.apply(null, nums) : 1, hi = nums.length ? Math.max.apply(null, nums) : 100;
         var start = Number(saved.start), end = Number(saved.end);
         if (Number.isInteger(start) && Number.isInteger(end) && start >= lo && end <= hi && start <= end) {
