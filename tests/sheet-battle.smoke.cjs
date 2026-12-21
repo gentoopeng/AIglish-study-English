@@ -25,7 +25,8 @@ const { chromium } = require("playwright"),
     const people = ["源頼朝", "北条政子", "足利尊氏", "織田信長", "豊臣秀吉", "徳川家康", "平清盛", "藤原道長", "後醍醐天皇", "聖徳太子"],
       events = ["承久の乱", "応仁の乱", "壬申の乱", "保元の乱", "平治の乱", "島原の乱", "本能寺の変", "桶狭間の戦い", "関ヶ原の戦い", "長篠の戦い"];
     const id = await page.evaluate(([people, events]) => {
-      const text = people.map((p, i) => "「" + p + "」が「" + events[i] + "」にかかわった。").join("\n");
+      // (10.345) with 【選択肢】 for 源頼朝: the battle asks with these, as the sheet's テスト does
+      const text = people.map((p, i) => "「" + p + "」が「" + events[i] + "」にかかわった。").join("\n") + "\n【選択肢】\n源頼朝: 源義家 / 源義朝 / 源実朝";
       const id = window.StudySheetsApi.create("日本史の人と出来事", text);
       // (10.343) Twelve small sheets in the folder 小テスト (more than the 10 a battle takes of word books).
       const small = Array.from({ length: 12 }, (_, i) => window.StudySheetsApi.create("小テスト" + (i + 1), "「単語" + i + "」は" + (i + 1) + "番目に覚える語。"));
@@ -79,11 +80,14 @@ const { chromium } = require("playwright"),
     assert.ok(pool.pool.every((w) => w.kind === "blank" && (w.group === "person" || w.group === "event") && w.ref.book === "sheets" && w.ref.num.startsWith(id + "|")));
     // (10.344) Asked as in the sheet's テスト: 4 choices by default (the setting in the sheet tab), version 13.
     assert.ok(pool.pool.every((w) => w.choices === 4));
-    assert.equal(await page.evaluate((p) => WordDuelModel.versionFor(p), pool.pool), 13);
+    // (10.345) each question carries the wrong choices of the sheet's テスト: 源頼朝 its 【選択肢】
+    assert.ok(pool.pool.every((w) => Array.isArray(w.alts) && w.alts.length === 3 && !w.alts.includes(w.meaning)));
+    assert.deepEqual(new Set(pool.pool.find((w) => w.meaning === "源頼朝").alts), new Set(["源実朝", "源義朝", "源義家"]));
+    assert.equal(await page.evaluate((p) => WordDuelModel.versionFor(p), pool.pool), 14);
     // A room with groups and choices: valid at version 13, refused at 12 (an older app's checks).
     const room = await page.evaluate((r) => {
-      const base = { version: 13, matchType: "casual", rules: WordDuelModel.defaultRules, books: r.books, book: r.book, missPenalty: 0, duration: 60000, capacity: 2, seed: 9, pool: r.pool, players: { a: { name: "a", score: 0, answers: [] } }, host: "a", status: "waiting" };
-      return [WordDuelModel.validRoom(base), WordDuelModel.validRoom({ ...base, version: 12 })];
+      const base = { version: 14, matchType: "casual", rules: WordDuelModel.defaultRules, books: r.books, book: r.book, missPenalty: 0, duration: 60000, capacity: 2, seed: 9, pool: r.pool, players: { a: { name: "a", score: 0, answers: [] } }, host: "a", status: "waiting" };
+      return [WordDuelModel.validRoom(base), WordDuelModel.validRoom({ ...base, version: 13 })];
     }, pool);
     assert.deepEqual(room, [true, false]);
 
@@ -107,7 +111,7 @@ const { chromium } = require("playwright"),
       assert.equal(choices.length, 4, choices.join(","));
       assert.ok(choices.includes(q.answer));
       assert.equal(await page.locator(".duel-options.is-few").count(), 1);
-      const same = q.group === "person" ? people : events;
+      const same = q.answer === "源頼朝" ? ["源頼朝", "源義家", "源義朝", "源実朝"] : q.group === "person" ? people : events;
       assert.ok(choices.every((c) => same.includes(c)), q.answer + ": " + choices.join(","));
       checked++;
       const at = choices.indexOf(q.answer);
@@ -140,7 +144,7 @@ const { chromium } = require("playwright"),
     assert.equal(marks["承久の乱"].s, "ok", "a right answer (or none) leaves ⚪︎");
     assert.doesNotMatch(await page.locator(".duel-status").textContent().catch(() => ""), /保存を確認できません/);
     assert.deepEqual(errors, []);
-    console.log("PASS: a 暗記シート in 単語バトル: blanks in its lines, same-sort choices (4, as in its テスト), version 13, the sheet's own marks");
+    console.log("PASS: a 暗記シート in 単語バトル: blanks in its lines, same-sort choices (4, as in its テスト), its 【選択肢】, version 14, the sheet's own marks");
   } finally {
     await browser.close();
   }

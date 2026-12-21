@@ -303,6 +303,27 @@ return loadSheets().find(function (s) { return s.id === id;}) || null;
 function ownerName(item) { return (window.SelfIdentity && window.SelfIdentity.name(item.by, item.name)) || item.name || "名前なし"; }
 window.StudySheetsApi = { list: function () { return loadSheets(); }, reload: reloadSheets,
 battleQuestions: function (id) { return battleQuestions(sheetById(id)); },
+// (10.345) The wrong choices of the sheet's テスト for one asked word (made only for the questions a battle uses). index:
+// battleIndex()'s, loaded once per battle; null when it could not be.
+battleIndex: function () {
+var timer;
+return Promise.race([buildIndex(), new Promise(function (resolve) { timer = setTimeout(function () { resolve(null); }, 3000); })])
+.then(function (index) { clearTimeout(timer); return index || null; }, function () { clearTimeout(timer); return null; });
+},
+battleAlts: function (id, word, count, index) {
+var sheet = sheetById(id);
+if (!sheet || masksOf(sheet.text).indexOf(word) < 0) return [];
+var allWords = [], seen = {};
+masksOf(sheet.text).forEach(function (w) { if (!seen[w]) { seen[w] = 1; allWords.push(w); } });
+var keep = preferBook, out = [];
+preferBook = sheet.book || "";
+try {
+var entry = index ? lookupWord(index, word) : null;
+out = buildOptions(sheet, index || { byWord: new Map() }, word, entry, count, allWords).filter(function (o) { return o !== word; }).map(String).slice(0, 5);
+} catch (e) { out = []; }
+preferBook = keep;
+return out;
+},
 // (10.343) The sheets to choose from for a 単語バトル, by folder: one's own folders (未分類 last) and the folders one follows.
 // Each sheet: its id, title and number of hidden words; only sheets with a hidden word.
 battleSources: function () {

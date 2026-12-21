@@ -65,3 +65,22 @@ test("(10.344) a sheet's questions as in its テスト: a few choices, the answe
   // (a pool without choices is asked exactly as before: 9 + 「選択肢の中にはない」)
   assert.equal(m.question(m.pool(sheet, 1), 1, 0).options.length, 10);
 });
+
+test("(10.345) a question's own wrong choices come first; version 14", () => {
+  const withAlts = sheet.map((w, i) => ({ ...w, choices: 4, ...(i === 0 ? { alts: ["源義経", "源義朝", "源実朝", "源頼朝"] } : {}) }));
+  const pool = m.pool(withAlts, 2);
+  const first = pool.find((w) => w.meaning === "源頼朝");
+  assert.deepEqual(first.alts, ["源義経", "源義朝", "源実朝"], "its own answer is never one of them");
+  assert.equal(m.versionFor(pool), 14);
+  for (let i = 0; i < 60; i++) {
+    const q = m.question(pool, 2, i);
+    if (q.meaning === "源頼朝") assert.deepEqual(new Set(q.options), new Set(["源実朝", "源頼朝", "源義朝", "源義経"]));
+    else assert.equal(q.options.length, 4);
+  }
+  const base = { version: 14, matchType: "casual", rules: { ...m.defaultRules }, books: ["sheets"], book: "sheets", missPenalty: 0, duration: 60000, capacity: 2, seed: 1, pool: pool.map((w) => ({ ...w, ref: { ...w.ref, book: "sheets" } })), players: { a: { name: "a", score: 0, answers: [] } }, host: "a", status: "waiting" };
+  assert.equal(m.validRoom(base), true);
+  assert.equal(m.validRoom({ ...base, version: 13 }), false);
+  assert.equal(m.validRoom({ ...base, pool: base.pool.map((w) => (w.alts ? { ...w, alts: ["x".repeat(241)] } : w)) }), false);
+  // (alts only with a few choices: a 9-choice question takes none)
+  assert.equal(m.pool(sheet.map((w) => ({ ...w, alts: ["a"] })), 1).some((w) => w.alts), false);
+});
