@@ -3750,3 +3750,21 @@ html body dialog .note-hide-modes label small{flex-basis:100%;text-align:left;}
 .word-duel-screen .battle-config-footer .duel-lobby-actions button:not([hidden]){background:linear-gradient(180deg,#e7d3a6,#c9ac6c);color:#1b1407;border:0;font-weight:800;font-size:15px;padding:14px;border-radius:14px;letter-spacing:.08em;}
 .battle-time-wheels{justify-content:center;padding:6px 12px;border:1px solid #ffffff1f;border-radius:14px;background:#0f1a2c;}
 .battle-capacity[hidden]{display:none!important;}
+/* (10.343) 暗記シート by folder in the battle settings */
+.battle-sheet-all{display:flex;gap:6px;margin:0 0 8px;}
+.word-duel-screen .battle-sheet-all button{flex:1;padding:8px;border-radius:10px;border:1px solid #ffffff22;background:#ffffff0a;color:#dfe6f1;font-size:12px;}
+.battle-sheet-folder{margin-bottom:6px;border-radius:12px;background:#ffffff08;}
+.battle-folder-head{display:flex;align-items:stretch;}
+.word-duel-screen .battle-folder-choose{flex:1;display:flex;align-items:center;gap:10px;padding:11px 10px;border:0;border-radius:12px;background:transparent;color:#eef2f8;text-align:left;font-size:14px;min-width:0;}
+.battle-folder-choose span{min-width:0;overflow-wrap:anywhere;}
+.battle-folder-choose small{display:block;font-size:11px;color:#9eacc1;margin-top:2px;}
+.battle-folder-choose i{flex-shrink:0;width:18px;height:18px;box-sizing:border-box;border-radius:4px;border:2px solid #d5bd85aa;position:relative;}
+.battle-folder-choose[data-state=all] i{background:#d5bd85;border-color:#d5bd85;}
+.battle-folder-choose[data-state=all] i::after{content:"";position:absolute;left:4px;top:0;width:5px;height:10px;border:solid #1b1407;border-width:0 2px 2px 0;transform:rotate(45deg);}
+.battle-folder-choose[data-state=some] i::after{content:"";position:absolute;left:3px;right:3px;top:6px;height:2px;background:#d5bd85;}
+.battle-sheet-folder:has(.battle-folder-choose[data-state=all]),.battle-sheet-folder:has(.battle-folder-choose[data-state=some]){box-shadow:inset 0 0 0 1px #d5bd8566;background:#d5bd8514;}
+.word-duel-screen .battle-folder-open{width:44px;border:0;background:transparent;color:#b9c3d4;font-size:16px;}
+.battle-folder-open[aria-expanded=true]{transform:rotate(180deg);}
+.battle-folder-sheets{padding:0 8px 8px 36px;}
+.battle-folder-sheets[hidden]{display:none!important;}
+.battle-book-picker .battle-folder-sheets label{background:transparent;padding:8px 6px;margin:0;border-top:1px solid #ffffff10;border-radius:0;box-shadow:none;}

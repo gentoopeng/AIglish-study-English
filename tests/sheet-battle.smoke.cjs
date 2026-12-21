@@ -1,6 +1,6 @@
 // Requires Playwright, Chromium and a running local HTTP server.
 // Run: node tests/sheet-battle.smoke.cjs
-// (10.341) 単語バトル from a 暗記シート: the sheet is in the battle's list; each hidden word is asked in its line with a blank;
+// (10.341) 単語バトル from a 暗記シート (10.343: chosen by folder, any number, remembered): the sheet is in the battle's list; each hidden word is asked in its line with a blank;
 // the wrong choices are words of the same sort (人物 for a 人物, 出来事 for a 出来事), not any word of the sheet. Such a room is
 // version 12 and only an app that knows groups accepts it. An answer records on one's own sheet only: a ⚪︎ word answered
 // wrong drops to ✕ (as on a word book), a right answer leaves it; no word book record, no error.
@@ -27,10 +27,14 @@ const { chromium } = require("playwright"),
     const id = await page.evaluate(([people, events]) => {
       const text = people.map((p, i) => "「" + p + "」が「" + events[i] + "」にかかわった。").join("\n");
       const id = window.StudySheetsApi.create("日本史の人と出来事", text);
+      // (10.343) Twelve small sheets in the folder 小テスト (more than the 10 a battle takes of word books).
+      const small = Array.from({ length: 12 }, (_, i) => window.StudySheetsApi.create("小テスト" + (i + 1), "「単語" + i + "」は" + (i + 1) + "番目に覚える語。"));
       // (源頼朝 and 承久の乱 were ⚪︎)
       const all = JSON.parse(localStorage.getItem("aiglish_study_sheets_GUEST-000"));
       const sheet = all.find((s) => s.id === id);
       sheet.marks = { 源頼朝: { s: "ok", at: 1 }, 承久の乱: { s: "ok", at: 1 } };
+      sheet.folder = "日本史";
+      all.filter((s) => small.includes(s.id)).forEach((s) => (s.folder = "小テスト"));
       localStorage.setItem("aiglish_study_sheets_GUEST-000", JSON.stringify(all));
       window.StudySheetsApi.reload && window.StudySheetsApi.reload();
       return id;
@@ -45,18 +49,34 @@ const { chromium } = require("playwright"),
     await page.locator(".mode-casual").click();
     await page.locator("[data-battle-route=solo]").click();
     const sheetBox = page.locator(`.battle-book-picker input[value="sheet:${id}"]`);
-    // (10.342) 暗記シート under their own tab, with the number of hidden words
+    // (10.342) 暗記シート under their own tab; (10.343) by folder: a folder's button chooses all its sheets.
     assert.equal(await sheetBox.isVisible(), false);
     await page.locator("[data-source-tab=sheet]").click();
-    assert.match(await page.locator(".battle-book-picker label", { hasText: "日本史の人と出来事" }).innerText(), /20語/);
-    await sheetBox.check();
-    assert.equal(await page.locator('[data-source-count="sheet"]').textContent(), "1");
-    const others = page.locator(`.battle-book-picker input:checked:not([value="sheet:${id}"])`);
-    for (let i = await others.count(); i > 0; i--) await others.first().uncheck();
+    await page.evaluate(() => document.querySelectorAll('.battle-book-picker [data-source="book"] input').forEach((i) => { i.checked = false; i.dispatchEvent(new Event("change", { bubbles: true })); }));
+    const folder = (name) => page.locator(".battle-sheet-folder", { hasText: name });
+    assert.match(await folder("小テスト").locator(".battle-folder-choose").innerText(), /12枚・12語/);
+    assert.match(await folder("日本史").locator(".battle-folder-choose").innerText(), /1枚・20語/);
+    await folder("小テスト").locator(".battle-folder-choose").click();
+    assert.equal(await page.locator('[data-source-count="sheet"]').textContent(), "12");
+    assert.equal(await folder("小テスト").locator(".battle-folder-choose").getAttribute("data-state"), "all");
+    // ▾ shows its sheets, to take one out: the folder is then partly chosen.
+    await folder("小テスト").locator(".battle-folder-open").click();
+    await folder("小テスト").locator("label", { hasText: "小テスト12" }).locator("input").uncheck();
+    assert.equal(await folder("小テスト").locator(".battle-folder-choose").getAttribute("data-state"), "some");
+    await folder("小テスト").locator(".battle-folder-choose").click();
+    assert.equal(await page.locator('[data-source-count="sheet"]').textContent(), "12");
+    // More than 10 sheets make one source ("sheets"); a room of them is valid.
+    const many = await page.evaluate(() => BattleLobby.words(document.querySelector("#wordDuelScreen"), 4));
+    assert.deepEqual(many.books, ["sheets"]);
+    assert.equal(new Set(many.pool.map((w) => w.ref.num.split("|")[0])).size, 12);
+    await page.locator(".battle-sheet-all button", { hasText: "選択を外す" }).click();
+    assert.equal(await page.locator('[data-source-count="sheet"]').textContent(), "");
+    await folder("日本史").locator(".battle-folder-choose").click();
+    assert.equal(await sheetBox.isChecked(), true);
     assert.equal(await page.locator(".battle-range").isHidden(), true, "no number range for a sheet");
     const pool = await page.evaluate(() => BattleLobby.words(document.querySelector("#wordDuelScreen"), 9));
     assert.equal(pool.pool.length, 20);
-    assert.ok(pool.pool.every((w) => w.kind === "blank" && (w.group === "person" || w.group === "event") && w.ref.book === "sheet:" + pool.pool[0].ref.book.slice(6)));
+    assert.ok(pool.pool.every((w) => w.kind === "blank" && (w.group === "person" || w.group === "event") && w.ref.book === "sheets" && w.ref.num.startsWith(id + "|")));
     assert.equal(await page.evaluate((p) => WordDuelModel.versionFor(p), pool.pool), 12);
     // A room with groups: valid at version 12, refused at 11 (an older app's checks).
     const room = await page.evaluate((r) => {
@@ -65,6 +85,12 @@ const { chromium } = require("playwright"),
     }, pool);
     assert.deepEqual(room, [true, false]);
 
+    // The sheets chosen come back next time, alone and on their tab.
+    await page.getByRole("button", { name: "戻る", exact: true }).click();
+    await page.locator("[data-battle-route=solo]").click();
+    assert.equal(await page.locator("[data-source-tab=sheet]").getAttribute("aria-pressed"), "true");
+    assert.equal(await sheetBox.isChecked(), true);
+    assert.equal(await page.locator('.battle-book-picker [data-source="book"] input:checked').count(), 0);
     await page.locator("[data-duel-solo]").click();
     await page.locator(".duel-prompt").waitFor();
     const byPrompt = new Map(qs.map((q) => [q.prompt, q]));
