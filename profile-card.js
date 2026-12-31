@@ -106,6 +106,9 @@
     const badges = el("div", "pc-badges");
     for (const b of (d.badges || []).slice(0, 3)) badges.append(b);
     foot.append(tangonBox, bubble, badges);
+    // (10.346) the 書き初め, in January: one line under the name (the card keeps its height)
+    const kakizome = d.kakizome && root.NewYear ? root.NewYear.strip(d.kakizome) : null;
+    if (kakizome) who.append(kakizome);
     inner.append(head, stats, foot);
     card.append(inner);
     // He speaks for the first 5 seconds of each three-minute beat (the talking picture), except

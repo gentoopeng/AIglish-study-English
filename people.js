@@ -204,6 +204,7 @@
         name: doc.playerName || person.name,
         photo: doc.avatar || person.avatar || "",
         appearance: doc.profileCustomizationJson || null,
+        kakizome: window.NewYear?.goalOf?.(custom) || "",
         title: look?.title || null,
         bg: look?.bg || null,
         fx: look?.fx || null,

@@ -267,3 +267,17 @@ html.pwa-recovery-rendering .status-board, html.pwa-recovery-rendering .status-b
 .sb-study-title { display: flex; align-items: center; gap: 8px; }
 .sb-study-week { margin-left: auto; }
 .sb-study-week { font-size: 13px; font-weight: 700; color: var(--sb-text); letter-spacing: .02em; }
+
+/* (10.346) 新年イベント: the banner on the status tab (1/1–1/7) */
+.ny-banner{position:relative;margin:0 0 12px;padding:16px 16px 14px;border-radius:18px;overflow:hidden;color:#fff7e8;
+  background:radial-gradient(120% 90% at 100% 0%,rgba(255,214,120,.35),transparent 55%),linear-gradient(135deg,#7a1020 0%,#b3172b 55%,#7a1020 100%);
+  border:1px solid rgba(255,215,140,.55);box-shadow:0 10px 28px rgba(122,16,32,.35);}
+.ny-banner::after{content:"";position:absolute;right:-18px;bottom:-26px;width:120px;height:120px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,226,150,.28),transparent 70%);pointer-events:none;}
+.ny-text{display:grid;gap:2px;padding-right:28px;}
+.ny-kicker{font-size:11px;letter-spacing:.18em;color:#ffd98a;}
+.ny-title{font:800 22px/1.3 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;letter-spacing:.08em;}
+.ny-sub{font-size:12px;color:#ffe9c4;opacity:.9;}
+.ny-goal{margin:10px 0 0;font:700 15px/1.5 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;color:#fff;}
+.ny-write{margin-top:12px;padding:9px 18px;border-radius:999px;border:0;background:linear-gradient(180deg,#ffe3a0,#e2b45a);color:#5a0d16;font-weight:800;font-size:13px;cursor:pointer;}
+.ny-close{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(0,0,0,.18);color:#ffe9c4;font-size:16px;line-height:1;cursor:pointer;z-index:1;}
