@@ -190,6 +190,8 @@
       // (10.291) up to three medals (chosen in Settings, else the highest)
       badges: d.guest ? [] : safe(() => root.Badges.icons(root.Badges.shown(), { own: true }), []),
       tangon: d.profile?.tangon || "auto",
+      // (10.346) the 書き初め (January)
+      kakizome: safe(() => root.NewYear?.myGoal?.() || "", ""),
       online: !d.guest,
     };
   }
@@ -547,7 +549,9 @@
     // under the player card. Both are the same nodes each time, so they keep their state.
     const planner = root.Planner ? safe(() => root.Planner.card(), null) : null;
     const countdown = root.Planner?.countdown ? safe(() => root.Planner.countdown(), null) : null;
-    host.replaceChildren(...[head, hero(d), countdown, pointsCard(d), studyCard(d), masteryCard(d), planner].filter(Boolean));
+    // (10.346) 新年イベント: the banner (1/1–1/7) above the card
+    const newYear = root.NewYear ? safe(() => root.NewYear.banner(), null) : null;
+    host.replaceChildren(...[head, newYear, hero(d), countdown, pointsCard(d), studyCard(d), masteryCard(d), planner].filter(Boolean));
     host.style.minHeight = "";
     quiet = false;
     if (opts.quiet) return;
