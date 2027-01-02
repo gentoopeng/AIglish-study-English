@@ -37,12 +37,23 @@ const { chromium } = require("playwright"),
       });
       let settled;
       try { settled = await P.settle("roulette:test", 50); } catch (e) { settled = "error " + e.message; }
+      // (10.348) publishStats (すごろくビンゴ's totals) on a grown wallet: trimmed first too
+      const statWrites = [];
+      window.fbRunTransaction = async (db, fn) => fn({
+        get: async (ref) => ({ exists: () => ref.path.endsWith("learningPoints/main"), data: () => ({ balance: 1000, poker: big, casinoStats: {} }) }),
+        set: (ref, data, options) => statWrites.push({ path: ref.path, keys: Object.keys(data), poker: data.poker ? Object.keys(data.poker).length : null, options }),
+      });
+      const keepId = myId;
+      myId = "trim-user";
+      let published;
+      try { published = await P.publishStats({ plays: 3, bingos: 1, best: 2 }); } catch (e) { published = "error " + e.message; }
+      myId = keepId;
       window.fbRunTransaction = realRun; window.fbDoc = realDoc; window.db = realDb;
       return {
         trimmed: Object.keys(trimmed).length, newest: Object.keys(trimmed).includes("slot:4999"), oldest: Object.keys(trimmed).includes("slot:0"),
         withNew: [Object.keys(withNew).length, withNew["new:1"]],
         small: small.list, grown: grown.list,
-        writes, settled,
+        writes, settled, statWrites: statWrites.filter((w) => w.path.endsWith("learningPoints/main")), published,
       };
     });
     assert.equal(out.trimmed, 1000);
@@ -58,6 +69,12 @@ const { chromium } = require("playwright"),
     assert.equal(wallet[0].hasNew, true);
     assert.deepEqual(wallet[1].options, { merge: true });
     assert.ok(!wallet[1].keys.includes("poker") && wallet[1].keys.includes("balance"));
+    // (10.348) publishStats: the settled keys trimmed first, then the totals merged
+    if (out.statWrites.length) {
+      assert.deepEqual(out.statWrites[0].options, { mergeFields: ["poker"] }, JSON.stringify(out.statWrites));
+      assert.equal(out.statWrites[0].poker, 1000);
+      assert.deepEqual(out.statWrites[1].options, { merge: true });
+    } else assert.fail("publishStats wrote nothing: " + JSON.stringify(out.published));
     assert.deepEqual(errors, []);
     console.log("wallet-trim: ok");
   } finally {

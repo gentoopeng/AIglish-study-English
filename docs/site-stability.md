@@ -7798,3 +7798,16 @@ Tests:
   - 精算の書き込みは1000個（今回の分を含む）で、ほかの値は merge で書くこと。
 - notices.smoke.cjs：印が1500個ある財布でもボーナスが受け取れて、1000個に縮むこと。
 - カジノ・ガチャ・貸し借り・ポーカーなどのテストの偽の Firestore を、mergeFields に対応させた。
+
+## 10.348.00.00 — 財布への残りの書き込みも、増えた印を縮めてから
+
+What Codex pointed out (PR #708):
+- 10.347 で、ログインボーナス・ガチャ・貸し借り・カジノの精算は、増えすぎた精算済みの印を縮めてから書くようになった。
+- しかし、すごろくビンゴの合計の保存（poker.js publishStats、カジノを開いたときに走る）は、まだ merge だけで書いていた。そのため、上限に届いた財布では invalid-argument のままだった。
+
+Fix:
+- poker.js publishStats を walletWrite（印が1000個を超えていたら、先に丸ごと置き換えて縮める）に通した。
+- 同じ理由で、study-points.js の財布への書き込み2つも walletWrite に通した。日々の記録の埋め戻し（daily, dailyFilled）と、累計の計算（earned）。これで財布（learningPoints/main）に書くところは全部、縮めてから書く。
+
+Tests:
+- wallet-trim.smoke.cjs に、印が5000個ある財布で publishStats を呼ぶと、先に1000個に縮めてから合計を merge で書くことを追加した。

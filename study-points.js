@@ -662,7 +662,9 @@
         snap = await tx.get(ref),
         wallet = snap.exists() ? snap.data() : {};
       const daily = policy().mergeDaily(wallet.daily, past);
-      tx.set(ref, { daily, dailyFilled: true }, { merge: true });
+      // (10.348: through the trim of grown settled casino keys, as every write to the wallet)
+      if (window.Poker?.walletWrite) window.Poker.walletWrite(tx, ref, snap.exists() ? snap.data() : {}, { daily, dailyFilled: true });
+      else tx.set(ref, { daily, dailyFilled: true }, { merge: true });
       return daily;
     });
     if (id !== owner()) return;
@@ -711,7 +713,8 @@
         snap = await tx.get(ref),
         wallet = snap.exists() ? validate(snap.data()) : {};
       if (Number.isSafeInteger(wallet.earned)) return wallet.earned;
-      tx.set(ref, { earned: sum }, { merge: true });
+      if (window.Poker?.walletWrite) window.Poker.walletWrite(tx, ref, snap.exists() ? snap.data() : {}, { earned: sum });
+      else tx.set(ref, { earned: sum }, { merge: true });
       tx.set(window.fbDoc(window.db, "users", id), { earnedPoints: sum }, { merge: true });
       return sum;
     });

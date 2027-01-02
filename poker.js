@@ -152,7 +152,8 @@
         wallet = snap.exists() ? snap.data() : {},
         next = window.CasinoStats.apply(wallet.casinoStats, { sugoroku });
       if (JSON.stringify(next) === JSON.stringify(window.CasinoStats.clean(wallet.casinoStats))) return next;
-      tx.set(walletRef, { casinoStats: next }, { merge: true });
+      // (10.348: trims the settled keys first when they have grown, as every other write to the wallet)
+      walletWrite(tx, walletRef, wallet, { casinoStats: next });
       tx.set(window.fbDoc(window.db, "users", account), { casinoStatsV1: next }, { merge: true });
       return next;
     });
