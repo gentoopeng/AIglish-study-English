@@ -80,7 +80,7 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
                     v.forEach((x) => check(x, true));
                   } else if (v && typeof v === "object") Object.values(v).forEach((x) => check(x, false));
                 })(value, false);
-                writes.push({ path: pathOf(ref), value: JSON.parse(JSON.stringify(value)), merge: options?.merge === true });
+                writes.push({ path: pathOf(ref), value: JSON.parse(JSON.stringify(value)), merge: options?.merge === true || !!options?.mergeFields });
               },
             });
             if (await __dlCommit({ reads, writes })) return result;

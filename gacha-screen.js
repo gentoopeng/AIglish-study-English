@@ -240,7 +240,9 @@
           // The whole document is written (it was read above), so the kept pull records really are trimmed.
           tx.set(colRef, out.col);
           if (wallet) {
-            tx.set(walletRef, wallet, { merge: true });
+            // (10.347: trims the settled casino keys when they have grown)
+            if (root.Poker?.walletWrite) root.Poker.walletWrite(tx, walletRef, walletSnap.exists() ? walletSnap.data() : {}, wallet);
+            else tx.set(walletRef, wallet, { merge: true });
             tx.set(root.fbDoc(root.db, "users", id), { studyPoints: wallet.balance, ...(root.PointTrend?.entry?.(wallet.balance) || {}) }, { merge: true });
           }
           return { col: out.col, ids, dup: out.dup, tickets: out.tickets, wallet, again: false };

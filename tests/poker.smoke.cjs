@@ -81,14 +81,14 @@ const { chromium } = require("playwright"),
                     v.forEach((x) => check(x, true));
                   } else if (v && typeof v === "object") Object.values(v).forEach((x) => check(x, false));
                 })(value, false);
-                writes.push({ path: pathOf(ref), value: JSON.parse(JSON.stringify(value)), merge: options?.merge === true });
+                writes.push({ path: pathOf(ref), value: JSON.parse(JSON.stringify(value)), merge: options?.merge === true || !!options?.mergeFields });
               },
             });
             if (await __pkCommit({ reads, writes })) return result;
           }
           throw Error("transaction conflict");
         };
-        window.fbSetDoc = (ref, value, options) => __pkCommit({ reads: {}, writes: [{ path: pathOf(ref), value, merge: options?.merge === true }] });
+        window.fbSetDoc = (ref, value, options) => __pkCommit({ reads: {}, writes: [{ path: pathOf(ref), value, merge: options?.merge === true || !!options?.mergeFields }] });
         window.__pkListeners = {};
         window.fbOnSnapshot = (ref, callback) => {
           const path = pathOf(ref);

@@ -61,7 +61,7 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
               reads[path] = version;
               return { exists: () => !!value, data: () => structuredClone(value) };
             },
-            set: (ref, value, options) => writes.push({ path: pathOf(ref), value: JSON.parse(JSON.stringify(value)), merge: options?.merge === true }),
+            set: (ref, value, options) => writes.push({ path: pathOf(ref), value: JSON.parse(JSON.stringify(value)), merge: options?.merge === true || !!options?.mergeFields }),
           });
           if (await __pcCommit({ reads, writes })) return result;
         }

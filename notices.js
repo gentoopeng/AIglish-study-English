@@ -115,7 +115,9 @@
           ...(window.StudyPointPolicy?.addDaily ? { daily: window.StudyPointPolicy.addDaily(wallet.daily, day, "bonus", prize) } : {}),
         };
       tx.set(bonusRef(me), { day, prize, segment, at: Date.now() });
-      tx.set(walletRef(me), value, { merge: true });
+      // (10.347: trims the settled casino keys when they have grown, so a wallet grown too large takes this write)
+      if (window.Poker?.walletWrite) window.Poker.walletWrite(tx, walletRef(me), wallet, value);
+      else tx.set(walletRef(me), value, { merge: true });
       tx.set(window.fbDoc(window.db, "users", me), { studyPoints: value.balance, ...(value.earned !== undefined ? { earnedPoints: value.earned } : {}), ...window.PointTrend?.entry(value.balance) }, { merge: true });
       return { prize, segment, value };
     });

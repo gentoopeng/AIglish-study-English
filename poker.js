@@ -163,6 +163,30 @@
   // `feed`: how much of it was bet in a house game, for the jackpots (by default a loss's size).
   // `stat`: for the lifetime totals, { bet, play } (what was staked, and whether it starts a play)
   // and, from すごろくビンゴ, { sugoroku: its own totals }.
+  // (10.347) The settled casino keys kept on the wallet: the newest 1000 (about 100 KB; a result resent late is still
+  // recognised). They used to be written with merge, which merges a map key by key, so the keys meant to be dropped
+  // were never deleted: one more with every game, until the wallet document was too large for Firestore and every write
+  // to it (the login bonus, a gacha, points) was refused with invalid-argument. Now the map is replaced whole
+  // (mergeFields ["poker"]), first in the transaction, and any write that finds it grown trims it the same way.
+  const KEEP_SETTLED = 1000;
+  function trimSettled(done, key, at) {
+    const list = Object.entries(done && typeof done === "object" && !Array.isArray(done) ? done : {})
+      .filter(([k, v]) => k && Number.isFinite(Number(v)))
+      .sort((a, b) => Number(b[1]) - Number(a[1]) || (a[0] < b[0] ? -1 : 1))
+      .slice(0, key ? KEEP_SETTLED - 1 : KEEP_SETTLED)
+      .map(([k, v]) => [k, Number(v)]);
+    const out = Object.fromEntries(list);
+    if (key) out[key] = at;
+    return out;
+  }
+  // A write to the wallet (login bonus, gacha, a loan) in a transaction: the fields merged as before; when the settled
+  // keys have grown past what is kept, they are trimmed first (their own write, replacing the map whole), so a wallet
+  // grown too large shrinks before anything is added to it.
+  function walletWrite(tx, ref, wallet, fields) {
+    const done = wallet && wallet.poker;
+    if (done && typeof done === "object" && Object.keys(done).length > KEEP_SETTLED) tx.set(ref, { poker: trimSettled(done) }, { mergeFields: ["poker"] });
+    tx.set(ref, fields, { merge: true });
+  }
   function settle(key, delta, feed = delta < 0 ? -delta : 0, stat = null) {
     const account = uid();
     settling = settling.then(async () => {
@@ -175,20 +199,21 @@
           done = wallet.poker && typeof wallet.poker === "object" ? wallet.poker : {};
         if (done[key]) return null;
         const value = { balance: Math.max(0, (Number(wallet.balance) || 0) + delta), revision: (Number(wallet.revision) || 0) + 1 };
-        const kept = Object.fromEntries(Object.entries(done).sort((a, b) => b[1] - a[1]).slice(0, 199)),
-          now = Date.now(),
+        const now = Date.now(),
           log = addLog(wallet.casinoLog, gameOf(key), delta, now),
           game = window.CasinoStats?.gameOf(key),
           jackpot = window.CasinoStats?.isJackpotPay(key) && delta > 0 ? delta : 0,
           counted = !!window.CasinoStats && !!(game || stat?.sugoroku || jackpot),
           stats = counted ? window.CasinoStats.apply(wallet.casinoStats, { game, delta, bet: stat?.bet, play: !!stat?.play, sugoroku: stat?.sugoroku, jackpot }) : null;
-        tx.set(walletRef, { ...value, poker: { ...kept, [key]: now }, casinoLog: log, ...(counted ? { casinoStats: stats } : {}) }, { merge: true });
+        // (the settled keys replaced whole, first; the rest merged as before)
+        tx.set(walletRef, { poker: trimSettled(done, key, now) }, { mergeFields: ["poker"] });
+        tx.set(walletRef, { ...value, casinoLog: log, ...(counted ? { casinoStats: stats } : {}) }, { merge: true });
         tx.set(window.fbDoc(window.db, "users", account), { studyPoints: value.balance, ...(counted ? { casinoStatsV1: stats } : {}), ...window.PointTrend?.entry(value.balance) }, { merge: true });
         return { ...value, log, stats };
       });
       if (next && uid() === account) keepLog(next.log);
       if (next?.stats && uid() === account) keepStats(next.stats, account);
-      const keys = settledKeys().concat(key).slice(-200);
+      const keys = settledKeys().concat(key).slice(-KEEP_SETTLED);
       try {
         localStorage.setItem(settledName(), JSON.stringify(keys));
       } catch {}
@@ -1256,5 +1281,5 @@
     if (id === uid()) keepLog(log);
     return log;
   }
-  window.Poker = Object.freeze({ open, close, settle, publishStats, casinoStats, practice, card: cardEl, message, casinoLog, refreshLog, LOG_GAMES, _session: () => session });
+  window.Poker = Object.freeze({ open, close, settle, publishStats, casinoStats, practice, card: cardEl, message, casinoLog, refreshLog, LOG_GAMES, trimSettled, walletWrite, KEEP_SETTLED, _session: () => session });
 })();

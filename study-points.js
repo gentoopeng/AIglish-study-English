@@ -565,7 +565,8 @@
               ...(wallet.dailyFilled ? { dailyFilled: true } : {}),
               ...(counted ? { earned: value.earned } : {}),
               // Poker and casino keys stay, so a result is never settled twice.
-              ...(wallet.poker && typeof wallet.poker === "object" ? { poker: wallet.poker } : {}),
+              // (10.347: the newest 1000 only; the whole document is written here, so the others really go)
+              ...(wallet.poker && typeof wallet.poker === "object" ? { poker: window.Poker?.trimSettled ? window.Poker.trimSettled(wallet.poker) : wallet.poker } : {}),
               // So does the casino's record for the points history.
               ...(Array.isArray(wallet.casinoLog) ? { casinoLog: wallet.casinoLog } : {}),
               // And the lifetime totals of the casino games.
