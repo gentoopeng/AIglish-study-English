@@ -16,7 +16,8 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     docs.set("users/nb-a", { playerName: "nb-a", studyPoints: 500 });
     docs.set("users/nb-a/learningPoints/main", { balance: 500, revision: 1, history: {}, earned: 800 });
     docs.set("users/nb-c", { playerName: "nb-c", studyPoints: 500 });
-    docs.set("users/nb-c/learningPoints/main", { balance: 500, revision: 1, history: {} });
+    // (10.347) nb-c's wallet has grown 1500 settled casino keys (they used to pile up): the bonus trims them to 1000.
+    docs.set("users/nb-c/learningPoints/main", { balance: 500, revision: 1, history: {}, poker: Object.fromEntries(Array.from({ length: 1500 }, (_, i) => ["roulette:k" + i, 1000 + i])) });
     async function pageFor(id, motion = "reduce") {
       const page = await browser.newPage({ viewport: { width: 375, height: 740 } });
       page.on("pageerror", (error) => errors.push(id + ": " + error.message));
@@ -64,7 +65,7 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
                 reads[path] = version;
                 return { exists: () => !!value, data: () => structuredClone(value) };
               },
-              set: (ref, value, options) => writes.push({ path: pathOf(ref), value: JSON.parse(JSON.stringify(value)), merge: options?.merge === true }),
+              set: (ref, value, options) => writes.push({ path: pathOf(ref), value: JSON.parse(JSON.stringify(value)), merge: options?.merge === true || !!options?.mergeFields }),
             });
             if (await __nbCommit({ reads, writes })) return result;
           }
@@ -228,6 +229,8 @@ const base = process.env.APP_URL || "http://127.0.0.1:8000";
     });
     assert.equal(underW, { 10: "#1b2a40", 50: "#2c4466", 100: "#3d6378", 200: "#b98a4a", 500: "#e6d29a", 1000: "#c9483f" }[prizeW]);
     assert.equal(docs.get("users/nb-c/learningPoints/main").balance, 500 + prizeW);
+    assert.equal(Object.keys(docs.get("users/nb-c/learningPoints/main").poker).length, 1000, "the grown settled keys trimmed");
+    assert.ok(docs.get("users/nb-c/learningPoints/main").poker["roulette:k1499"], "the newest kept");
 
     // Dice: with motion allowed they toss and settle (casino-motion.css, asked for in 10.106); the faces are right from the start.
     const c = await pageFor("dice", "no-preference");

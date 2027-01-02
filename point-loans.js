@@ -38,7 +38,9 @@
       P = window.StudyPointPolicy;
     // Lending, paying back, gifts and charges: the day's line in the points history.
     if (moved && P?.addDaily) value.daily = P.addDaily(wallet.daily, P.day(), "loan", moved);
-    tx.set(walletRef(id), value, { merge: true });
+    // (10.347: trims the settled casino keys when they have grown)
+    if (window.Poker?.walletWrite) window.Poker.walletWrite(tx, walletRef(id), wallet, value);
+    else tx.set(walletRef(id), value, { merge: true });
     tx.set(window.fbDoc(window.db, "users", id), { studyPoints: balance, ...window.PointTrend?.entry(balance) }, { merge: true });
     return value;
   }
